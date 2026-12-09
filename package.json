@@ -1,0 +1,9 @@
+{
+  "name": "ebu-idleon-tracker",
+  "version": "4.0.0",
+  "private": true,
+  "type": "module",
+  "license": "GPL-3.0-only",
+  "scripts": { "start": "node server.mjs", "test": "node --test", "build:web": "node tools/build-web.mjs", "serve:web": "node tools/serve-web.mjs" },
+  "engines": { "node": ">=22" }
+}

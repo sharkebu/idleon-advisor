@@ -1,0 +1,130 @@
+// Local only. Serves the tracker on 127.0.0.1, keeps every save it reads and runs the advisor. Nothing is sent anywhere.
+import http from 'node:http';
+import fs from 'node:fs';
+import path from 'node:path';
+import { spawn } from 'node:child_process';
+import { fileURLToPath } from 'node:url';
+import { createRequire } from 'node:module';
+import { createService } from './engine/service.mjs';
+import { createStore, writeAtomic } from './store.mjs';
+import { createSync } from './sync.mjs';
+import { watchFolders } from './watch.mjs';
+import os from 'node:os';
+
+const ROOT = path.dirname(fileURLToPath(import.meta.url));
+const PORT = Number(process.env.TRACKER_PORT || 3100);
+const DATA = process.env.TRACKER_DATA || path.join(ROOT, 'data');
+const USER = path.join(DATA, 'user.json'), HIST = path.join(DATA, 'history.json'), ICONS = path.join(DATA, 'icons');
+const CDP_PORT = Number(process.env.IDLEON_CDP_PORT || 32123);
+const VERSION = JSON.parse(fs.readFileSync(path.join(ROOT, 'package.json'), 'utf8')).version;
+const store = createStore(path.join(DATA, 'snapshots'));
+const readJson = (f, d) => { try { return JSON.parse(fs.readFileSync(f, 'utf8')); } catch { return d; } };
+const C = JSON.parse(fs.readFileSync(path.join(ROOT, 'app/catalog.json'), 'utf8'));
+
+// Ticks, set-asides and focus live in user.json; a copy of the last good one is kept beside it.
+function loadUser() {
+  if (!fs.existsSync(USER)) return {};
+  const u = readJson(USER, null);
+  if (u && typeof u === 'object' && !Array.isArray(u)) return u;
+  try { fs.copyFileSync(USER, `${USER}.bad-${Date.now()}`); } catch { /* nothing to keep */ }
+  return readJson(USER + '.bak', {}) || {};
+}
+const svc = createService({
+  C, store,
+  keep: {
+    user: { load: loadUser, save: (u) => { const text = JSON.stringify(u, null, 1); writeAtomic(USER, text); try { writeAtomic(USER + '.bak', text); } catch { /* best effort */ } } },
+    history: { load: () => readJson(HIST, {}), save: (h) => writeAtomic(HIST, JSON.stringify(h)) },
+  },
+  extra: () => ({ sync: sync.status() }),
+  onUser: (u) => { sync.setAuto(u.auto); tell('user', {}); },
+});
+
+const listeners = new Set();
+const tell = (event, data) => { for (const res of listeners) push(res, `event: ${event}\ndata: ${JSON.stringify(data)}\n\n`); };
+const push = (res, text) => { try { if (!res.writableEnded && !res.destroyed) res.write(text); } catch { listeners.delete(res); } };
+export function add(json, opt) {
+  const r = svc.add(json, opt);
+  if (r.changed) tell('save', { time: r.time });
+  return r;
+}
+
+const need = createRequire(import.meta.url);
+export const sync = createSync({
+  probe: async () => { try { return (await fetch(`http://127.0.0.1:${CDP_PORT}/json/version`, { signal: AbortSignal.timeout(1500) })).ok; } catch { return false; } },
+  gameRunning: async () => (await need('./collector/game-process.js').detectIdleonProcess()).running === true,
+  read: async () => { const r = await need('./collector/collector.js').createCollector()(CDP_PORT); return { ...r.data, ...(r.playerNames ? { playerNames: r.playerNames } : {}) }; },
+  store: (json) => add(json, { live: true }),
+  onChange: (s) => tell('sync', s),
+});
+
+// Starts the game with the loopback-only debug port. The launcher never closes a game that is already open.
+const play = () => new Promise((ok, no) => {
+  const p = spawn('powershell.exe', ['-NoLogo', '-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', path.join(ROOT, 'launcher.ps1'), '-LaunchIdleon', '-NoBrowser'], { windowsHide: true });
+  let out = '';
+  p.stdout.on('data', (d) => (out += d)); p.stderr.on('data', (d) => (out += d));
+  p.on('error', no);
+  // 'exit', not 'close': the game inherits the pipes and would keep them open
+  p.on('exit', (code) => (code ? no(new Error(out.trim().split(/\r?\n/)[0] || 'The game could not be started.')) : ok({ ok: true, note: /already open/i.test(out) ? 'IdleOn is already open. Close it, then press Play here so it can be read.' : null })));
+});
+
+const body = (req) => new Promise((ok, no) => {
+  const parts = []; let n = 0;
+  req.on('data', (c) => { n += c.length; if (n > 40e6) { no(new Error('File is over 40 MB.')); req.destroy(); } else parts.push(c); });
+  req.on('end', () => ok(Buffer.concat(parts).toString('utf8'))); req.on('error', no);
+});
+const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.png': 'image/png', '.svg': 'image/svg+xml', '.webmanifest': 'application/manifest+json' };
+
+export const server = http.createServer(async (req, res) => {
+  const send = (code, obj) => { res.writeHead(code, { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' }); res.end(JSON.stringify(obj)); };
+  try {
+    const url = new URL(req.url, 'http://x');
+    // loopback host names only, so no web page can reach this through DNS tricks
+    if (!/^(127\.0\.0\.1|localhost)(:\d+)?$/.test(req.headers.host || '')) return send(403, { error: 'local only' });
+    if (url.pathname.startsWith('/api/')) {
+      if (req.method === 'POST' && req.headers['x-tracker'] !== '1') return send(403, { error: 'missing header' });
+      const at = `${req.method} ${url.pathname}`;
+      if (at === 'GET /api/health') return send(200, { app: 'ebu-idleon-tracker', version: VERSION });
+      if (at === 'GET /api/events') {
+        res.writeHead(200, { 'content-type': 'text/event-stream', 'cache-control': 'no-store', connection: 'keep-alive' });
+        res.write(`retry: 3000\nevent: sync\ndata: ${JSON.stringify(sync.status())}\n\nevent: hello\ndata: "${svc.key}"\n\n`);
+        res.on('error', () => listeners.delete(res));
+        listeners.add(res); req.on('close', () => listeners.delete(res));
+        return;
+      }
+      if (at === 'POST /api/import') return send(200, add(await body(req)));
+      if (at === 'POST /api/live') return send(200, await sync.readNow());
+      if (at === 'POST /api/play') return send(200, await play());
+      if (at === 'POST /api/quit') { send(200, { ok: true }); setTimeout(() => process.exit(0), 200); return; }
+      try {
+        const r = await svc.call(req.method, url.pathname, Object.fromEntries(url.searchParams), req.method === 'POST' ? await body(req) : undefined);
+        return r === undefined ? send(404, { error: 'unknown endpoint' }) : send(200, r);
+      } catch (e) { if (e.status) return send(e.status, { error: e.message }); throw e; }
+    }
+    const pic = /^\/icons\/([\w-]{1,60})\.png$/.exec(url.pathname);
+    if (pic) {
+      const buf = await fs.promises.readFile(path.join(ICONS, pic[1] + '.png')).catch(() => null);
+      res.writeHead(buf ? 200 : 404, buf ? { 'content-type': 'image/png', 'cache-control': 'max-age=86400' } : { 'cache-control': 'no-store' });
+      return res.end(buf || undefined);
+    }
+    const app = path.join(ROOT, 'app'), file = path.join(app, url.pathname === '/' ? 'index.html' : path.normalize(decodeURIComponent(url.pathname)));
+    if (!file.startsWith(app + path.sep) || !fs.existsSync(file) || !fs.statSync(file).isFile()) { res.writeHead(404); return res.end('not found'); }
+    const buf = await fs.promises.readFile(file);
+    res.writeHead(200, { 'content-type': (TYPES[path.extname(file)] || 'application/octet-stream') + '; charset=utf-8', 'cache-control': 'no-cache' });
+    res.end(buf);
+  } catch (e) {
+    if (res.headersSent) return res.end();
+    send(400, { error: e instanceof SyntaxError ? 'That text is not complete JSON. Copy the whole export and try again.' : e.publicMessage || e.message });
+  }
+});
+
+if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+  server.on('error', (e) => { console.error(e.code === 'EADDRINUSE' ? `Port ${PORT} is in use. The tracker may already be running.` : e.message); process.exit(1); });
+  server.listen(PORT, '127.0.0.1', () => {
+    console.log(`IdleOn tracker: http://127.0.0.1:${PORT}`);
+    setInterval(() => { for (const r of listeners) push(r, ': ping\n\n'); }, 25e3).unref();
+    if (svc.user.auto === false) sync.setAuto(false);
+    sync.start();
+    // a save saved into Downloads or the inbox folder is read by itself
+    watchFolders([path.join(os.homedir(), 'Downloads'), path.join(ROOT, 'inbox')], add, (r) => console.log(`Imported ${r.file}${r.changed ? '' : ' (already stored)'}`));
+  });
+}
