@@ -1,0 +1,147 @@
+// Everything the app asks for, independent of where saves are kept. The local server backs it with files,
+// the web version with the browser's own storage. Storage calls are synchronous; persistence may lag behind.
+import { analyse, summarise, pick, STAGES, ENGINE_VERSION } from './index.mjs';
+import { quantityForPoints } from './tome.mjs';
+import { advise, HIDE } from './advisor.mjs';
+import { BOOKS } from './playbooks/index.mjs';
+import { BOARDS, boardContext, boardSummary, buildBoard } from './boards/index.mjs';
+import { entity, lexicon, itemsIn, brief as itemBrief, WORLD, ref } from './world.mjs';
+import { teamPlan } from './team.mjs';
+import { flow } from './flow.mjs';
+import { portals, w7grid, w7help, goals as goalList } from './progress.mjs';
+
+const isObj = (v) => !!v && typeof v === 'object' && !Array.isArray(v);
+const entry = (v) => (Number.isFinite(v) ? { t: v } : isObj(v) && Number.isFinite(v.t) ? { t: v.t, title: String(v.title ?? '').slice(0, 240), minutes: Math.min(240, Math.max(0, Number(v.minutes) || 0)), kind: v.kind in HIDE ? v.kind : 'now', system: String(v.system ?? '').slice(0, 80) } : null);
+const aside = (v) => (Number.isFinite(v) ? { until: v, title: '' } : isObj(v) && Number.isFinite(v.until) ? { until: v.until, title: String(v.title ?? '').slice(0, 240) } : null);
+const clean = (o, f) => Object.fromEntries(Object.entries(isObj(o) ? o : {}).map(([k, v]) => [k, f(v)]).filter(([k, v]) => v && /^[\w:.-]{1,80}$/.test(k)));
+export function tidyUser(u = {}, now = Date.now()) {
+  const done = clean(u.done, entry), skip = clean(u.skip, aside);
+  for (const k in done) if (done[k].t < now - 60 * 864e5) delete done[k];
+  for (const k in skip) if (skip[k].until < now) delete skip[k];
+  const focus = Object.fromEntries(Object.entries(isObj(u.focus) ? u.focus : {}).filter(([, v]) => isObj(v) && Number.isFinite(v.since)));
+  return { done, skip, minutes: [15, 30, 60, 120].includes(u.minutes) ? u.minutes : 30, auto: u.auto !== false, focus, wins: Array.isArray(u.wins) ? u.wins.filter((w) => isObj(w) && w.key) : [], goals: Object.fromEntries(Object.entries(isObj(u.goals) ? u.goals : {}).filter(([k, v]) => /^[\w-]{1,60}$/.test(k) && Number.isFinite(v) && v > 0).slice(0, 30)) };
+}
+// counts come in whole steps: round a target up (or down for lower-is-better rows)
+const whole = (r, v) => (v == null || !Number.isInteger(r.q) ? v : r.curve === 3 ? Math.floor(v + 1e-9) : Math.ceil(v - 1e-9));
+
+/**
+ * store: { ids(), read(id), stamp(id), add(json, opt) -> {id, changed, time, characters} }
+ * keep:  { user: { load(), save(u) }, history: { load(), save(h) } }
+ * extra(): fields merged into every report (sync state and the like)
+ */
+export function createService({ C, store, keep, extra = () => ({}), onUser = () => {}, now = Date.now }) {
+  let cache = null, rev = 0, lastBrief = null, user = tidyUser(keep.user.load() || {}, now()), dirty = false;
+  const BOOT = now().toString(36);
+  const saveUser = () => { user = tidyUser(user, now()); dirty = true; keep.user.save(user); dirty = false; };
+
+  // One small record per save, kept so a year of saves does not have to be re-read.
+  function history(bad) {
+    const h = keep.history.load() || {}, old = h.version === ENGINE_VERSION ? h.saves || {} : {}, saves = {};
+    let changed = h.version !== ENGINE_VERSION;
+    for (const id of store.ids()) {
+      const at = store.stamp(id);
+      if (old[id]?.at === at) { saves[id] = old[id]; continue; }
+      changed = true;
+      try { saves[id] = { at, ...summarise(id, store.read(id), C) }; } catch (e) { bad.push({ id, error: e.message }); }
+    }
+    if (changed || Object.keys(old).length !== Object.keys(saves).length) try { keep.history.save({ version: ENGINE_VERSION, saves }); } catch { /* only a cache */ }
+    return Object.values(saves).sort((a, b) => a.time - b.time);
+  }
+
+  function report() {
+    if (cache) return cache;
+    const bad = [], sums = history(bad), { now: n0, base, last, old } = pick(sums);
+    if (!n0) return { empty: true, bad };
+    const find = (k) => [...sums].reverse().find((x) => x[k])?.[k];
+    const ids = [...new Set([n0, base, last, old].filter(Boolean).map((x) => x.id))];
+    const r = analyse(ids.map((id) => ({ id, json: store.read(id) })), C, { names: find('names'), cut: find('cut'), companions: find('companions') });
+    const n = r.now;
+    // a baseline under two days old is too short to call a pace
+    const span = r.prev ? (n.time - r.prev.time) / 864e5 : 0, days = span >= 2 ? span : null;
+    cache = {
+      cutTime: [...sums].reverse().find((x) => x.cut)?.time ?? null, stages: STAGES, time: n.time, prevTime: r.prev?.time ?? null, days, bad, raw: r, sums,
+      tome: { ...n.tome, rows: n.tome.rows.map((x) => ({ ...x, prevQ: r.prev?.tome.rows[x.i].q ?? null, prevPts: r.prev?.tome.rows[x.i].points ?? null, plus25: x.locked ? null : whole(x, quantityForPoints(C.tome[x.i], x.q, 25)) })) },
+      history: sums.map((x) => ({ id: x.id, time: x.time, total: x.total, stages: x.stages })),
+      ladders: n.ladders.map((l) => ({ ...l, was: r.prev?.ladders.find((p) => p.id === l.id)?.stage ?? null })),
+      actions: r.actions, characters: r.characters, slab: r.slab,
+    };
+    return cache;
+  }
+
+  // The report plus the advisor's read of it. The advisor remembers its focus, so that is stored when it changes.
+  function view() {
+    const rep = report();
+    if (rep.empty) return { ...rep, ...extra() };
+    const { raw, sums, ...pub } = rep, s = raw.now.s, t = now();
+    const { brief, focus, wins } = advise({ rep, raw, sums, C, books: BOOKS, user, now: t });
+    if (JSON.stringify([focus, wins]) !== JSON.stringify([user.focus, user.wins])) { user.focus = focus; user.wins = wins; dirty = true; }
+    if (dirty) try { saveUser(); } catch { /* kept in memory, saved on the next view */ }
+    // who has it and where to get it, for every item a task mentions
+    const withItems = (x) => ({ ...x, items: itemsIn([x.title || x.do, x.why || x.detail, ...(x.steps || []).slice(0, 4)].join(' | '), 3).map((r) => itemBrief(s, r)) });
+    for (const k of ['items', 'later']) brief.session[k] = brief.session[k].map(withItems);
+    pub.actions = pub.actions.map(withItems);
+    brief.afk = brief.afk.map(withItems);
+    const x = boardContext(s, C, raw.now.tome, raw.now.ladders, t);
+    lastBrief = brief;
+    try { brief.portals = portals(s, C, sums); } catch { brief.portals = []; }
+    try { brief.w7 = w7grid(s, C); brief.w7help = w7help(s, C); } catch { brief.w7 = null; }
+    try { brief.goals = goalList(s, sums, user.goals); } catch { brief.goals = []; }
+    try { brief.team = teamPlan({ s, C, rep, brief }); } catch { brief.team = []; }
+    const boards = BOARDS.map((b) => boardSummary(b, x, brief));
+    try { brief.flow = flow({ s, x, brief, boards, rep, books: BOOKS, now: t }).map((c) => ({ ...c, items: c.items.map((v) => ({ ...v, items: v.items.map((r) => itemBrief(s, r)) })) })); } catch { brief.flow = []; }
+    return { ...pub, boards, key: `${BOOT}:${rev}`, brief, books: BOOKS.map(({ id, name, kind, why, mistakes, sources }) => ({ id, name, kind, why, mistakes, sources })), user: { done: user.done, skip: user.skip, minutes: user.minutes, goals: user.goals }, ...extra() };
+  }
+
+  function board(id) {
+    const b = BOARDS.find((v) => v.id === id), rep = report();
+    if (!b || rep.empty) return null;
+    if (!lastBrief) view();
+    return buildBoard(b, boardContext(rep.raw.now.s, C, rep.raw.now.tome, rep.raw.now.ladders, now()), lastBrief, BOOKS);
+  }
+
+  // name search over everything, whole-word starts first
+  function search(q) {
+    q = String(q || '').trim().toLowerCase();
+    if (q.length < 2) return [];
+    const kinds = { item: 0, monster: 1, map: 2, npc: 3, meal: 4, vial: 5, bubble: 5, quest: 6, artifact: 6, achievement: 7 }, l = [];
+    for (const [id, n] of Object.entries(WORLD.nodes)) { const k = kinds[id.split(':')[0]]; if (k == null) continue; const v = n.n.toLowerCase(), at = v.indexOf(q); if (at >= 0) l.push([v === q ? 0 : at === 0 ? 1 : v[at - 1] === ' ' ? 2 : 3, k, n.n.length, id]); }
+    return l.sort((a, b) => a[0] - b[0] || a[1] - b[1] || a[2] - b[2]).slice(0, 30).map((v) => ref(v[3]));
+  }
+
+  // The page sends changes, not whole lists, so two open windows never overwrite each other. null removes an entry.
+  function patchUser(u) {
+    for (const [k, f] of [['done', entry], ['skip', aside]]) if (isObj(u?.[k])) {
+      for (const id in u[k]) if (u[k][id] === null) delete user[k][id];
+      Object.assign(user[k], clean(u[k], f));
+    }
+    if ([15, 30, 60, 120].includes(u?.minutes)) user.minutes = u.minutes;
+    if (typeof u?.auto === 'boolean') user.auto = u.auto;
+    // item goals: { raw: amount } sets one, { raw: null } removes it
+    if (isObj(u?.goals)) for (const [k, v] of Object.entries(u.goals)) { if (v === null) delete user.goals[k]; else if (/^[\w-]{1,60}$/.test(k) && Number.isFinite(v) && v > 0) user.goals[k] = Math.round(v); }
+    saveUser();
+    onUser(user);
+    return { ok: true };
+  }
+
+  function add(json, opt) {
+    const r = store.add(json, opt);
+    if (r.changed) { cache = null; rev++; }
+    return r;
+  }
+
+  const emptyS = () => { const rep = report(); return rep.empty ? null : rep.raw.now.s; };
+  // One entry point for both the HTTP server and the web worker.
+  function call(method, path, params = {}, body) {
+    const at = `${method} ${path}`;
+    if (at === 'GET /api/report') return view();
+    if (at === 'GET /api/board') return board(params.id) || Promise.reject(Object.assign(new Error('No such page.'), { status: 404 }));
+    if (at === 'GET /api/entity') return entity(params.id || '', emptyS(), C) || Promise.reject(Object.assign(new Error('Nothing found under that name.'), { status: 404 }));
+    if (at === 'GET /api/search') return search(params.q);
+    if (at === 'GET /api/lexicon') { const s = emptyS(); return lexicon(s ? s.names : []); }
+    if (at === 'POST /api/user') return patchUser(typeof body === 'string' ? JSON.parse(body) : body);
+    if (at === 'POST /api/import') return add(body);
+    return undefined;
+  }
+
+  return { call, report, view, board, search, patchUser, add, get user() { return user; }, get key() { return `${BOOT}:${rev}`; }, bump() { cache = null; rev++; } };
+}

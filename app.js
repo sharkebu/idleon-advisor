@@ -1,0 +1,407 @@
+import { WEB, $, $$, S, esc, fmt, day, ago, dur, pct, api, toast, glyph, pic, face, slot, chip, rich, bar, ring, stageTrack, whoWhere, holderChip, sourceLine, kindOf, loadLexicon, PER } from './core.js';
+import { block } from './blocks.js';
+
+const view = $('#view');
+const WORLDS = [[1, 'Blunder Hills'], [2, 'Yum-Yum Desert'], [3, 'Frostbite Tundra'], [4, 'Hyperion Nebula'], [5, "Smolderin' Plateau"], [6, 'Spirited Valley'], [7, 'Shimmerfin Deep'], [8, 'Master classes'], [9, 'Account']];
+const wname = (w) => WORLDS.find((v) => v[0] === +w)?.[1] || '';
+window.__name = (i) => S.R?.characters?.[i]?.name;
+
+/* ---------------- shell ---------------- */
+function drawNav() {
+  const p = location.hash.replace(/^#\/?/, '').split('/'), cur = p[0] || '', boards = S.R?.boards || [];
+  const item = (href, ic, label, on, extra = '') => `<a href="#/${href}" ${on ? 'aria-current="page"' : ''}>${ic}<span>${label}</span>${extra}</a>`;
+  const curB = cur === 'board' ? boards.find((b) => b.id === decodeURIComponent(p[1] || ''))?.world : cur === 'world' ? +p[1] : null;
+  const html = `${item('', glyph('target'), 'Flow', !cur)}${item('progress', glyph('trophy'), 'Progress', cur === 'progress')}${item('team', glyph('people'), 'Team', cur === 'team')}${item('characters', glyph('sword'), 'Characters', cur === 'characters')}${item('bag', glyph('bag'), 'Item finder', cur === 'bag')}
+  <p class="navh">Worlds</p>${WORLDS.map(([w, n]) => { const todo = boards.filter((b) => b.world === w).reduce((t, b) => t + b.todo, 0); return item('world/' + w, `<i class="wdot w${w}"></i>`, w < 8 ? `<b>W${w}</b> ${n}` : n, curB === w, todo ? `<em>${todo}</em>` : ''); }).join('')}
+  <p class="navh">More</p>${item('actions', glyph('list'), 'All findings', cur === 'actions')}${item('tome', glyph('book'), 'Tome', cur === 'tome')}${item('saves', glyph('sync'), 'Saves and sync', cur === 'saves')}`;
+  if (drawNav.last !== html) { $('#nav').innerHTML = html; drawNav.last = html; }
+  $('#tabs').innerHTML = [['', 'target', 'Flow'], ['team', 'people', 'Team'], ['worlds', 'map', 'Worlds'], ['bag', 'bag', 'Items'], ['more', 'list', 'More']].map(([h, g, n]) => `<a href="#/${h}" ${(h === cur || (h === 'worlds' && (cur === 'world' || cur === 'board')) || (h === 'more' && ['more', 'progress', 'actions', 'tome', 'saves', 'characters', 'about'].includes(cur))) ? 'aria-current="page"' : ''}>${glyph(g)}<span>${n}</span></a>`).join('');
+}
+function drawSync() {
+  if (WEB) { const html = `<span class="sst">${S.R && !S.R.empty ? `Save from ${ago(S.R.time)}` : 'No save yet'}<small>${esc(S.SY.message || 'Kept in this browser only')}</small></span>`; if (drawSync.last !== html) { $('#sync').innerHTML = html; drawSync.last = html; } return; }
+  const { R, SY } = S, st = SY.state, can = st === 'offline' || st === 'noaccess';
+  const html = `<span class="dot ${st === 'live' ? 'ok' : st === 'error' || st === 'gone' ? 'bad' : ''}"></span><span class="sst" data-tip="${esc([SY.message, SY.error].filter(Boolean).join(' '))}">${esc({ live: 'Live with the game', waiting: 'Waiting for sign-in', offline: 'Game closed', noaccess: 'Game open, not connected', paused: 'Auto-sync paused', error: 'Sync failed', gone: 'Tracker stopped' }[st] || '')}${R && !R.empty ? `<small>save ${ago(R.time)}</small>` : ''}</span>${st === 'live' || st === 'error' ? `<button class="btn ghost sm" data-s="live">${glyph('sync')}Sync</button>` : can ? `<button class="btn sm" data-s="play">${st === 'noaccess' ? 'Connect' : 'Play IdleOn'}</button>` : ''}`;
+  if (drawSync.last !== html) { $('#sync').innerHTML = html; drawSync.last = html; }
+}
+
+/* ---------------- shared bits ---------------- */
+const isDone = (a) => !!S.R.brief.hiding[a.id]?.tick, isSkipped = (a) => !!S.R.brief.hiding[a.id]?.skip;
+// the board a task belongs to: its playbook, else its ladder, else the system it names. No board beats a wrong one.
+const sysBoard = (t) => {
+  const B = S.R.boards, id = t.id.includes(':') ? t.id.slice(0, t.id.lastIndexOf(':')) : t.id.replace(/^(near|lag)-/, '');
+  const lad = S.R.ladders.find((l) => l.name === t.system || l.id === id);
+  return B.find((b) => b.books?.includes(id)) || B.find((b) => b.id === id) || (lad && B.find((b) => b.ladder === lad.id)) || B.find((b) => b.name === t.system) || null;
+};
+const KINDL = { now: 'Quick', once: 'Once', daily: 'Daily', week: 'This week', weekly: 'Weekly', active: 'Active play', overnight: 'Overnight', project: 'Long project' };
+function quest(t, opt = {}) {
+  const b = sysBoard(t), it = t.items || [], lead = it[0];
+  return `<details class="quest ${t.focus ? 'foc' : ''} ${opt.done ? 'done' : ''} ${opt.aside ? 'aside' : ''}" data-id="${esc(t.id)}" data-title="${esc(t.title)}" data-kind="${esc(t.kind || t.when)}" data-minutes="${t.minutes || 0}" data-system="${esc(t.system)}">
+  <summary><span class="ck"><input type="checkbox" aria-label="Done: ${esc(t.title)}" ${opt.done ? 'checked' : ''}></span>${lead ? slot({ ...lead, qty: undefined }, 'q') : `<span class="slot q">${pic(b?.icon || '', 'system')}</span>`}<span class="qb"><b class="qt">${esc(t.title)}</b>${t.note ? `<span class="qn">${esc(t.note)}</span>` : ''}</span><span class="qm">${t.minutes ? `<em>${glyph('clock')}${dur(t.minutes)}</em>` : ''}<small>${esc(KINDL[t.kind || t.when] || '')}</small></span>${glyph('chevron', 'chev')}</summary>
+  <div class="qx">${t.why ? `<p>${rich(t.why)}</p>` : ''}${it.length ? `<div class="wws">${it.map(whoWhere).join('')}</div>` : ''}${t.steps?.length ? `<ul class="ticks">${t.steps.map((s) => `<li>${rich(s)}</li>`).join('')}</ul>` : ''}<footer>${b ? `<a class="btn ghost sm" href="#/board/${encodeURIComponent(b.id)}">${pic(b.icon, 'system')}Open ${esc(b.name)}</a>` : ''}<button class="link" data-skip="${esc(t.id)}" data-name="${esc(t.title)}">${opt.aside ? '' : 'Hide for two weeks'}</button>${opt.aside ? `<button class="link" data-unskip="${esc(t.id)}">Bring back</button>` : ''}</footer></div></details>`;
+}
+const tileFor = (b) => `<a class="sys w${b.world} ${b.done ? 'isdone' : ''} ${b.locked ? 'islocked' : ''}" href="#/board/${encodeURIComponent(b.id)}"><span class="slot big">${pic(b.icon, 'system')}</span><span class="sysb"><b>${esc(b.name)}</b><em>${esc(b.headline || (b.done ? 'Finished' : b.tagline))}</em>${b.sub ? `<small>${esc(b.sub)}</small>` : ''}${b.stage != null ? stageTrack(b.stage, S.R.stages, S.R.ladders.find((l) => l.id === b.ladder)?.was) : b.goal ? bar(b.cur, b.goal) : ''}</span>${b.todo ? `<i class="todo" data-tip="${b.todo} step${b.todo === 1 ? '' : 's'} open">${b.todo}</i>` : ''}</a>`;
+
+/* ---------------- item goals ---------------- */
+function goalsHtml() {
+  const l = S.R.brief.goals || []; if (!l.length) return '';
+  return `<div class="goals">${l.map((g) => { const d = g.eta == null ? null : Math.ceil(g.eta), done = g.have >= g.target; return `<article class="goal ${done ? 'gdone' : ''}"><button class="ww-h" data-e="item:${esc(g.raw)}">${slot({ icon: g.icon, kind: 'item' })}<span><b>${esc(g.name)}</b><small>Goal ${fmt(g.target)}</small></span></button><div class="gb"><span><b>${fmt(g.have)}</b> / ${fmt(g.target)}</span>${bar(g.have, g.target, done ? 'good' : '')}<small>${done ? 'Reached' : g.rate == null ? 'Pace shows after two saves' : g.rate.perDay > 0 ? `+${fmt(g.rate.perDay)} a day, about ${d} day${d === 1 ? '' : 's'} left` : 'Not growing lately'}</small></div><button class="link" data-goal="${esc(g.raw)}" data-off="1">remove</button></article>`; }).join('')}</div>`;
+}
+
+/* ---------------- Flow: one route, one step at a time ---------------- */
+const STOP = (w) => (w === 0 ? 'Start' : w === 8 ? 'Master class' : wname(w));
+const VERB = { quest: 'people', boss: 'sword', fight: 'sword', system: 'bolt', new: 'star' };
+const who = (i) => (i == null ? '' : `<span class="who1">${face(i)}<b>${esc(S.R.characters[i]?.name || '')}</b></span>`);
+const tickAttrs = (v) => `data-id="${esc(v.id)}" data-title="${esc(v.title)}" data-kind="${esc(v.when)}" data-minutes="${v.minutes || 0}" data-system="${esc(v.sub || '')}"`;
+const needRow = (n) => `<button class="nd ${n.have >= n.qty ? 'ok' : ''}" data-e="${esc(n.id)}">${slot({ ...n, qty: undefined })}<span><b>${esc(n.name)}</b><small>${fmt(n.have)} / ${fmt(n.qty)}</small></span></button>`;
+const giveRow = (n) => `<button class="nd gv" data-e="${esc(n.id)}">${slot({ ...n, qty: undefined })}<span><b>${esc(n.name)}</b>${n.qty > 1 ? `<small>x${fmt(n.qty)}</small>` : ''}</span></button>`;
+function stepMore(v) {
+  const bd = S.R.boards.find((b) => b.id === v.board);
+  return `${v.why ? `<p>${rich(v.why)}</p>` : ''}${v.list?.length ? `<ul class="ticks">${v.list.map((x) => `<li>${rich(x)}</li>`).join('')}</ul>` : ''}${v.gives?.length ? `<div class="nds"><em>Gives</em>${v.gives.map(giveRow).join('')}</div>` : ''}${v.items?.length ? `<div class="wws">${v.items.map(whoWhere).join('')}</div>` : ''}<footer>${bd ? `<a class="btn ghost sm" href="#/board/${encodeURIComponent(bd.id)}">${pic(bd.icon, 'system')}${esc(bd.name)}</a>` : ''}<button class="link" data-skip="${esc(v.id)}" data-name="${esc(v.title)}">Hide for two weeks</button></footer>`;
+}
+const nowCard = (v) => `<section class="now quest w${v.w || 9}" ${tickAttrs(v)}>
+  <span class="slot giant">${pic(v.icon, v.kind === 'boss' ? 'monster' : 'system')}</span>
+  <div class="nowb"><p class="eye">${v.fresh ? '<i class="fresh">New</i>' : ''}${v.w ? (v.w < 8 ? `World ${v.w}` : 'Master class') : 'Start'}${v.sub ? `<span>${esc(v.sub)}</span>` : ''}</p><h1>${esc(v.title)}</h1>
+    <div class="facts">${who(v.who)}${v.place ? `<button class="chip" data-e="${esc(v.place.id)}">${glyph('pin')}<span>${esc(v.place.name)}</span></button>` : ''}<span class="t">${glyph('clock')}${dur(v.minutes || 5)}</span></div>
+    ${v.needs?.length ? `<div class="nds">${v.needs.map(needRow).join('')}</div>` : ''}</div>
+  <div class="nowa"><button class="btn go" data-tick>${glyph('check')}Done</button><button class="btn ghost" data-later="${esc(v.id)}" data-name="${esc(v.title)}">Later</button></div>
+  <details class="more" data-id="now:${esc(v.id)}"><summary>Details</summary><div class="qx">${stepMore(v)}</div></details></section>`;
+const flowRow = (v) => `<details class="quest fr" ${tickAttrs(v)}><summary><span class="ck"><input type="checkbox" aria-label="Done: ${esc(v.title)}"></span><span class="slot q">${pic(v.icon, v.kind === 'boss' ? 'monster' : 'system')}</span><b class="qt">${esc(v.title)}${v.fresh ? '<i class="fresh">New</i>' : ''}</b><span class="fw">${v.who == null ? '' : `<span data-tip="${esc(S.R.characters[v.who].name)}">${face(v.who)}</span>`}</span></summary><div class="qx">${v.needs?.length ? `<div class="nds"><em>Needs</em>${v.needs.map(needRow).join('')}</div>` : ''}${v.place ? `<div class="nds"><em>Where</em><button class="chip" data-e="${esc(v.place.id)}">${glyph('pin')}<span>${esc(v.place.name)}</span></button></div>` : ''}${stepMore(v)}</div></details>`;
+const spotOf = (r) => (r.stay ? r.now.map : r.place ? r.place.name : r.role === 'Fighting' ? 'Any fight' : r.role.replace(/ leader$/, ''));
+const parkRow = (r) => { const id = `team:${r.i}`, done = !!S.R.brief.hiding[id]?.tick, bd = S.R.boards.find((b) => b.id === r.board || b.ladder === r.board || b.books?.includes(r.board)); return `<details class="quest fr pk ${done ? 'done' : ''}" data-id="${id}" data-title="${esc(`${r.name}: ${r.role}`)}" data-kind="daily" data-minutes="2" data-system="Team plan"><summary><span class="ck"><input type="checkbox" aria-label="Done: ${esc(r.name)}" ${done ? 'checked' : ''}></span>${face(r.i)}<b class="qt">${esc(r.name)}</b><span class="dest ${r.stay ? 'stays' : ''}">${glyph(r.stay ? 'check' : 'arrow')}<span>${esc(spotOf(r))}${!r.stay && r.place?.w ? `<i>W${r.place.w}</i>` : ''}</span></span></summary><div class="qx"><p><em class="role ${KIND[r.kind]?.[1] || ''}">${esc(r.role)}</em></p><p>${rich(r.task)}</p><p>${rich(r.why)}</p>${r.detail ? `<p>${rich(r.detail)}</p>` : ''}${r.todo.length ? `<ul class="todo2">${r.todo.map((x) => `<li>${rich(x)}</li>`).join('')}</ul>` : ''}${bd ? `<footer><a class="btn ghost sm" href="#/board/${encodeURIComponent(bd.id)}">${pic(bd.icon, 'system')}${esc(bd.name)}</a></footer>` : ''}</div></details>`; };
+const KIND = { push: ['Portal', 'good'], unique: ['Only this class', 'gold'], named: ['Named in advice', 'info'], move: ['Move', 'warn'], focus: ['For your focus', 'info'], skill: ['Skill job', 'good'], keep: ['Keep', ''] };
+function today() {
+  const b = S.R.brief, F = b.flow || [], team = b.team || [], moves = team.filter((r) => !r.stay), open = moves.filter((r) => !b.hiding[`team:${r.i}`]?.tick);
+  const all = F.flatMap((c) => c.items), cur = all[0], done = F.reduce((t, c) => t + c.done, 0) + (moves.length - open.length), total = done + all.length + open.length;
+  const stops = [...F.map((c) => ({ id: `s${c.w}`, w: c.w || 9, label: c.w === 0 ? 'Start' : c.w === 8 ? 'Class' : `W${c.w}`, left: c.items.length })), { id: 'park', w: 9, label: 'Park', left: open.length }];
+  const at = stops.findIndex((s) => s.left);
+  view.innerHTML = `
+  <div class="fbar"><nav class="stops" aria-label="Route">${stops.map((s, i) => `<button data-jump="${s.id}" class="stop w${s.w} ${!s.left ? 'ok' : i === at ? 'on' : ''}">${s.left ? `<b>${s.left}</b>` : glyph('check')}<span>${s.label}</span></button>`).join('')}</nav><span class="cnt"><b>${done}</b> / ${total}</span></div>
+  ${cur ? nowCard(cur) : open.length ? `<section class="now parkn"><span class="slot giant">${glyph('moon')}</span><div class="nowb"><p class="eye">Last stop</p><h1>Park ${open.length} character${open.length === 1 ? '' : 's'}</h1></div></section>` : `<section class="now parkn"><span class="slot giant">${glyph('trophy')}</span><div class="nowb"><p class="eye">Route finished</p><h1>See you tomorrow</h1></div></section>`}
+  ${goalsHtml()}
+  <div class="flow">${F.map((c) => { const l = c.items.filter((v) => v !== cur); return l.length ? `<section class="chap w${c.w || 9}" id="s${c.w}"><h2><i>${c.w > 0 && c.w < 8 ? `W${c.w}` : glyph(c.w ? 'star' : 'home')}</i>${esc(STOP(c.w))}</h2><div>${l.map(flowRow).join('')}</div></section>` : ''; }).join('')}
+  ${team.length ? `<section class="chap w9" id="park"><h2><i>${glyph('moon')}</i>Park the team</h2><div>${moves.map(parkRow).join('')}${team.length > moves.length ? `<details class="stayers" data-id="stayers"><summary><span>${team.filter((r) => r.stay).map((r) => face(r.i)).join('')}</span>${team.length - moves.length} stay</summary>${team.filter((r) => r.stay).map(parkRow).join('')}</details>` : ''}</div></section>` : ''}</div>
+  ${b.session.done.length || b.set.length ? `<details class="fold" data-id="done"><summary>Done and hidden (${b.session.done.length + b.set.length})</summary><ul class="plain">${b.session.done.map((d) => `<li>${esc(d.title)} <button class="link" data-undo="${esc(d.id)}">undo</button></li>`).join('')}${b.set.map((v) => `<li>${esc(v.title)} <button class="link" data-unskip="${esc(v.id)}">bring back</button></li>`).join('')}</ul></details>` : ''}`;
+  view.onclick = (e) => { const j = e.target.closest('[data-jump]'); if (j) ($('#' + j.dataset.jump, view) || $('.now', view)).scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' }); };
+}
+
+/* ---------------- team ---------------- */
+function team() {
+  const l = S.R.brief.team || [], mv = l.filter((r) => !r.stay), st = l.filter((r) => r.stay);
+  view.innerHTML = `<h1>Team</h1><div class="flow" style="margin-top:18px"><section class="chap w2"><h2><i>${glyph('arrow')}</i>Move</h2><div>${mv.map(parkRow).join('') || '<p class="empty">Everyone is in place.</p>'}</div></section><section class="chap w1"><h2><i>${glyph('check')}</i>Stay</h2><div>${st.map(parkRow).join('')}</div></section></div>`;
+}
+
+/* ---------------- W7 maps and portals ---------------- */
+const M = (v) => (v >= 1e9 ? `${+(v / 1e9).toFixed(1)}B` : v >= 1e6 ? `${Math.round(v / 1e6)}M` : fmt(v));
+function w7helpHtml(h) {
+  if (!h) return '';
+  const cool = h.dust.find((d) => d.n === 'Cooldust')?.held || 0, open = h.doors.filter((d) => !d.bought).sort((a, c) => a.cost - c.cost);
+  return `<div class="sh"><h2>${glyph('bolt')}Skip the grind: buy doors</h2></div><p class="note">A Wind Walker can buy portal doors in the Compass, once for every character. W7 doors cost Cooldust, which a Wind Walker collects in Tempest Form on W7 maps. A bought door still needs its multi-character rule.</p>
+  <div class="stats">${h.dust.filter((d) => d.held > 0 || d.n === 'Cooldust').map((d) => `<div class="stat ${d.n === 'Cooldust' ? (d.held >= 2e9 ? 'good' : 'warn') : ''}"><span><b>${fmt(d.held)}</b><em>${d.n}</em>${d.n === 'Cooldust' ? `<small>${d.held >= (open[0]?.cost || 2e9) ? `enough for ${Math.floor(d.held / (open[0]?.cost || 2e9))} door${Math.floor(d.held / (open[0]?.cost || 2e9)) === 1 ? '' : 's'}` : 'what W7 doors cost'}</small>` : ''}</span></div>`).join('')}</div>
+  ${h.hasWW ? `<div class="bars" style="margin-top:10px">${open.slice(0, 8).map((d) => `<div class="barrow ${cool >= d.cost ? 's-ready' : ''}"><span class="bl">${esc(d.from)} → ${esc(d.toName)} <small>${d.need} character${d.need === 1 ? '' : 's'} still need it</small></span><span class="bn"><b>${fmt(Math.min(cool, d.cost))}</b> / ${fmt(d.cost)}</span>${bar(cool, d.cost)}</div>`).join('')}</div>` : '<p class="empty">No Wind Walker on the account, so doors cannot be bought.</p>'}
+  <div class="sh"><h2>${glyph('sword')}Damage for World 7</h2></div><p class="note">W7 mobs need much more damage, and multikill only counts once your max damage is 5x the mob's HP. These multipliers are read from your save.</p>
+  <div class="bars">${h.checks.map((c) => `<div class="barrow ${c.cur >= c.goal ? 's-done' : ''}"><span class="bl">${esc(c.what)}</span><span class="bn"><b>${c.unit === 'x' ? 'x' + (+c.cur.toFixed(2)) : fmt(c.cur)}</b> / ${c.unit === 'x' ? 'x' + c.goal : fmt(c.goal)}</span>${bar(c.unit === 'x' ? c.cur - 1 : c.cur, c.unit === 'x' ? c.goal - 1 : c.goal)}<small>${esc(c.how)}</small></div>`).join('')}</div>`;
+}
+function w7() {
+  const b = S.R.brief, g = b.w7, P = b.portals || [], R = S.R;
+  if (!g) { view.innerHTML = '<h1>World 7 maps</h1><p class="empty">No World 7 data in this save yet.</p>'; return; }
+  const push = P.filter((p) => p.next && p.w === 7).sort((a, c) => (a.eta ?? 1e9) - (c.eta ?? 1e9));
+  view.innerHTML = `<header class="wh w7"><p class="eye">World 7</p><h1>Maps and portals</h1></header>
+  <p class="lead">Portal kills count for each character on its own. Each card shows how many kills a character still needs, and its own speed measured between your saves.</p>
+  ${push.length ? `<div class="sh"><h2>${glyph('target')}Opening next</h2></div><div class="team">${push.map((p) => { const c = R.characters[p.i], d = p.eta == null ? null : Math.ceil(p.eta); return `<article class="tm k-push"><header>${face(p.i)}<div><b>${esc(c.name)}</b><small>${esc(c.cls)}</small></div><em class="role ${d != null && d <= 14 ? 'good' : d != null && d > 45 ? 'warn' : 'info'}">${d == null ? 'pace unknown' : `about ${d} day${d === 1 ? '' : 's'}`}</em></header>
+    <div class="route2"><span class="from">${glyph('pin')}${esc(p.mapName)}</span>${glyph('arrow')}<button class="chip" data-e="map:${p.next.to}">${glyph('pin')}<span>${esc(p.next.toName)}</span></button></div>
+    <div class="fg"><span>Kills left</span><b>${M(p.next.left)}<i> / ${M(p.next.req)}</i></b>${bar(p.next.req - p.next.left, p.next.req)}</div>
+    <p class="why">${p.rate?.perDay > 0 ? `${(p.rate.perDay / 1e6).toFixed(1)}M kills a day, measured over ${p.rate.days.toFixed(1)} days on this map.` : p.rate ? `No kills counted in the last ${p.rate.days.toFixed(1)} days. Kills only count when you claim its AFK, so log in on it.` : 'Its pace shows after two saves on this map.'}</p></article>`; }).join('')}</div>` : ''}
+  <div class="sh"><h2>${glyph('map')}Who has opened what</h2></div><p class="note">Green: open for that character. Number: kills it still needs to open the next map from there. Gold ring: where it stands now.</p>
+  <div class="scroll"><table class="w7t"><thead><tr><th></th>${g.maps.map((m) => `<th><button class="lnk" data-e="map:${m.m}" title="${esc(m.name)}">${esc(m.name.replace(/^(The|Where the) /, '').split(' ').slice(0, 2).join(' '))}</button></th>`).join('')}</tr></thead><tbody>${g.chars.map((c) => `<tr><th>${face(c.i)}<span>${esc(R.characters[c.i].name)}</span></th>${c.cells.map((cell, k) => { const m = g.maps[k], here = c.at === m.m; if (!cell) return `<td class="${here ? 'here' : ''}"><i class="no"></i></td>`; const left = cell.map((v, d) => ({ v, d })).filter((x) => m.req[x.d] > 0 && x.v > 0); return `<td class="${here ? 'here' : ''}" data-tip="${esc(`${m.name}: ${left.length ? left.map((x) => `${M(x.v)} left to ${g.maps.find((q) => q.m === m.dest[x.d])?.name || 'next map'}`).join(', ') : 'all portals open'}`)}">${left.length ? `<span class="kl">${M(Math.min(...left.map((x) => x.v)))}</span>` : '<i class="ok"></i>'}</td>`; }).join('')}</tr>`).join('')}</tbody></table></div>
+  ${w7helpHtml(b.w7help)}`;
+}
+
+/* ---------------- worlds and boards ---------------- */
+function more() { view.innerHTML = `<h1>More</h1><div class="sysgrid">${[['progress', 'trophy', 'Progress', 'Tome score, pace and every system'], ['characters', 'sword', 'Characters', 'Class, map, food and skills'], ['actions', 'list', 'All findings', 'Every rule that fired on your save'], ['tome', 'book', 'Tome', 'All 124 scored rows'], ['saves', 'sync', 'Saves and sync', 'Add a save, backups, your data'], ['about', 'lock', 'How it works', 'Privacy, sources, credits']].map(([h, g, n, d]) => `<a class="sys w9" href="#/${h}"><span class="slot big">${glyph(g)}</span><span class="sysb"><b>${n}</b><em>${d}</em></span></a>`).join('')}</div>`; }
+function worlds() { view.innerHTML = `<h1>Worlds</h1><div class="wgrid">${WORLDS.map(([w, n]) => { const l = S.R.boards.filter((b) => b.world === w); return `<a class="wcard w${w}" href="#/world/${w}"><b>${w < 8 ? `World ${w}` : ''}</b><h2>${n}</h2><span class="wi">${l.slice(0, 9).map((b) => `<span class="slot">${pic(b.icon, 'system')}</span>`).join('')}</span><small>${l.length} systems, ${l.reduce((t, b) => t + b.todo, 0)} open steps</small></a>`; }).join('')}</div>`; }
+function worldPage(w) {
+  if (+w === 7) setTimeout(() => $('.sysgrid', view)?.insertAdjacentHTML('afterbegin', `<a class="sys w7" href="#/w7"><span class="slot big">${glyph('target')}</span><span class="sysb"><b>Maps and portals</b><em>Who has opened which W7 map, and when the next one opens</em></span></a>`));
+  const l = S.R.boards.filter((b) => b.world === +w).sort((a, b) => (a.done - b.done) || (a.stage ?? 4) - (b.stage ?? 4) || b.todo - a.todo);
+  view.innerHTML = `<header class="wh w${w}"><p class="eye">${w < 8 ? `World ${w}` : ''}</p><h1>${esc(wname(w))}</h1></header><div class="sysgrid">${l.map(tileFor).join('') || '<p class="empty">Nothing here yet.</p>'}</div>`;
+}
+const stepItem = (p, st) => { const done = !!S.R.brief.hiding[st.id]?.tick; return quest({ id: st.id, title: st.do, why: st.detail, minutes: st.minutes, kind: st.when, system: p.name, items: st.items || [], steps: [] }, { done }); };
+async function boardPage(id) {
+  const token = (boardPage.t = {}), old = view.dataset.b === id;
+  if (!old) view.innerHTML = '<div class="load"><i></i><i></i><i></i></div>';
+  let b; try { b = await api('/api/board?id=' + encodeURIComponent(id)); } catch (e) { if (boardPage.t === token) view.innerHTML = `<h1>Not available</h1><p>${esc(e.message)}</p>`; return; }
+  if (boardPage.t !== token) return;
+  const R = S.R, l = b.next, l0 = R.ladders.find((v) => v.id === b.ladder), peers = R.boards.filter((v) => v.world === b.world), at = peers.findIndex((v) => v.id === b.id);
+  const steps = b.play.flatMap((p) => p.steps.map((st) => stepItem(p, st)));
+  const mist = b.play.flatMap((p) => p.mistakes);
+  view.dataset.b = id;
+  view.innerHTML = `<header class="bh w${b.world}"><a class="back" href="#/world/${b.world}">${glyph('arrow', 'flip')}${esc(wname(b.world))}</a><div class="bht"><span class="slot huge">${pic(b.icon, 'system')}</span><div><h1>${esc(b.name)}</h1><p>${esc(b.tagline)}</p></div>${b.headline ? `<div class="bhs"><b>${esc(b.headline)}</b>${b.sub ? `<small>${esc(b.sub)}</small>` : ''}${b.goal ? bar(b.cur, b.goal) : ''}</div>` : ''}</div>
+  ${l0 ? `<div class="bhl"><span><b>${esc(R.stages[l0.stage])}</b> rung ${l0.tier} of ${l0.tiers}</span>${stageTrack(l0.stage, R.stages, l0.was)}</div>` : ''}</header>
+  <nav class="peers" aria-label="Systems in this world">${peers.map((v) => `<a href="#/board/${encodeURIComponent(v.id)}" ${v.id === id ? 'aria-current="page"' : ''} data-tip="${esc(v.name)}"><span class="slot">${pic(v.icon, 'system')}</span><span>${esc(v.name)}</span></a>`).join('')}</nav>
+  ${l && !l.done && l.missing.length ? `<section class="blk"><h3>Next rung</h3><div class="bars">${l.missing.map((m) => `<div class="barrow s-next"><span class="bl">${esc(m.label)}</span><span class="bn"><b>${fmt(m.cur)}</b> / ${fmt(m.goal)}</span>${bar(m.cur, m.goal)}</div>`).join('')}</div></section>` : ''}
+  ${steps.length ? `<section class="blk"><h3>What to do now</h3><div class="quests ${steps.length > 3 ? 'two' : ''}">${steps.join('')}</div></section>` : ''}
+  ${b.blocks.map(block).join('')}
+  ${b.how.length ? `<details class="blk foldb" data-id="b-how"><summary><h3>How it works</h3></summary><div class="how">${b.how.map((h, i) => `<article><span class="num">${h.icon ? pic(h.icon, 'system') : i + 1}</span><div><b>${esc(h.title)}</b><p>${rich(h.text)}</p></div></article>`).join('')}</div></details>` : ''}
+  ${mist.length ? `<details class="blk foldb" data-id="b-tips"><summary><h3>Avoid</h3></summary><div class="tips">${mist.map((m) => `<div class="tip warn">${glyph('bolt')}<p>${rich(m)}</p></div>`).join('')}</div></details>` : ''}
+  ${b.sources.length ? `<p class="srcs">Guides used: ${b.sources.filter((u) => /^https:\/\//.test(u)).map((u) => `<a href="${esc(u)}" target="_blank" rel="noreferrer">${esc(new URL(u).hostname.replace('www.', ''))}</a>`).join(', ')}</p>` : ''}
+  <div class="pn">${peers[at - 1] ? `<a href="#/board/${encodeURIComponent(peers[at - 1].id)}">${glyph('arrow', 'flip')}${esc(peers[at - 1].name)}</a>` : '<span></span>'}${peers[at + 1] ? `<a href="#/board/${encodeURIComponent(peers[at + 1].id)}">${esc(peers[at + 1].name)}${glyph('arrow')}</a>` : ''}</div>`;
+  tidy();
+  $('.peers [aria-current]')?.scrollIntoView({ block: 'nearest', inline: 'center' });
+  restore();
+}
+
+/* ---------------- characters ---------------- */
+function characters() {
+  const R = S.R, best = {}; R.characters.forEach((c) => c.skills.forEach((k) => (best[k.n] = Math.max(best[k.n] || 0, k.lv))));
+  view.innerHTML = `<h1>Characters</h1><div class="chars">${R.characters.map((c) => { const weak = c.skills.filter((k) => best[k.n] >= 20 && k.lv < best[k.n] * 0.35).sort((a, b) => a.lv / best[a.n] - b.lv / best[b.n]).slice(0, 3); return `<article class="hero-c"><header>${face(c.i)}<div><b>${esc(c.name)}</b><small>${esc(c.cls)}</small></div><span class="lvl">${c.level}${c.gained ? `<em>+${c.gained}</em>` : ''}</span></header>
+  <div class="afk"><button class="chip" data-e="map:${c.mapId}">${glyph('pin')}<span>${esc(c.map)}</span></button><span class="${c.away > 20 ? 'flat' : ''}">${glyph('clock')}${c.away < 1 ? 'just claimed' : Math.round(c.away) + 'h away'}</span></div><p class="tgt">${c.target ? rich(c.target) : '<span class="flat">No AFK target</span>'}</p>
+  <div class="foods">${c.foods.length ? c.foods.map(([n, q, raw]) => `<button class="slotbtn" data-e="item:${esc(raw)}" data-tip="${esc(`${n} ${fmt(q)}`)}">${slot({ icon: raw, kind: 'item', qty: q })}</button>`).join('') : '<small>No food</small>'}</div>
+  ${c.prayers.length ? `<p class="small">${esc(c.prayers.join(', '))}</p>` : ''}${weak.length ? `<p class="weak">${weak.map((k) => `<span>${pic('ClassIcons' + (42 + c.skills.indexOf(k)), 'system')}${esc(k.n)} ${k.lv}<i>/${best[k.n]}</i></span>`).join('')}</p>` : ''}
+  <details data-id="char-${c.i}"><summary>Skills</summary><div class="sk">${c.skills.map((k, i) => `<div data-tip="${esc(k.n)}">${pic('ClassIcons' + (42 + i), 'system')}<b>${k.lv}</b>${k.d ? `<em>+${k.d}</em>` : ''}${bar(k.lv, best[k.n] || 1)}</div>`).join('')}</div></details></article>`; }).join('')}</div>`;
+}
+
+/* ---------------- item finder ---------------- */
+let BQ = '';
+function bag() {
+  const g = S.R.slab;
+  view.innerHTML = `<h1>Item finder</h1><p class="lead">Any item, mob, map or meal: who has it, where it drops, what it is for.</p><label class="bigsearch">${glyph('search')}<input type="search" id="bq" placeholder="Golden Ribs, Litterfish, Puffpuff Overpass" aria-label="Search everything" value="${esc(BQ)}" autocomplete="off"></label><div id="br" class="results"></div>
+  <div class="sh"><h2>Near a greenstack</h2><span class="pill">10M in storage</span></div><div class="tiles sz-m">${g.nearGreen.slice(0, 40).map(([n, q, raw]) => `<button class="tile s-open" data-e="item:${esc(raw)}"><span class="slot">${pic(raw)}</span><b class="tn">${esc(n)}</b><small>${fmt(q)}</small>${bar(q, 1e7)}</button>`).join('')}</div>`;
+  const run = async () => { const q = BQ.trim(); if (!$('#br')) return; if (q.length < 2) { $('#br').innerHTML = ''; return; } const l = await api('/api/search?q=' + encodeURIComponent(q)).catch(() => []); if (q !== BQ.trim() || !$('#br')) return; $('#br').innerHTML = l.map((r) => `<button class="res" data-e="${esc(r.id)}">${slot(r)}<span><b>${esc(r.name)}</b><small>${esc(r.kind)}</small></span></button>`).join('') || '<p class="empty">Nothing by that name.</p>'; };
+  let t; view.oninput = (e) => { if (e.target.id === 'bq') { BQ = e.target.value; clearTimeout(t); t = setTimeout(run, 120); } };
+  run();
+}
+
+/* ---------------- progress ---------------- */
+function lineChart(h) {
+  const n = S.R.tome.next; if (h.length < 2) return '<p class="empty">Your score curve appears after the second save.</p>';
+  const W = 760, H = 220, L = 46, B = 24, T = 16, Q = 62, xs = h.map((p) => p.time), vals = h.map((p) => p.total), lo = Math.floor(Math.min(...vals) / 5000) * 5000, hi = Math.ceil(Math.max(...vals, n?.score || 0) / 5000) * 5000;
+  const X = (t) => L + ((t - xs[0]) / (xs.at(-1) - xs[0] || 1)) * (W - L - Q), Y = (v) => T + (1 - (v - lo) / (hi - lo || 1)) * (H - T - B), ticks = []; for (let v = lo; v <= hi; v += Math.max(5000, Math.round((hi - lo) / 20000) * 5000)) ticks.push(v);
+  return `<svg class="line" viewBox="0 0 ${W} ${H}" role="img" aria-label="Tome score over time">${ticks.map((v) => `<line x1="${L}" x2="${W - Q}" y1="${Y(v)}" y2="${Y(v)}"/><text x="${L - 8}" y="${Y(v) + 4}" text-anchor="end">${v / 1000}K</text>`).join('')}${n ? `<line class="goal" x1="${L}" x2="${W - Q}" y1="${Y(n.score)}" y2="${Y(n.score)}"/><text x="${W - Q + 6}" y="${Y(n.score) + 4}">Top ${n.label}</text>` : ''}<path d="M${h.map((p) => `${X(p.time)},${Y(p.total)}`).join('L')}"/>${h.map((p) => `<circle cx="${X(p.time)}" cy="${Y(p.total)}" r="4.5"/><circle class="hit" cx="${X(p.time)}" cy="${Y(p.total)}" r="14" data-tip="${day(p.time)}: ${p.total.toLocaleString('en-US')}"/>`).join('')}<text x="${L}" y="${H - 5}">${day(xs[0])}</text><text x="${W - Q}" y="${H - 5}" text-anchor="end">${day(xs.at(-1))}</text></svg>`;
+}
+function progress() {
+  const R = S.R, b = R.brief, c = b.changes, t = R.tome, top = t.tops[0] * 1.04;
+  view.innerHTML = `<h1>Progress</h1><details class="info"><summary>Summary</summary><div class="verdict">${b.verdict.map((v) => `<p>${esc(v)}</p>`).join('')}</div></details>
+  <section class="blk"><div class="ruler"><span class="fill" style="width:${pct(t.total, top)}%"></span>${[[0, '0.1%'], [4, '10%'], [5, '25%'], [6, '50%']].filter(([i]) => t.tops[i]).map(([i, l]) => `<i style="left:${pct(t.tops[i], top)}%"><em>Top ${l}</em></i>`).join('')}<b style="left:clamp(3em, ${pct(t.total, top)}%, calc(100% - 3em))">You ${fmt(t.total)}</b></div>${lineChart(R.history)}</section>
+  ${c ? `<div class="sh"><h2>Since ${day(c.since)}</h2><span class="pill ${c.points > 0 ? 'good' : ''}">${c.points >= 0 ? '+' : ''}${c.points.toLocaleString('en-US')} points</span></div><div class="cols even"><section class="blk"><h3>Biggest gains</h3><div class="bars">${c.rows.map((r) => `<div class="barrow"><span class="bl">${esc(r.name)}</span><span class="bn good">+${r.d}</span>${bar(r.d, c.rows[0].d, 'good')}</div>`).join('')}</div></section><section class="blk"><h3>Moved up</h3><ul class="plain">${c.ladders.map((l) => `<li>${esc(l.name)} <small>rung ${l.from} to ${l.to}${l.stage ? `, now ${esc(l.stage)}` : ''}</small></li>`).join('') || '<li>Nothing yet</li>'}</ul></section></div>` : ''}
+  ${b.points.length ? `<section class="blk"><h3>Closest Tome points</h3><p class="note">Rows that pay 25 points soonest at your current speed.</p><div class="stats">${b.points.map((r) => `<div class="stat"><span><b>${r.days < 1 ? 'under a day' : `${Math.round(r.days)} day${Math.round(r.days) === 1 ? '' : 's'}`}</b><em>${esc(r.name)}</em><small>${fmt(r.q)} to ${fmt(r.need)}</small></span></div>`).join('')}</div></section>` : ''}
+  <div class="sh"><h2>Focus</h2></div><div class="focs">${b.focus.map((f) => { const bd = R.boards.find((v) => v.ladder === f.id), avg = f.goals.reduce((a, v) => a + pct(v.cur, v.goal), 0) / (f.goals.length || 1); return `<article class="foc w${bd?.world || 9}"><a href="#/board/${encodeURIComponent(bd?.id || f.id)}" class="foch">${ring(avg, `<span class="slot">${pic(bd?.icon || '', 'system')}</span>`, 74)}<span><b>${esc(f.name)}</b><small>${f.tier} / ${f.tiers}</small></span></a><button class="link" data-skip="focus:${f.id}" data-name="${esc(f.name)}">Set aside</button></article>`; }).join('')}</div>
+  <div class="sh"><h2>Every system</h2></div><div class="sysgrid">${R.boards.filter((v) => v.stage != null).sort((a, d) => a.stage - d.stage).map(tileFor).join('')}</div>
+  ${b.wins.length ? `<section class="blk"><h3>Wins</h3><ul class="plain">${b.wins.map((w) => `<li>${esc(w.text)} <small>${day(w.time)}</small></li>`).join('')}</ul></section>` : ''}`;
+}
+
+/* ---------------- all findings, tome, saves ---------------- */
+function actions() {
+  const G = [['now', 'Quick'], ['week', 'This week'], ['project', 'Long projects']];
+  view.innerHTML = `<h1>All findings</h1><p class="lead">Every rule that fired on your save of ${day(S.R.time)}.</p>` + G.map(([k, n]) => { const l = S.R.actions.filter((a) => a.kind === k).sort((a, b) => (isDone(a) || isSkipped(a)) - (isDone(b) || isSkipped(b)) || b.score - a.score); return l.length ? `<div class="sh"><h2>${n}</h2></div><div class="quests two">${l.map((a) => quest(a, { done: isDone(a), aside: isSkipped(a) })).join('')}</div>` : ''; }).join('');
+}
+let TS = { key: 'left', dir: -1, q: '', f: 'all' };
+function tomePage() {
+  const R = S.R, rows = R.tome.rows.map((r) => ({ ...r, dp: r.prevPts == null ? null : r.points - r.prevPts, stalled: r.prevQ != null && r.prevQ === r.q }));
+  view.innerHTML = `<h1>Tome</h1><p class="lead">${R.tome.total.toLocaleString('en-US')} of ${R.tome.max.toLocaleString('en-US')} points.</p><div class="tools"><input type="search" placeholder="Filter rows" aria-label="Filter rows" value="${esc(TS.q)}"><select aria-label="Show"><option value="all">All rows</option><option value="stalled">Not moving</option><option value="locked">Locked</option></select></div><div class="scroll"><table><thead><tr></tr></thead><tbody></tbody></table></div>`;
+  $('select', view).value = TS.f;
+  const H = [['name', 'Metric', ''], ['q', 'Yours', 'r'], ['points', 'Points', 'r'], ['frac', 'Filled', ''], ['left', 'Left', 'r'], ['dp', 'Gained', 'r'], ['plus25', 'For +25', 'r']];
+  const draw = () => {
+    $('thead tr', view).innerHTML = H.map(([k, n, c]) => `<th class="${c}" aria-sort="${TS.key === k ? (TS.dir < 0 ? 'descending' : 'ascending') : 'none'}"><button data-k="${k}">${n}${TS.key === k ? (TS.dir < 0 ? ' ↓' : ' ↑') : ''}</button></th>`).join('');
+    const l = rows.filter((r) => r.name.toLowerCase().includes(TS.q.toLowerCase()) && (TS.f === 'all' || (TS.f === 'locked' ? r.locked : r.stalled && !r.locked && r.left > 0)));
+    l.sort((a, b) => (TS.key === 'name' ? a.name.localeCompare(b.name) : (a[TS.key] ?? -1) - (b[TS.key] ?? -1)) * TS.dir);
+    $('tbody', view).innerHTML = l.map((r) => `<tr><td>${esc(r.name)}${r.locked ? ` <small>locked until account LV ${fmt(r.req)}</small>` : ''}</td><td class="r">${fmt(r.q)}</td><td class="r">${r.points} / ${r.max}</td><td>${bar(r.frac, 1)}</td><td class="r">${r.left}</td><td class="r">${r.dp == null ? '' : r.stalled && r.left > 0 ? '<span class="flat">still</span>' : r.dp > 0 ? `<span class="good">+${r.dp}</span>` : '0'}</td><td class="r">${r.plus25 ? fmt(r.plus25) : ''}</td></tr>`).join('') || '<tr><td colspan="7">No rows match.</td></tr>';
+  };
+  draw();
+  view.oninput = (e) => { if (e.target.type === 'search') { TS.q = e.target.value; draw(); } };
+  view.onchange = (e) => { if (e.target.matches('select')) { TS.f = e.target.value; draw(); } };
+  view.onclick = (e) => { const k = e.target.dataset?.k; if (k) { TS = { ...TS, key: k, dir: TS.key === k ? -TS.dir : k === 'name' ? 1 : -1 }; draw(); } };
+}
+function saves() {
+  if (WEB) return webSaves();
+  const R = S.R;
+  view.innerHTML = `<h1>Saves and sync</h1><div class="cols even"><section class="blk"><h3>${glyph('sync')}Live from the game</h3><p class="note">Reads your cloud save every five minutes while IdleOn runs, read only. Start the game from here: that opens a connection on this PC which other programs on it could also use while the game runs.</p><p><label class="sw"><input type="checkbox" id="auto" ${S.SY.auto ? 'checked' : ''}> Auto-sync</label></p><p><button class="btn" data-a="play">Play IdleOn</button> <button class="btn ghost" data-a="live">Sync now</button> <button class="btn ghost" data-a="quit">Stop the tracker</button></p></section>
+  <section class="blk"><h3>${glyph('scroll')}Paste a save</h3><p class="note">Raw JSON from IdleonToolbox or Idleon Efficiency. It stays on this PC.</p><div class="drop"><textarea aria-label="Save JSON" placeholder="Paste the whole JSON, or drop a .json file here"></textarea><p><button class="btn" data-a="paste">Add this save</button> <button class="btn ghost" data-a="file">Choose file</button><input type="file" accept=".json,.txt" hidden></p></div></section></div>
+  <section class="blk"><h3>Stored</h3><table><tbody>${[...(R.history || [])].reverse().slice(0, 30).map((h) => `<tr><td>${day(h.time)}</td><td class="r">Tome ${h.total.toLocaleString('en-US')}</td></tr>`).join('') || '<tr><td>None yet.</td></tr>'}</tbody></table>${(R.bad || []).map((b) => `<p class="flat small">${esc(b.id)} could not be read: ${esc(b.error)}</p>`).join('')}</section>`;
+  const go = async (fn, b) => { if (b) b.disabled = true; try { const r = await fn(); toast(r.changed === false ? 'That save was already stored.' : `Saved. ${r.characters.length} characters, ${day(r.time)}.`); await load(); location.hash = '#/'; } catch (e) { toast(e.message); } finally { if (b) b.disabled = false; } };
+  const post = (text) => api('/api/import', { method: 'POST', body: text });
+  view.onclick = (e) => { const a = e.target.dataset?.a; if (a === 'paste') { const v = $('textarea', view).value.trim(); v ? go(() => post(v), e.target) : toast('Paste your save first.'); } if (a === 'live') go(() => api('/api/live', { method: 'POST' }), e.target); if (a === 'play') play(e.target); if (a === 'quit') api('/api/quit', { method: 'POST' }).then(() => { view.innerHTML = '<h1>Stopped</h1><p>Open the tracker again with Open Tracker.cmd. This window reconnects by itself.</p>'; }, (x) => toast(x.message)); if (a === 'file') $('input[type=file]', view).click(); };
+  view.onchange = async (e) => { if (e.target.id === 'auto') { const c = e.target; if (!(await saveUser({ auto: c.checked }))) c.checked = !c.checked; return; } if (e.target.type === 'file' && e.target.files[0]) { const t = await e.target.files[0].text(); e.target.value = ''; go(() => post(t)); } };
+  const d = $('.drop', view);
+  d.ondragover = (e) => { e.preventDefault(); d.classList.add('over'); }; d.ondragleave = () => d.classList.remove('over');
+  d.ondrop = async (e) => { e.preventDefault(); d.classList.remove('over'); const f = e.dataTransfer.files[0]; if (f) { const t = await f.text(); go(() => post(t)); } };
+}
+
+/* ---------------- web version: getting a save in, keeping it private ---------------- */
+const out = (url, name) => `<a href="${url}" target="_blank" rel="noreferrer">${name}</a>`;
+const HOWTO = `<ol class="steps"><li>Open ${out('https://idleontoolbox.com', 'Idleon Toolbox')} and sign in. In the account menu, press <em>Copy raw data</em>.</li><li>Come back here and press <b>Paste save</b>.</li></ol><p class="alt">Using ${out('https://www.idleonefficiency.com', 'Idleon Efficiency')}? Open <em>Raw Data</em>, then <em>Copy Raw JSON</em>.</p>`;
+function webSaves() {
+  const R = S.R;
+  view.innerHTML = `${R.empty ? `<section class="hero welcome"><div class="hl"><p class="eye">Your account, explained</p><h1>Paste your IdleOn save to start</h1><p class="lead">See what to do next, world by world, and where to park everyone. Free, no account. Your save stays in this browser.</p><p><button class="btn" data-a="clip">Paste save from clipboard</button> <button class="btn ghost" data-a="file">Choose file</button> <a class="link" href="#/about">How it works</a></p></div></section>` : '<h1>Saves</h1>'}
+  <div class="cols even"><section class="blk"><h3>${glyph('scroll')}Get your save JSON</h3>${HOWTO}<p class="note">Add a new save whenever you like. Each one is kept, so the app can show what moved.</p></section>
+  <section class="blk"><h3>${glyph('bag')}Paste or drop</h3><div class="drop"><textarea aria-label="Save JSON" placeholder="Paste the whole JSON, or drop a .json file here"></textarea><p><button class="btn" data-a="paste">Add this save</button> <button class="btn ghost" data-a="file">Choose file</button><input type="file" accept=".json,.txt" hidden></p></div></section></div>
+  ${R.empty ? '' : `<section class="blk"><h3>Stored in this browser</h3><table><tbody>${[...(R.history || [])].reverse().slice(0, 30).map((h) => `<tr><td>${day(h.time)}</td><td class="r">Tome ${h.total.toLocaleString('en-US')}</td></tr>`).join('')}</tbody></table></section>`}
+  <section class="blk"><h3>${glyph('lock')}Your data</h3><p class="note">Saves, ticks and settings are kept in this browser's storage on this device only. Clearing site data removes them.</p><p><button class="btn ghost" data-a="export">Download a backup</button> <button class="btn ghost" data-a="import">Restore a backup</button> <button class="btn ghost danger" data-a="wipe">Delete everything</button><input type="file" accept=".json" hidden data-restore="1"></p></section>`;
+  const go = async (fn, b) => { if (b) b.disabled = true; try { const r = await fn(); toast(r.changed === false ? 'That save was already stored.' : `Saved. ${r.characters.length} characters, ${day(r.time)}.`); await load(); location.hash = '#/'; route(); } catch (e) { toast(e.message); } finally { if (b) b.disabled = false; } };
+  const post = (text) => api('api/import', { method: 'POST', body: text });
+  view.onclick = async (e) => {
+    const a = e.target.closest('[data-a]')?.dataset.a; if (!a) return;
+    if (a === 'paste') { const v = $('textarea', view).value.trim(); v ? go(() => post(v), e.target) : toast('Paste your save first.'); }
+    if (a === 'clip') $('#paste').click();
+    if (a === 'file') $('input[type=file]:not([data-restore])', view).click();
+    if (a === 'import') $('input[data-restore]', view).click();
+    if (a === 'export') { const d = await api('api/export'); const url = URL.createObjectURL(new Blob([JSON.stringify(d)], { type: 'application/json' })); const l = document.createElement('a'); l.href = url; l.download = `idleon-advisor-backup-${new Date().toISOString().slice(0, 10)}.json`; l.click(); setTimeout(() => URL.revokeObjectURL(url), 2000); }
+    if (a === 'wipe' && confirm('Delete every save, tick and setting this site keeps in this browser? This cannot be undone.')) { await api('api/wipe', { method: 'POST' }); S.lex = null; S.lexRe = null; await load(); toast('Everything is deleted.'); route(); }
+  };
+  view.onchange = async (e) => {
+    const f = e.target.files?.[0]; if (!f) return; const t = await f.text(); e.target.value = '';
+    if (e.target.hasAttribute('data-restore')) { try { const d = JSON.parse(t); if (d.app !== 'idleon-advisor') throw new Error('not a backup'); for (const s of d.saves || []) await post(s.json); if (d.user) await saveUser(d.user); await load(); toast(`Restored ${(d.saves || []).length} saves.`); route(); } catch (x) { toast('That is not a backup from this app.'); } return; }
+    go(() => post(t));
+  };
+  const d = $('.drop', view);
+  d.ondragover = (e) => { e.preventDefault(); d.classList.add('over'); }; d.ondragleave = () => d.classList.remove('over');
+  d.ondrop = async (e) => { e.preventDefault(); d.classList.remove('over'); const f = e.dataTransfer.files[0]; if (f) { const t = await f.text(); go(() => post(t)); } };
+}
+function about() {
+  view.innerHTML = `<h1>How it works</h1><div class="how">${[
+    ['Private by design', 'There is no server. The page runs in your browser and keeps your saves in its own storage on this device. Nothing is uploaded, and there are no accounts, ads or trackers.'],
+    ['What it reads', 'The raw save JSON that IdleOn tools export. It reads it the way the community tools do, and never changes anything in your game.'],
+    ['What it tells you', 'Where your account is behind, three systems to focus on, one route to follow world by world, and for any item who holds it and where it drops.'],
+    ['Where the knowledge comes from', 'Game data from IdleonToolbox (GPL-3.0), tier ideas from IdleOn AutoReview, and the community wiki and guides. Each page lists the guides it used.'],
+    ['Not official', 'A fan-made tool, not made or endorsed by Lavaflame2. Numbers can lag behind a game update.'],
+  ].map(([h, t], i) => `<article><span class="num">${i + 1}</span><div><b>${h}</b><p>${t}</p></div></article>`).join('')}</div><p class="srcs">${globalThis.ADVISOR_REPO ? `Source code and licence: <a href="${esc(globalThis.ADVISOR_REPO)}" target="_blank" rel="noreferrer">${esc(globalThis.ADVISOR_REPO.replace(/^https:\/\//, ''))}</a>. ` : ''}Third-party notices: <a href="THIRD-PARTY.md" target="_blank">THIRD-PARTY.md</a>.</p>`;
+}
+
+/* ---------------- drawer ---------------- */
+const back = [];
+let opener = null;
+async function drawer(id, push = true) {
+  const el = $('#drawer');
+  if (id.startsWith('char:')) { closeDrawer(); location.hash = '#/characters'; return; }
+  const tok = (drawer.tok = {}); // the last click wins, and a close cancels a reply still on its way
+  let e; try { e = await api('/api/entity?id=' + encodeURIComponent(id)); } catch (x) { if (drawer.tok === tok) toast(x.message); return; }
+  if (drawer.tok !== tok) return;
+  if (el.hidden) opener = document.activeElement;
+  if (push && drawer.id && drawer.id !== id && !el.hidden) back.push(drawer.id);
+  drawer.id = id;
+  const list = (t, l, f) => (l?.length ? `<section><h4>${t} <small>${l.length}</small></h4>${l.map(f).join('')}</section>` : '');
+  const R = (r, x = '') => `<button class="res" data-e="${esc(r.id)}">${slot({ ...r, qty: undefined })}<span><b>${esc(r.name)}</b>${x ? `<small>${x}</small>` : ''}</span></button>`;
+  let body = '';
+  const g0 = S.U.goals?.[id.slice(5)];
+  if (e.kind === 'item') body = `<div class="dtot"><b>${fmt(e.total)}</b><span>owned</span></div><form class="setgoal" data-raw="${esc(id.slice(5))}"><label>Goal <input type="number" min="1" step="any" value="${g0 || ''}" placeholder="e.g. 100000" aria-label="Goal amount"></label><button class="btn sm">${g0 ? 'Update goal' : 'Set goal'}</button>${g0 ? '<button type="button" class="link" data-off="1">remove</button>' : ''}</form>${list('Who has it', e.holders, (h) => `<div class="hrow">${h.i < 0 ? `<span class="slot">${glyph('bag')}</span>` : face(h.i)}<span><b>${esc(h.who)}</b><small>${esc(h.where)}</small></span><b class="r">${fmt(h.qty)}</b></div>`) || '<section><h4>Who has it</h4><p class="empty">Nobody yet.</p></section>'}${list('Where to get it', e.sources, (s) => `<div class="srow">${sourceLine(s)}</div>`) || '<section><h4>Where to get it</h4><p class="empty">No source in the game data. It may come from an event or a quest chain.</p></section>'}${list('Used for', e.uses, (u) => R(u, `${esc(u.use)}${u.qty ? `, ${fmt(u.qty)}` : ''}`))}`;
+  else if (e.kind === 'monster') body = `<div class="dfacts">${e.place ? `<span>${glyph('pin')}${e.place.map != null ? `<button class="lnk" data-e="map:${e.place.map}">${esc(e.place.place)}</button>` : esc(e.place.place)}${e.place.w ? ` W${e.place.w}` : ''}</span>` : ''}${e.hp ? `<span>HP ${fmt(e.hp)}</span>` : ''}${e.respawn ? `<span>Respawn ${fmt(e.respawn)}s</span>` : ''}${e.kills != null ? `<span>Your kills ${fmt(e.kills)}</span>` : ''}</div>${list('Parked here', e.here, (h) => `<div class="hrow">${face(h.i)}<b>${esc(h.who)}</b></div>`)}${list('Drops', e.drops, (d) => R(d, d.per ? `${PER(d.per)} before Drop Rate` : ''))}`;
+  else if (e.kind === 'map') body = `<div class="dfacts">${e.world ? `<span>World ${e.world}</span>` : ''}</div>${list('Characters here', e.here, (h) => `<div class="hrow">${face(h.i)}<b>${esc(h.who)}</b></div>`)}${list('Mobs', e.mobs, (m) => R(m))}${list('Critters to trap', e.traps, (m) => R(m))}${list('Observations', e.observations, (o) => `<div class="hrow"><span class="slot">${glyph('target')}</span><span><b>${esc(o.name)}</b><small>Research LV ${o.lv}</small></span></div>`)}${list('People', e.npcs, (m) => R(m))}${list('Roads to', e.roads, (m) => R(m))}`;
+  else body = `${list('Needs', [...e.needs, ...e.mats, ...e.wants], (m) => R(m, m.qty ? fmt(m.qty) : ''))}${list('Gives', e.gives, (m) => R(m, m.qty ? fmt(m.qty) : ''))}${list('From', e.from, (m) => R(m))}`;
+  el.innerHTML = `<div class="dh"><button class="ib" data-d="back" aria-label="Back" ${back.length ? '' : 'hidden'}>${glyph('arrow', 'flip')}</button>${slot({ ...e, qty: undefined }, 'huge')}<div><b>${esc(e.name)}</b><small>${esc(e.cat)}</small></div><button class="ib" data-d="close" aria-label="Close">${glyph('x')}</button></div><div class="db">${e.desc ? `<p class="desc">${esc(e.desc)}</p>` : ''}${body}</div>`;
+  el.hidden = false; document.body.classList.add('hasdrawer'); $('.db', el).scrollTop = 0; $('[data-d=close]', el).focus({ preventScroll: true });
+}
+function closeDrawer() { drawer.tok = null; const el = $('#drawer'); if (el.hidden) return; el.hidden = true; back.length = 0; drawer.id = null; document.body.classList.remove('hasdrawer'); opener?.isConnected && opener.focus({ preventScroll: true }); }
+
+/* ---------------- data, events ---------------- */
+let edits = 0, events, pending = false;
+async function load() {
+  for (let i = 0; i < 3; i++) {
+    const mine = edits, r = await api('/api/report');
+    if (mine !== edits) continue; // something was ticked while it loaded: ask again
+    S.R = r; S.U = r.user || S.U; S.SY = r.sync || S.SY; break;
+  }
+  if (!S.R.empty && !S.lex) await loadLexicon().catch(() => {});
+  drawSync(); drawNav();
+}
+const busy = () => document.activeElement?.matches?.('input[type=search], textarea, select') || !!$('textarea', view)?.value;
+const focusKey = () => { const e = document.activeElement; if (!e || e === document.body) return null; if (e.id) return '#' + CSS.escape(e.id); for (const k of ['skip', 'undo', 'unskip', 'm']) if (e.dataset?.[k]) return `[data-${k}="${CSS.escape(e.dataset[k])}"]`; const d = e.closest?.('details[data-id]'); return d ? `details[data-id="${CSS.escape(d.dataset.id)}"] ${e.matches('input') ? 'input' : 'summary'}` : null; };
+let keep = null;
+function restore() { if (!keep) return; const { y, key, open } = keep; keep = null; $$('details[data-id]', view).forEach((d) => { if (open.has(d.dataset.id)) d.open = true; }); scrollTo(0, y); if (key) $(key)?.focus({ preventScroll: true }); }
+async function refresh(say, force) {
+  if (!force && busy()) { pending = true; if (S.R) await load().catch(() => {}); return; }
+  pending = false;
+  try { await load(); } catch (e) { toast(e.message); return; }
+  keep = { y: scrollY, key: focusKey(), open: new Set($$('details[open][data-id]', view).map((d) => d.dataset.id)) };
+  route(true); if (!location.hash.startsWith('#/board/')) restore();
+  if (say) toast(say);
+}
+document.addEventListener('focusout', () => { if (pending) setTimeout(() => { if (pending && !busy()) refresh(); }, 600); });
+document.addEventListener('visibilitychange', () => { if (!document.hidden && S.R && !S.R.empty) refresh(); });
+function listen() {
+  // another tab changed the data: show it here too
+  if (WEB) { addEventListener('advisor-changed', () => refresh()); return; }
+  events = new EventSource('/api/events');
+  events.addEventListener('sync', (e) => { S.SY = JSON.parse(e.data); drawSync(); });
+  events.addEventListener('hello', (e) => { if (S.R && S.R.key && S.R.key !== JSON.parse(e.data)) refresh(); });
+  events.addEventListener('user', () => S.R && refresh());
+  events.addEventListener('save', () => refresh('New save read. Advice updated.'));
+  events.onerror = () => { S.SY = { ...S.SY, state: 'gone', message: 'The tracker is not running. Open it again with Open Tracker.cmd.' }; drawSync(); };
+}
+async function play(b) { b.disabled = true; try { const r = await api('/api/play', { method: 'POST' }); toast(r.note || 'Starting IdleOn. Your save syncs once you are signed in.'); } catch (e) { toast(e.message); } finally { b.disabled = false; } }
+$('#sync').onclick = async (e) => { const b = e.target.closest('[data-s]'); if (!b) return; if (b.dataset.s === 'play') return play(b); b.disabled = true; try { const r = await api('/api/live', { method: 'POST' }); toast(r.changed ? 'New save read.' : 'Nothing new since the last read.'); } catch (x) { toast(x.message); } b.disabled = false; };
+// Sends only what changed. Returns false, and says so, when it could not be stored.
+const saveUser = async (patch) => { edits++; try { await api('/api/user', { method: 'POST', body: JSON.stringify(patch) }); return true; } catch (x) { toast('Could not save that: ' + x.message); return false; } };
+
+document.addEventListener('click', async (e) => {
+  const t = e.target;
+  if (t.matches?.('.quest input')) { e.stopPropagation(); return; }
+  const d = t.closest?.('[data-d]'); if (d) { if (d.dataset.d === 'close') closeDrawer(); else if (back.length) { const id = back.pop(); drawer(id, false); } return; }
+  const ent = t.closest?.('[data-e]'); if (ent) { e.preventDefault(); drawer(ent.dataset.e); return; }
+  const m = t.closest?.('[data-m]'); if (m) { if (await saveUser({ minutes: Number(m.dataset.m) })) refresh(null, true); return; }
+  const u = t.closest?.('[data-undo]'); if (u) { if (await saveUser({ done: { [u.dataset.undo]: null } })) refresh(null, true); return; }
+  const us = t.closest?.('[data-unskip]'); if (us) { e.preventDefault(); if (await saveUser({ skip: { [us.dataset.unskip]: null } })) refresh('Back on the list.', true); return; }
+  const go = t.closest?.('[data-tick]'); if (go) { const q = go.closest('.quest').dataset; go.disabled = true; if (await saveUser({ done: { [q.id]: { t: Date.now(), title: q.title, kind: q.kind, minutes: Number(q.minutes) || 0, system: q.system } } })) refresh(null, true); else go.disabled = false; return; }
+  const la = t.closest?.('[data-later]'); if (la) { const d = new Date(); if (d.getHours() >= 4) d.setDate(d.getDate() + 1); d.setHours(4, 0, 0, 0); if (await saveUser({ skip: { [la.dataset.later]: { until: d.getTime(), title: la.dataset.name } } })) refresh(null, true); return; }
+  const sk = t.closest?.('[data-skip]'); if (sk) { e.preventDefault(); if (await saveUser({ skip: { [sk.dataset.skip]: { until: Date.now() + 14 * 864e5, title: sk.dataset.name } } })) refresh(`${sk.dataset.name} is set aside for two weeks.`, true); return; }
+  const f = t.closest?.('.filter [data-f]'); if (f) { const box = f.closest('.blk'); $$('.filter button', box).forEach((b) => b.setAttribute('aria-pressed', String(b === f))); $$('.tile', box).forEach((x) => (x.hidden = f.dataset.f !== 'all' && x.dataset.s !== f.dataset.f)); return; }
+  if (!$('#drawer').hidden && !t.closest?.('#drawer')) closeDrawer();
+});
+document.addEventListener('change', async (e) => {
+  const d = e.target.closest?.('.quest'); if (!d || e.target.type !== 'checkbox') return;
+  const c = e.target, { id, title, kind, minutes, system } = d.dataset;
+  d.classList.toggle('done', c.checked);
+  const ok = await saveUser(c.checked ? { done: { [id]: { t: Date.now(), title, kind, minutes: Number(minutes) || 0, system } } } : { done: { [id]: null } });
+  if (!ok) { c.checked = !c.checked; d.classList.toggle('done', c.checked); return; }
+  setTimeout(() => refresh(null, true), 350);
+});
+document.addEventListener('submit', async (e) => {
+  const f = e.target.closest?.('.setgoal'); if (!f) return; e.preventDefault();
+  const v = Number($('input', f).value); if (!(v > 0)) { toast('Enter an amount above 0.'); return; }
+  if (await saveUser({ goals: { [f.dataset.raw]: v } })) { toast('Goal set. It shows on Flow.'); await refresh(null, true); drawer('item:' + f.dataset.raw, false); }
+});
+document.addEventListener('click', async (e) => {
+  const b = e.target.closest?.('[data-off]'); if (!b) return;
+  const raw = b.dataset.goal || b.closest('.setgoal')?.dataset.raw; if (!raw) return;
+  e.stopPropagation(); if (await saveUser({ goals: { [raw]: null } })) { toast('Goal removed.'); await refresh(null, true); if (!$('#drawer').hidden) drawer('item:' + raw, false); }
+}, true);
+document.addEventListener('keydown', (e) => {
+  if (e.key === 'Escape') closeDrawer();
+  if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') { e.preventDefault(); location.hash = '#/bag'; setTimeout(() => $('#bq')?.focus(), 60); }
+});
+const tipAt = (t, x, y) => { const el = $('#tip'); if (!t || !t.dataset.tip) { el.hidden = true; return; } el.textContent = t.dataset.tip; el.hidden = false; el.style.left = Math.max(8, Math.min(innerWidth - el.offsetWidth - 10, x + 14)) + 'px'; el.style.top = Math.min(innerHeight - el.offsetHeight - 10, y + 18) + 'px'; };
+document.addEventListener('pointermove', (e) => tipAt(e.target.closest?.('[data-tip]'), e.clientX, e.clientY));
+document.addEventListener('focusin', (e) => { const t = e.target.closest?.('[data-tip]'); if (t && e.target.matches(':focus-visible')) { const r = t.getBoundingClientRect(); tipAt(t, r.left, r.bottom); } else tipAt(null); });
+
+// Explanations wait behind an "i": the page itself stays names, pictures and numbers.
+const KEEPTEXT = new Set(['saves', 'update', 'about']);
+function tidy() {
+  if (KEEPTEXT.has(location.hash.replace(/^#\/?/, '').split('/')[0])) return;
+  $$('.note, .lead', view).forEach((p) => { if (p.closest('details.info')) return; const d = document.createElement('details'); d.className = 'info'; d.innerHTML = '<summary aria-label="Explain">i</summary>'; p.replaceWith(d); d.append(p); });
+}
+function route(quiet) {
+  if (!S.R) return;
+  const [p, id] = location.hash.replace(/^#\/?/, '').split('/');
+  view.onclick = view.oninput = view.onchange = null; $('#tip').hidden = true;
+  if (S.R.empty && !['saves', 'about'].includes(p)) { location.hash = '#/saves'; return; }
+  if (!quiet) { keep = null; closeDrawer(); delete view.dataset.b; }
+  boardPage.t = null; drawNav();
+  const pages = { w7, team, about, '': today, more, progress, characters, bag, worlds, world: () => worldPage(id), board: () => boardPage(decodeURIComponent(id || '')), actions, tome: tomePage, saves, update: saves, plan: actions, standing: progress, systems: worlds };
+  (pages[p || ''] || today)(); tidy();
+  if (!quiet) { scrollTo(0, 0); if (route.was != null) view.focus({ preventScroll: true }); }
+  route.was = location.hash;
+}
+addEventListener('hashchange', () => route());
+// One click: whatever save is on the clipboard goes in.
+$('#paste').onclick = async (e) => {
+  const b = e.currentTarget; b.disabled = true;
+  try {
+    const text = (await navigator.clipboard.readText()).trim();
+    if (!text) { toast('The clipboard is empty. Copy your save JSON first.'); return; }
+    const r = await api('/api/import', { method: 'POST', body: text });
+    toast(r.changed === false ? 'That save is already in.' : `Save added: ${day(r.time)}.`);
+    await refresh(null, true);
+  } catch (x) { toast(/permission|denied|not allowed/i.test(x.message) ? 'The browser blocked the clipboard. Paste it into the box on the Saves page.' : x.message); }
+  finally { b.disabled = false; }
+};
+$('#find').onclick = () => { location.hash = '#/bag'; setTimeout(() => $('#bq')?.focus(), 60); };
+listen();
+setInterval(drawSync, 6e4); setInterval(() => { if (!document.hidden && S.R) refresh(); }, 30 * 6e4);
+try { await load(); route(); } catch (e) { view.innerHTML = `<h1>Could not read your saves</h1><p>${esc(e.message)}</p><p>Trying again in a few seconds.</p>`; const again = setInterval(async () => { try { await load(); route(); clearInterval(again); } catch { /* keep trying */ } }, 5000); }

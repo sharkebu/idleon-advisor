@@ -1,0 +1,140 @@
+// The team plan: one job for every character, in the order to log in. Master classes first take the farm only they can
+// do, then the Lab, the skill leader and the places your focus asks for; the rest keep pushing kills.
+import { num, list } from './parse.mjs';
+import { lexicon, node, WORLD } from './world.mjs';
+import { gearUps } from './gear.mjs';
+
+const SKILL = { 1: 'Mining', 3: 'Choppin', 4: 'Fishing', 6: 'Catching' };
+let MOBS = null;
+// a whole-word mention: 'Ebushark' must not match inside 'ESharkbu'
+const says = (text, name) => { for (let k = text.indexOf(name); k >= 0; k = text.indexOf(name, k + 1)) if (!/\w/.test(text[k - 1] || '') && !/\w/.test(text[k + name.length] || '')) return true; return false; };
+// the first monster or map a piece of advice names
+function placeIn(text) {
+  MOBS ||= Object.entries(lexicon([])).filter(([, v]) => /^(monster|map):/.test(v[0])).sort((a, b) => b[0].length - a[0].length);
+  // the place mentioned first in the sentence is the one it is about
+  let best = null;
+  for (const [name, [id]] of MOBS) {
+    for (let k = text.indexOf(name); k >= 0; k = text.indexOf(name, k + 1)) {
+      if (/\w/.test(text[k - 1] || '') || /\w/.test(text[k + name.length] || '')) continue;
+      if (!best || k < best.k) best = { k, name, id };
+      break;
+    }
+  }
+  if (best) {
+    const n = node(best.id), mob = best.id.startsWith('monster:');
+    return { id: best.id, name: best.name, raw: mob ? best.id.slice(8) : null, map: mob ? n?.m : +best.id.slice(4), w: n?.w };
+  }
+  return null;
+}
+
+export function teamPlan({ s, C, rep, brief }) {
+  const chars = rep.characters.map((c) => ({ ...c, raw: s[`AFKtarget_${c.i}`], lv: list(s[`Lv0_${c.i}`]).map((v) => num(v)) }));
+  const of = (cls) => chars.filter((c) => c.cls === cls).sort((a, b) => b.level - a.level);
+  const free = new Set(chars.map((c) => c.i)), plan = {};
+  const steps = (id) => brief.steps?.[id] || [];
+  const step = (book, sid) => steps(book).find((x) => x.id === `${book}:${sid}`);
+  const ladder = (id) => rep.ladders.find((l) => l.id === id);
+  const give = (c, job) => { if (!c || !free.has(c.i)) return false; free.delete(c.i); plan[c.i] = job; return true; };
+  const pick = (want, l = chars) => l.filter((c) => free.has(c.i)).sort((a, b) => want(b) - want(a))[0];
+  // a job that names a mob or map: who is already there wins, so nobody moves without need
+  const placeJob = (text, base) => {
+    const p = placeIn(text);
+    return { ...base, place: p, keep: false };
+  };
+  const at = (c, p) => !!p && ((p.raw && c.raw === p.raw) || (!p.raw && p.map != null && c.mapId === p.map));
+
+  // portal pushers: a character opening the next map keeps doing it. Portal kills count per character.
+  const P = Object.fromEntries((brief.portals || []).map((p) => [p.i, p]));
+  const days = (p) => (p?.eta == null ? null : Math.ceil(p.eta));
+  const pushJob = (c) => {
+    const p = P[c.i], d = days(p), per = p.rate?.perDay;
+    return { role: 'Open the next map', why: `${Math.round(p.next.left / 1e6)}M of ${Math.round(p.next.req / 1e6)}M kills left on ${p.mapName} to open ${p.next.toName}.${per > 0 ? ` At its pace (${(per / 1e6).toFixed(1)}M a day) that is about ${d} day${d === 1 ? '' : 's'}.` : p.rate ? ' No kills counted lately: they only count when you claim its AFK.' : ' Its pace shows after two saves on this map.'}${d > 45 ? ' That is slow: one stronger character opening it first and the rest following may be quicker.' : ''}`, task: `Keep it on ${c.target} (${p.mapName}) until ${p.next.toName} opens.`, detail: 'It also earns W7 EXP here.', place: null, board: null, kind: 'push', eta: d };
+  };
+  const pushing = (c) => !!P[c.i]?.next && P[c.i].w === 7;
+  const soon = (c) => pushing(c) && days(P[c.i]) != null && days(P[c.i]) <= 7;
+
+  // 1. farms only one class can do
+  const farm = (cls, book, sid, role, why) => {
+    const l = of(cls), st = step(book, sid), lad = ladder(book);
+    if (!l.length || (lad && lad.done)) return;
+    // one master class farm at a time: the one in focus. The others only keep farming if they already stand there.
+    const focused = brief.focus?.some((f) => f.id === book);
+    const p = st ? placeIn(`${st.do} ${st.detail}`) : null, c = l.find((v) => at(v, p)) || l.find((v) => !soon(v)) || l[0];
+    if (!focused && !at(c, p)) return;
+    if (soon(c)) { give(c, { ...pushJob(c), why: `${pushJob(c).why} After that, back to ${role.toLowerCase()}: ${why}` }); return; }
+    give(c, { role, why, task: st ? st.do : `AFK in your farm form on your best ${role.toLowerCase()} map.`, detail: st?.detail || '', place: p, board: book, kind: 'unique' });
+  };
+  farm('Arcane Cultist', 'tesseract', 'farm', 'Tachyons', 'Only an Arcane Cultist in Arcanist Form collects tachyons for the Tesseract.');
+  farm('Death Bringer', 'grimoire', 'farm-bone', 'Bones', 'Only a Death Bringer in Wraith Form collects bones for the Grimoire.');
+  farm('Wind Walker', 'compass', 'dust', 'Stardust', 'Only a Wind Walker in Tempest Form collects dust for the Compass.');
+
+  // 2. one Laboratory character: the highest Lab level
+  const lab = pick((c) => c.lv[12] + (c.raw === 'Laboratory' ? 1000 : 0));
+  if (lab && lab.lv[12] > 0) give(lab, { role: 'Laboratory', why: `Highest Lab level on the account (${lab.lv[12]}). Lab reach grows with it.`, task: 'Set AFK target to the Laboratory and keep it there.', detail: '', place: null, board: 'lab', kind: 'skill', target: 'Laboratory' });
+
+  // 2b. overnight advice that names a character (finish a portal) keeps that character on it; play-time advice becomes a note
+  const play = {};
+  for (const [book, l] of Object.entries(brief.steps || {})) for (const st of l) {
+    if (!['overnight', 'active'].includes(st.when)) continue;
+    const text = `${st.do} ${st.detail}`, c = chars.find((v) => v.name && v.name.length >= 4 && says(st.do, v.name));
+    if (!c) continue;
+    if (st.when === 'active' || !free.has(c.i)) { (play[c.i] ||= []).push(st.do); continue; }
+    give(c, { role: book.replace(/^tome:\d+$/, 'Tome').replace(/^\w/, (x) => x.toUpperCase()), why: st.detail || st.do, task: st.do, detail: '', place: placeIn(text), board: book.startsWith('tome:') ? null : book, kind: 'named' });
+  }
+
+  // 3. the Voidwalker raises the gathering skill it trails most narrowly: Right Hand and Left Hand only help characters below it
+  const vw = of('Voidwalker').find((c) => free.has(c.i));
+  if (vw) {
+    const gaps = Object.entries(SKILL).map(([k, n]) => ({ n, gap: Math.max(...chars.map((c) => c.lv[k])) - vw.lv[k], lv: vw.lv[k] })).filter((g) => g.gap > 0).sort((a, b) => a.gap - b.gap);
+    if (gaps.length) give(vw, { role: `${gaps[0].n} leader`, why: `Right Hand of Action and Left Hand of Learning only help characters below the Voidwalker. It is ${gaps[0].gap} level${gaps[0].gap === 1 ? '' : 's'} behind your top ${gaps[0].n} (${gaps[0].lv}).`, task: `AFK it on the best ${gaps[0].n} spot it can reach.`, detail: gaps.length > 1 ? `After that: ${gaps.slice(1).map((g) => `${g.n} (${g.gap} behind)`).join(', ')}.` : '', place: null, kind: 'skill' });
+  }
+
+  // 3b. everyone opening a W7 map keeps going
+  for (const c of chars) if (free.has(c.i) && pushing(c)) give(c, pushJob(c));
+
+  // 4. what today's focus and the Death Note want people parked on
+  for (const m of brief.overnight?.moves || []) {
+    const c = chars.find((v) => v.name === m.who);
+    give(c, { role: 'Death Note', why: `${m.to} still needs about ${Math.round(m.left / 1e6)}M kills for its next skull.`, task: `Move from ${m.from} to ${m.to} (W${m.w}).`, detail: '', place: placeIn(m.to), board: 'deathnote', kind: 'move' });
+  }
+  for (const a of brief.afk || []) {
+    if (/^(tesseract|grimoire|compass):/.test(a.id)) continue;
+    const p = placeIn(`${a.do} ${a.detail}`); if (!p) continue;
+    const c = pick((v) => (at(v, p) ? 100 : 0) + (v.cls === 'Siege Breaker' || v.cls === 'Elemental Sorcerer' ? 2 : 0) + (v.cls === 'Death Bringer' ? 1 : 0));
+    give(c, { role: a.system.replace(/ \(.*/, ''), why: a.detail || a.do, task: a.do, detail: '', place: p, board: a.id.split(':')[0], kind: 'focus' });
+  }
+  // Spelunking tunnels want the best Spelunkers
+  const sp = step('spelunking', 'chapter-two') || step('spelunking', 'low-levels');
+  if (sp) for (let k = 0; k < 2; k++) {
+    const c = pick((v) => v.lv[19]);
+    if (!c || c.lv[19] <= 0) break;
+    give(c, { role: 'Spelunking', why: `Spelunking LV ${c.lv[19]}, one of your best. Tunnels earn the pages that power your chapters.`, task: sp.do, detail: sp.detail, place: placeIn(sp.do), board: 'spelunking', kind: 'skill' });
+  }
+
+  // 5. everyone else keeps fighting where they are, or goes back to a fight if idle
+  for (const c of chars) if (free.has(c.i)) {
+    const idle = !c.raw || c.raw === 'Nothing';
+    give(c, idle
+      ? { role: 'Fighting', why: 'It has no AFK target, so it earns nothing.', task: 'Give it an AFK target: your newest W7 map, or a Death Note mob.', detail: '', place: placeIn(step('tome:117', 'followers')?.do || ''), board: 'deathnote', kind: 'move' }
+      : { role: 'Fighting', why: 'Kills here feed W7 portals, the Death Note and drops.', task: `Keep it on ${c.target} (${c.map}).`, detail: '', place: null, kind: 'keep' });
+  }
+
+  // the small things to fix the next time you log in on a character
+  const jobs = list(s.CauldronJobs1), pocket = num(s.Divinity?.[25]), ups = gearUps(s).filter((g) => g.ready && g.slot === 'Weapon');
+  const rows = chars.map((c) => {
+    const j = plan[c.i], p = j.place, todo = [];
+    if (j.kind !== 'push' && pushing(c)) todo.push(`Its own portal on ${P[c.i].mapName} waits: ${Math.round(P[c.i].next.left / 1e6)}M kills left`);
+    for (const x of play[c.i] || []) todo.push(`When you play it: ${x}`);
+    for (const g of ups.filter((u) => u.c === c.i)) todo.push(`Craft ${g.toName} from its ${g.fromName}: the materials are in storage`);
+    if (c.away > 20) todo.push(`Claim ${Math.round(c.away)}h of AFK`);
+    if (pocket > 0 && num(s.Divinity?.[12 + c.i], -1) < 0) todo.push('Link it to a Divinity god');
+    if (c.i < 10 && jobs.length && num(jobs[c.i], -1) === -1) todo.push('Put it in a cauldron or on a sigil');
+    const traps = list(s[`PldTraps_${c.i}`]).filter((t) => Array.isArray(t) && num(t[0], -1) >= 0).length;
+    if (list(s[`PldTraps_${c.i}`]).length && traps === 0) todo.push('Place traps');
+    const stay = j.kind === 'keep' || j.kind === 'push' || (p && at(c, p)) || (j.target && c.raw === j.target);
+    return { i: c.i, name: c.name, cls: c.cls, ci: c.ci, level: c.level, now: { target: c.target || 'nothing', map: c.map, mapId: c.mapId }, role: j.role, why: j.why, task: j.task, detail: j.detail, place: p ? { id: p.id, name: p.name, map: p.map, w: p.w, mapName: WORLD.mapNames[p.map] || '' } : null, board: j.board || null, kind: j.kind, stay: !!stay, todo };
+  });
+  // log in on the characters that need you first: moves, then unique farms, then the rest
+  const order = (r) => (!r.stay ? 0 : r.kind === 'unique' ? 1 : r.kind === 'push' ? 2 : r.todo.length ? 3 : 4);
+  return rows.sort((a, b) => order(a) - order(b) || a.i - b.i);
+}
