@@ -422,7 +422,7 @@ const holeLocked = () => locked('Reach The Hole in World 5', 'It is a map past T
 const HOLE_PLACE = (x) => ({ type: 'places', title: 'Where it is', items: [{ map: 216, name: 'The Hole', state: inHole(x) ? 'open' : 'locked', note: 'Door from The Killer Roundabout. The teleport is free with the Cavern Porting schematic.' }] });
 
 const caverns = {
-  id: 'caverns', name: 'The Caverns', world: 5, icon: 'Motherlode', tagline: '18 caverns, five villagers, one opal economy', books: ['tome:93', 'tome:92'],
+  id: 'caverns', name: 'The Caverns', world: 5, icon: 'HoleGshape0', tagline: '18 caverns, five villagers, one opal economy', books: ['tome:93', 'tome:92'],
   how: [
     { title: 'Opals drive it all', icon: 'EquipmentRings18', text: 'Opals invested in a villager are his EXP per hour. Explorer levels open caverns, the other four open upgrades. The Lamp wish Another Try lets you take all opals back.' },
     { title: 'Where opals come from', icon: 'Motherlode', text: 'Well trades, broken layers, Den score, Bell pings, Harp strings, Lamp wishes, Monarch kills, monuments, Tall Jars, Gambit points, the Centurion, the Fountain and the Cove. Each one gets dearer, so rotate.' },

@@ -6,6 +6,9 @@ import { advise, HIDE } from './advisor.mjs';
 import { BOOKS } from './playbooks/index.mjs';
 import { BOARDS, boardContext, boardSummary, buildBoard } from './boards/index.mjs';
 import { entity, lexicon, itemsIn, brief as itemBrief, WORLD, ref } from './world.mjs';
+import { teamPlan } from './team.mjs';
+import { flow } from './flow.mjs';
+import { portals, w7grid, w7help, goals as goalList } from './progress.mjs';
 
 const isObj = (v) => !!v && typeof v === 'object' && !Array.isArray(v);
 const entry = (v) => (Number.isFinite(v) ? { t: v } : isObj(v) && Number.isFinite(v.t) ? { t: v.t, title: String(v.title ?? '').slice(0, 240), minutes: Math.min(240, Math.max(0, Number(v.minutes) || 0)), kind: v.kind in HIDE ? v.kind : 'now', system: String(v.system ?? '').slice(0, 80) } : null);
@@ -16,7 +19,7 @@ export function tidyUser(u = {}, now = Date.now()) {
   for (const k in done) if (done[k].t < now - 60 * 864e5) delete done[k];
   for (const k in skip) if (skip[k].until < now) delete skip[k];
   const focus = Object.fromEntries(Object.entries(isObj(u.focus) ? u.focus : {}).filter(([, v]) => isObj(v) && Number.isFinite(v.since)));
-  return { done, skip, minutes: [15, 30, 60, 120].includes(u.minutes) ? u.minutes : 30, auto: u.auto !== false, focus, wins: Array.isArray(u.wins) ? u.wins.filter((w) => isObj(w) && w.key) : [] };
+  return { done, skip, minutes: [15, 30, 60, 120].includes(u.minutes) ? u.minutes : 30, auto: u.auto !== false, focus, wins: Array.isArray(u.wins) ? u.wins.filter((w) => isObj(w) && w.key) : [], goals: Object.fromEntries(Object.entries(isObj(u.goals) ? u.goals : {}).filter(([k, v]) => /^[\w-]{1,60}$/.test(k) && Number.isFinite(v) && v > 0).slice(0, 30)) };
 }
 // counts come in whole steps: round a target up (or down for lower-is-better rows)
 const whole = (r, v) => (v == null || !Number.isInteger(r.q) ? v : r.curve === 3 ? Math.floor(v + 1e-9) : Math.ceil(v - 1e-9));
@@ -80,7 +83,13 @@ export function createService({ C, store, keep, extra = () => ({}), onUser = () 
     brief.afk = brief.afk.map(withItems);
     const x = boardContext(s, C, raw.now.tome, raw.now.ladders, t);
     lastBrief = brief;
-    return { ...pub, boards: BOARDS.map((b) => boardSummary(b, x, brief)), key: `${BOOT}:${rev}`, brief, books: BOOKS.map(({ id, name, kind, why, mistakes, sources }) => ({ id, name, kind, why, mistakes, sources })), user: { done: user.done, skip: user.skip, minutes: user.minutes }, ...extra() };
+    try { brief.portals = portals(s, C, sums); } catch { brief.portals = []; }
+    try { brief.w7 = w7grid(s, C); brief.w7help = w7help(s, C); } catch { brief.w7 = null; }
+    try { brief.goals = goalList(s, sums, user.goals); } catch { brief.goals = []; }
+    try { brief.team = teamPlan({ s, C, rep, brief }); } catch { brief.team = []; }
+    const boards = BOARDS.map((b) => boardSummary(b, x, brief));
+    try { brief.flow = flow({ s, x, brief, boards, rep, books: BOOKS, now: t }).map((c) => ({ ...c, items: c.items.map((v) => ({ ...v, items: v.items.map((r) => itemBrief(s, r)) })) })); } catch { brief.flow = []; }
+    return { ...pub, boards, key: `${BOOT}:${rev}`, brief, books: BOOKS.map(({ id, name, kind, why, mistakes, sources }) => ({ id, name, kind, why, mistakes, sources })), user: { done: user.done, skip: user.skip, minutes: user.minutes, goals: user.goals }, ...extra() };
   }
 
   function board(id) {
@@ -107,6 +116,8 @@ export function createService({ C, store, keep, extra = () => ({}), onUser = () 
     }
     if ([15, 30, 60, 120].includes(u?.minutes)) user.minutes = u.minutes;
     if (typeof u?.auto === 'boolean') user.auto = u.auto;
+    // item goals: { raw: amount } sets one, { raw: null } removes it
+    if (isObj(u?.goals)) for (const [k, v] of Object.entries(u.goals)) { if (v === null) delete user.goals[k]; else if (/^[\w-]{1,60}$/.test(k) && Number.isFinite(v) && v > 0) user.goals[k] = Math.round(v); }
     saveUser();
     onUser(user);
     return { ok: true };

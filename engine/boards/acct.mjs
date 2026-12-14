@@ -77,7 +77,7 @@ const COMP = "babaMummy rift2 ram Crystal3 sheep w5b1 beanG slimeG jarSand bloqu
 const GONE = new Set("Quest42 Quest49 Quest50 EquipmentShoes2 EquipmentPendant18 TestObj4 TestObj5 TestObj8 TestObj14 TestObj15 TestObj16 EquipmentPants11 EquipmentSmithingTabs7 EquipmentSmithingTabs8 Quest8 StampB28 StampB29 StampB33 StampB35 CardsC13 CardsC14 CardsC15 CardsD12 CardsD13 Trophy4 Trophy7 StampsA22 StampsA25 DoubleAFKtix ObolFrag DeliveryBox StampC17 FishingRod1 CatchingNet1 FoodHealth8 EquipmentCape1 EquipmentHats72 EquipmentHats55 MaxCapBagFi0 MaxCapBagB0 MaxCapBagTr0 MaxCapBagTr2 MaxCapBagS0 MaxCapBagS2 Spice0 Spice6 Spice9 StampC13 TalentPoint5 DungWeaponSwordE5 DungWeaponBowE5 DungWeaponWandE5 DungWeaponPunchE5 DungWeaponPunchF1 DungWeaponPunchF2 DungWeaponPunchF3 DungWeaponPunchF4 DungWeaponPunchF5 DungWeaponWandF1 DungWeaponWandF2 DungWeaponWandF3 DungWeaponWandF4 DungWeaponWandF5 DungWeaponBowF1 DungWeaponBowF2 DungWeaponBowF3 DungWeaponBowF4 DungWeaponBowF5 DungWeaponSwordF1 DungWeaponSwordF2 DungWeaponSwordF3 DungWeaponSwordF4 DungWeaponSwordF5".split(' '));
 
 // ---- shared helpers
-const held = (x, raw) => x.sum(x.w.holdersOf(x.s, raw).map((h) => h.qty));
+export const held = (x, raw) => x.sum(x.w.holdersOf(x.s, raw).map((h) => h.qty));
 const pct = (a, b) => (b > 0 ? Math.max(0, Math.min(1, a / b)) : 0);
 const cut = (t, n = 150) => { t = String(t || ''); return t.length <= n ? t : t.slice(0, n - 3).replace(/\s+\S*$/, '') + '...'; };
 const name = (x, raw) => x.w.node('item:' + raw)?.n || x.item(raw);
@@ -311,7 +311,7 @@ const midOf = (a) => [...a].sort((p, q) => p - q)[Math.floor(a.length / 2)] || 0
 // ---- quests
 const EVENTNPC = /^npc:(Giftmas_Blobulyte|Loveulyte|Egggulyte|Coastiolyte|Falloween_Pumpkin|Bubbulyte|Secretkeeper)/;
 let QUESTS = null;
-const questRows = (x) => {
+export const questRows = (x) => {
   QUESTS ||= Object.keys(x.w.WORLD.nodes).filter((id) => id.startsWith('quest:')).map((id) => {
     const key = id.slice(6), npc = x.w.incoming(id, 'gives')[0]?.[1] || '', host = npc && x.w.incoming(npc, 'hosts')[0]?.[1], base = npc.slice(4);
     return { id, key, n: x.w.node(id).n, d: x.w.node(id).d || '', npc, npcName: x.w.node(npc)?.n || '', map: host ? +host.split(':')[1] : null, place: host ? x.w.node(host).n : '', w: host ? x.w.node(host).w || 0 : 0, no: parseInt(key.slice(base.length), 10) || 0,
@@ -322,9 +322,9 @@ const questRows = (x) => {
   for (const q of rows) q.passed = !q.done && rows.some((r) => r.npc === q.npc && r.no > q.no && r.done > 0);
   return rows;
 };
-const ahead = (rows, q, i) => rows.filter((r) => r.npc === q.npc && r.no < q.no && r.st[i] !== 1 && !r.passed).length;
+export const ahead = (rows, q, i) => rows.filter((r) => r.npc === q.npc && r.no < q.no && r.st[i] !== 1 && !r.passed).length;
 const GOOD = (id) => (/^item:Stamp/.test(id) ? 9 : /^item:Trophy/.test(id) ? 8 : /^item:(InvStorage|Obol|CardPack|EquipmentStatues)/.test(id) ? 7 : /^item:TalentBook1/.test(id) ? 6 : /^item:(InvBag|Gfoodcoupon|PremiumGem|Pearl|Quest106)/.test(id) ? 5 : 2);
-const worth = (q) => Math.max(0, ...q.gives.map((g) => GOOD(g.id)));
+export const worth = (q) => Math.max(0, ...q.gives.map((g) => GOOD(g.id)));
 const gets = (x, q) => q.gives.map((g) => `${x.w.node(g.id).n}${g.qty > 1 ? ' x' + x.fmt(g.qty) : ''}`).join(', ');
 // drops that exist only while the quest is active (IdleOn AutoReview list)
 const MISSABLE = [['Dog_Bone1', 'Quest12'], ['Picnic_Stowaway2', 'Quest3'], ['Picnic_Stowaway2', 'Quest4'], ['Stiltzcho2', 'Quest7'], ['Loominadi1', 'Quest18'], ['Funguy3', 'Quest21'], ['TP_Pete2', 'Quest14'], ['Mutton4', 'Quest22'], ['Mutton4', 'Quest23'], ['Mutton4', 'Quest24'], ['Goldric3', 'GoldricP1'], ['Goldric3', 'GoldricP2'], ['Goldric3', 'GoldricP3'], ['XxX_Cattleprod_XxX3', 'Quest32']];

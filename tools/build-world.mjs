@@ -60,6 +60,7 @@ for (const [k, d] of Object.entries(drops)) { const [a, b] = k.split('|'); edges
 const out = {
   nodes, edges,
   // map index -> every mob standing there, and its portals
+  portalDest: sh.mapPortalDestinations,
   mapNames: Object.fromEntries(Object.entries(sh.mapNames).map(([k, v]) => [k, nm(v)])),
   observations: sh.researchOccurrences.map((o) => ({ name: nm(o.name), lv: o.researchLvReq, map: o.mapId, x: o.x, y: o.y, threshold: o.threshold, desc: nm(o.description) })),
   meals: sh.cookingMenu.map((m) => ({ name: nm(m.name), req: m.cookReq, eff: nm(m.effect), raw: m.rawName, base: m.baseStat })),

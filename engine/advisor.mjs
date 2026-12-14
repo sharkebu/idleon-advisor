@@ -8,11 +8,14 @@ import { context, liveSteps } from './context.mjs';
 const H = 36e5, D = 24 * H;
 // How long a tick hides an item. After that, if the save still shows it, it comes back.
 // Daily kinds end at the next 04:00 instead.
-export const HIDE = { now: D, daily: D, active: D, overnight: D, weekly: 6.5 * D, week: 3 * D, project: 7 * D, once: 3 * D };
+export const HIDE = { now: D, daily: D, active: D, overnight: D, weekly: 6.5 * D, week: 3 * D, project: 7 * D, once: 3 * D, ever: 59 * D };
 const MINUTES = { 'beanstalk-dep': 5, stampcoins: 5, emperor: 10, gems: 3, claim: 10, statueup: 5, merits: 2, pray: 5, flat: 25, dungeon: 30, colo: 20, keys: 20, arena: 25, 'near-saltlick': 3, vials: 5, 'vials-max': 5 };
 // Actions that a playbook step already covers in more detail once that system is in focus.
 const COVERED = { vials: ['vials-max', 'near-vials'], bubbles: ['bubbles', 'near-bubbles'], beanstalk: ['beanstalk-dep', 'beanstalk-soon', 'near-beanstalk'], stamps: ['near-stamps'], deathnote: ['dn-100', 'near-deathnote'], equinox: ['equinox'] };
 const FOCUS_COUNT = 3, WIN_KEEP = 40;
+// The three master class systems ask for the same kind of farming, so only one of them may be in focus at a time.
+export const MASTER = ['grimoire', 'tesseract', 'compass'];
+const oneMaster = (l) => { let seen = false; return l.filter((v) => !MASTER.includes(v.id) || (!seen && (seen = true))); };
 
 // A tick on one counts for the other: the same job, found by a rule and described by a playbook.
 const TWIN = { 'beanstalk-dep': 'beanstalk:deposit', stampcoins: 'stamps:buy-levels', gems: 'gem-shop:buy', emperor: 'emperor:fight', 'near-saltlick': 'saltlick:next', vials: 'vials:roll-daily' };
@@ -58,7 +61,7 @@ export function advise({ rep, raw, sums, C, books, user, now }) {
   const floor = (ranked[FOCUS_COUNT - 1] ? score(ranked[FOCUS_COUNT - 1]) : 0) * 0.6;
   // keep what you have been on for a day or more while it is still worth it; after four weeks it has to win its place again
   const keep = ranked.filter((l) => focus[l.id] && score(l) >= floor && now - focus[l.id].since > D && now - focus[l.id].since < 28 * D).slice(0, FOCUS_COUNT);
-  const chosen = [...keep, ...ranked.filter((l) => !keep.includes(l))].slice(0, FOCUS_COUNT).sort((a, b) => score(b) - score(a));
+  const chosen = oneMaster([...keep, ...ranked.filter((l) => !keep.includes(l))]).slice(0, FOCUS_COUNT).sort((a, b) => score(b) - score(a));
   for (const id of Object.keys(focus)) if (!chosen.some((l) => l.id === id)) delete focus[id];
   for (const l of chosen) focus[l.id] ||= { since: now, stage: l.stage, tier: l.tier };
 

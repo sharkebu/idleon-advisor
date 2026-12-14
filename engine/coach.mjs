@@ -4,6 +4,7 @@ import { worldKills, STAGES, skull } from './ladders.mjs';
 import { context } from './context.mjs';
 import { gemPlan } from './boards/acct.mjs';
 import * as world from './world.mjs';
+import { gearUps } from './gear.mjs';
 
 const fmt = (v) => {
   v = num(v);
@@ -155,6 +156,10 @@ export function coach({ s, C, tome, ladders, old }) {
   // one order for the whole app: the Gem shop board's
   const buy = gemPlan({ ...context(s, C, tome, ladders), w: world }).map((g) => ({ n: g.name, t: g.tier, have: g.have, want: g.want, cost: g.cost }));
   if (buy.length) add('gems', buy.some((x) => x.t !== 'B' && x.cost <= num(s.GemsOwned)) ? 'now' : 'project', 36, 'Gem shop', `Next gem purchases (you have ${fmt(s.GemsOwned)})`, 'Same order as the Gem shop page: S, then A, then B.', buy.slice(0, 9).map((x) => `${x.t}: ${x.n} ${x.have}/${x.want} (${x.cost} gems)`));
+
+  // ---- gear you can craft today with what is in storage
+  const gu = gearUps(s).filter((g) => g.ready);
+  if (gu.length) add('gear', 'now', gu.some((g) => g.slot === 'Weapon') ? 85 : 55, 'Gear', `Gear upgrades ready to craft: ${gu.length}`, 'The materials are already in storage. Craft at the anvil if the recipe is unlocked there, and compare stats before you swap.', gu.sort((a, b) => (b.slot === 'Weapon') - (a.slot === 'Weapon')).map((g) => `${g.who}: ${g.fromName} → ${g.toName} (${g.parts.map((p) => `${fmt(p.qty)} ${p.name}`).join(', ')})`));
 
   // ---- prayers equipped
   const noPray = s.names.slice(0, s.charCount).filter((_, c) => !list(s[`Prayers_${c}`]).some((p) => num(p, -1) >= 0));

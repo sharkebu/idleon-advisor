@@ -405,7 +405,7 @@ export default [
         if (k === undefined) return null;
         const best = {};
         MAPS.forEach((m) => { if (m[0] < 100 || boneType(m[2]) !== k || !killed(x, m[0])) return; const w = Math.floor(m[0] / 50) + 1; if (!best[w] || boneQty(m[2]) > boneQty(best[w][2])) best[w] = m; });
-        const l = Object.entries(best).map(([w, m]) => `W${w} ${mobName(x, m[1])} ${x.fmt(boneQty(m[2]))}`);
+        const l = Object.entries(best).sort((a, b) => boneQty(b[1][2]) - boneQty(a[1][2])).map(([w, m]) => `W${w} ${mobName(x, m[1])} ${x.fmt(boneQty(m[2]))}`);
         if (!l.length) return null;
         return { do: `Farm ${BONE[k]} bones with your Death Bringer on the highest map your Wraith kills quickly.`, detail: `You hold ${x.fmt(G.held(x, k))}${t ? `; ${t.n} needs ${x.fmt(t.need)}` : ', your scarcest type'}. Best base per kill: ${fit(l, 120)}. Compare rates in AFK Info.` };
       } },

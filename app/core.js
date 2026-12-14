@@ -14,6 +14,8 @@ export const dur = (m) => (m < 60 ? `${m} min` : `${Math.floor(m / 60)} h${m % 6
 export const pct = (c, g) => Math.max(0, Math.min(100, (Number(c) / Number(g || 1)) * 100));
 // The web version has no server: the same calls go to a worker that keeps everything in this browser.
 export const WEB = !!globalThis.ADVISOR_WEB;
+// the web build carries the game's pictures only when it was made with --icons
+const PICS = !WEB || !!globalThis.ADVISOR_ICONS;
 let worker, seq = 0;
 const waiting = new Map();
 function viaWorker(u, opt) {
@@ -42,7 +44,7 @@ export const glyph = (n, c = '') => `<svg class="gl ${c}" viewBox="0 0 24 24" ar
 const KIND = { map: 'map', npc: 'people', quest: 'scroll', meal: 'star', monster: 'sword', item: 'bag', char: 'people', achievement: 'trophy', shop: 'bag' };
 // Game picture, pixel-sharp; a missing file turns into a line icon.
 // the web version ships without the game's pictures
-export const pic = (icon, kind = 'item', cls = '') => (icon && !WEB ? `<img class="px ${cls}" src="/icons/${esc(icon)}.png" alt="" loading="lazy" data-k="${kind}">` : `<span class="px nopic ${cls}">${glyph(KIND[kind] || 'star')}</span>`);
+export const pic = (icon, kind = 'item', cls = '') => (icon && PICS ? `<img class="px ${cls}" src="${WEB ? '' : '/'}icons/${esc(icon)}.png" alt="" loading="lazy" data-k="${kind}">` : `<span class="px nopic ${cls}">${glyph(KIND[kind] || 'star')}</span>`);
 document.addEventListener('error', (e) => { const t = e.target; if (t.tagName === 'IMG' && t.classList.contains('px')) { const s = document.createElement('span'); s.className = t.className + ' nopic'; s.innerHTML = glyph(KIND[t.dataset.k] || 'star'); t.replaceWith(s); } }, true);
 export const kindOf = (id) => (id || '').split(':')[0];
 export const face = (i) => { const c = S.R?.characters?.[i]; return c ? pic('ClassIcons' + c.ci, 'char', 'face') : pic('', 'char', 'face'); };
