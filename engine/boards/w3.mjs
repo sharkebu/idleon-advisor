@@ -1,6 +1,8 @@
 // World 3 boards: printer, refinery, salt lick, buildings, cogs, shrines, Death Note, atoms, prayers, worship, Equinox, trapping.
 // Formulas and tables follow IdleOn Toolbox parsers (world-3) and IdleOn AutoReview; nothing about the player is written here.
 
+import { skulls } from '../ready.mjs';
+
 // ---- small helpers
 const pct = (a, b) => (b > 0 ? Math.min(100, Math.floor((a / b) * 100)) : 0);
 const hrs = (h) => (!(h >= 0) || h > 1e6 ? '' : h < 1 ? `${Math.max(1, Math.round(h * 60))} min` : h < 48 ? `${Math.round(h)} h` : `${Math.round(h / 24)} days`);
@@ -48,7 +50,7 @@ const SALTS = [
   ['Refinery7', [['SpiB2', 10], ['Soul7', 2], ['Critter11', 1], ['Refinery6', 1]]], ['Refinery8', [['w7A1', 25], ['Fish12', 5], ['Bug15', 5], ['PrehistriumBar', 5], ['Refinery7', 2]]],
 ];
 const POWER_CAP = [50, 50, 200, 800, 3000, 8000, 14e3, 2e4, 3e4, 4e4, 5e4, 65e3, 8e4, 1e5, 2e5, 3e5, 4e5, 5e5, 6e5, 7e5, 8e5, 9e5, 1e6, 1e6, 1e6];
-const refinery = (x) => {
+export const refinery = (x) => {
   const open = x.num(x.s.Refinery?.[0]?.[0]), task = x.num(x.s.TaskZZ2?.[2]?.[6]);
   return SALTS.map(([raw, cost], i) => {
     const r = i < open ? x.list(x.s.Refinery?.[3 + i]) : [], rank = Math.max(0, x.num(r[1])), makes = Math.floor(Math.min(25e4, Math.pow(rank, 1.3)));
@@ -505,7 +507,7 @@ export default [
     summary(x) {
       if (!tower(x, 2)) return { headline: 'Locked', sub: 'Build the Death Note in Construction (W3)', locked: true };
       const all = kills(x), b = blockers(x, all), lava = all.filter((k) => k.kills >= 1e8).length;
-      return { headline: b.length ? `${b.length} mobs block the rung` : `${lava} mobs at 100M`, sub: b[0] ? `Closest: ${b[0].name}, ${x.fmt(b[0].kills)} of ${x.fmt(b[0].goal)}` : `${all.filter((k) => k.kills > 1e9).length} Eclipse skulls`, cur: lava, goal: all.length };
+      return { headline: b.length ? `${b.length} mob${b.length === 1 ? ' blocks' : 's block'} the rung` : `${lava} mobs at 100M`, sub: b[0] ? `Closest: ${b[0].name}, ${x.fmt(b[0].kills)} of ${x.fmt(b[0].goal)}` : `${all.filter((k) => k.kills > 1e9).length} Eclipse skulls`, cur: lava, goal: all.length };
     },
     build(x) {
       if (!tower(x, 2)) return { blocks: [] };
@@ -517,7 +519,9 @@ export default [
       const parked = x.chars.map((c) => { const k = all.find((m) => m.raw === x.s[`AFKtarget_${c.i}`]), s = k && skull(k.kills, T), t = x.s[`AFKtarget_${c.i}`]; return { i: c.i, id: k ? 'monster:' + k.raw : undefined, text: k ? `${k.name}, ${x.fmt(k.kills)} kills` : `${x.C.mobNames[t] || 'No AFK target'}, not in the Death Note`, note: k ? (s.next ? `${x.fmt(s.next[0] - k.kills)} to ${s.next[1]}` : 'Top skull already, free to move') : 'Free for a Death Note night', state: k && bl.has(k.raw) ? 'next' : k && s.next ? 'open' : 'ready' }; });
       const want = (b.length ? b : near.map((k) => ({ ...k, goal: k.n[0] }))).filter((k) => !targeting(x, k.raw).length), free = parked.filter((p) => p.state === 'ready');
       const moves = free.slice(0, want.length).map((p, k) => ({ i: p.i, id: 'monster:' + want[k].raw, text: `Move to ${want[k].name}, ${mname(x, want[k].map)}`, note: `${x.fmt(want[k].goal - want[k].kills)} kills to the next skull. Now on: ${p.text}. Only if it one-shots there.`, state: 'ready' }));
+      const sk = skulls(x);
       return { blocks: [
+        ...(sk ? [{ type: 'bars', title: `Celestial Skull ${sk.n + 1}: ${sk.mob.name || x.C.mobNames[sk.mob.raw] || ''}`, note: `${sk.mapName}. One monster at a time: finish all five, then claim it in the Rift.`, items: sk.tasks.map((t) => ({ id: 'monster:' + sk.mob.raw, label: t.what, cur: t.goal ? Math.min(t.cur, t.goal) : t.done ? 1 : 0, goal: t.goal || 1, note: t.how, state: t.done ? 'done' : 'next' })) }] : []),
         { type: 'places', title: b.length ? 'Park characters here' : 'Closest next skulls', note: b.length ? 'Your ladder waits for these mobs. Closest first in each world.' : 'No mob blocks your ladder. These give the next points.', items: b.length ? b.slice(0, 12).map((k) => place(k, k.goal, 'next')) : near.slice(0, 9).map((k) => place(k, k.n[0], 'open')) },
         { type: 'chars', title: 'Suggested moves', note: 'Characters whose AFK spot no longer earns skulls, matched to the mobs above', items: moves },
         { type: 'chars', title: 'Who is parked where', items: parked },

@@ -124,7 +124,9 @@ const step = (doText, detail = '') => ({ do: doText, detail });
 const missing = (x, id) => x.list(x.ladder(id)?.missing).filter((m) => m && m.label);
 const next = (x, id) => x.list(x.ladder(id)?.toNextStage).filter((m) => m && m.label);
 const uniq = (arr) => { const m = new Map(); for (const r of arr) { const o = m.get(r.label); if (!o || r.goal > o.goal) m.set(r.label, r); } return [...m.values()]; };
-const rawOf = (x, name) => { const r = Object.keys(x.C.itemNames || {}).filter((k) => x.C.itemNames[k] === name); return r.length === 1 ? r[0] : null; };
+const NAMES = new WeakMap(); // item name -> raw ids, built once per catalog
+const byName = (x) => { const c = x.C.itemNames || {}; if (!NAMES.has(c)) { const m = new Map(); for (const [r, n] of Object.entries(c)) m.has(n) ? m.get(n).push(r) : m.set(n, [r]); NAMES.set(c, m); } return NAMES.get(c); };
+const rawOf = (x, name) => { const r = byName(x).get(name); return r?.length === 1 ? r[0] : null; };
 const have = (x, raw) => { const h = x.own(raw); return h.chest + h.loose; };
 const quest = (x, k) => x.chars.map((c) => x.num(x.s[`QuestComplete_${c.i}`]?.[k], -1)); // 1 done, 0 accepted, -1 not accepted
 const questDone = (x, k) => quest(x, k).some((v) => v === 1);
@@ -200,9 +202,7 @@ const bubbleTargets = (arr) => uniq(arr).filter((m) => m.label !== 'Bubbles unlo
 
 // ---- vials
 const vialRows = (x) => {
-  const inv = {};
-  for (const [r, n] of Object.entries(x.C.itemNames || {})) (inv[n] ||= []).push(r);
-  return x.list(x.C.vials).map((v, i) => { const raw = inv[v.item]?.length === 1 ? inv[v.item][0] : null; return { name: v.name, item: v.item, raw, lv: x.num(x.s.CauldronInfo?.[4]?.[i]), n: raw ? have(x, raw) : 0 }; });
+  return x.list(x.C.vials).map((v, i) => { const raw = rawOf(x, v.item); return { name: v.name, item: v.item, raw, lv: x.num(x.s.CauldronInfo?.[4]?.[i]), n: raw ? have(x, raw) : 0 }; });
 };
 const NO_MAX = ['Poison Froge', 'BobJoePickle', 'BallJoePickle'];
 // locked vials whose item is in stock (the attempt counter goes negative after rapid drops)
