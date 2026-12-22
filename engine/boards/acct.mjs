@@ -319,10 +319,16 @@ export const questRows = (x) => {
   }).filter((q) => q.npc && q.map != null && !EVENTNPC.test(q.npc));
   const rows = QUESTS.map((q) => { const st = x.chars.map((c) => x.num(x.s[`QuestComplete_${c.i}`]?.[q.key], -2)); return { ...q, st, done: st.filter((v) => v === 1).length, going: st.flatMap((v, i) => (v === 0 ? [i] : [])) }; });
   // a story quest can lose its flag once the chain moved on: a later quest of the same person settles it
-  for (const q of rows) q.passed = !q.done && rows.some((r) => r.npc === q.npc && r.no > q.no && r.done > 0);
+  const last = {}; // the highest finished quest of each person
+  for (const r of rows) if (r.done > 0) last[r.npc] = Math.max(last[r.npc] ?? -Infinity, r.no);
+  for (const q of rows) q.passed = !q.done && last[q.npc] > q.no;
   return rows;
 };
-export const ahead = (rows, q, i) => rows.filter((r) => r.npc === q.npc && r.no < q.no && r.st[i] !== 1 && !r.passed).length;
+const CHAIN = new WeakMap(); // quests by person, once per list of rows
+export const ahead = (rows, q, i) => {
+  if (!CHAIN.has(rows)) CHAIN.set(rows, Map.groupBy(rows, (r) => r.npc));
+  return CHAIN.get(rows).get(q.npc).filter((r) => r.no < q.no && r.st[i] !== 1 && !r.passed).length;
+};
 const GOOD = (id) => (/^item:Stamp/.test(id) ? 9 : /^item:Trophy/.test(id) ? 8 : /^item:(InvStorage|Obol|CardPack|EquipmentStatues)/.test(id) ? 7 : /^item:TalentBook1/.test(id) ? 6 : /^item:(InvBag|Gfoodcoupon|PremiumGem|Pearl|Quest106)/.test(id) ? 5 : 2);
 export const worth = (q) => Math.max(0, ...q.gives.map((g) => GOOD(g.id)));
 const gets = (x, q) => q.gives.map((g) => `${x.w.node(g.id).n}${g.qty > 1 ? ' x' + x.fmt(g.qty) : ''}`).join(', ');
@@ -705,7 +711,8 @@ export default [
     build(x) {
       const own = new Set(x.list(x.s.companions).map((v) => x.num(v?.id, -1))), all = x.C.companions.map((c, i) => ({ n: c.name, i, e: String(c.effect).replace(/^\{/, '+').replace(/[{}]/g, '') })).filter((c) => c.n && !/filler/i.test(c.n));
       const big = (c) => /\dx |x$|Multi|Drop Rate|Class EXP|Talent|Divinities|Spelunk|Research|Masterclass|Legend/i.test(c.e);
-      const tile = (c, state) => ({ id: 'monster:' + COMP[c.i], icon: x.w.node('monster:' + COMP[c.i])?.i || 'PetEgg', name: c.n, state, note: c.e });
+      const mob = (c) => x.C.companions[c.i]?.raw || COMP[c.i];
+      const tile = (c, state) => ({ id: x.w.node('monster:' + mob(c)) ? 'monster:' + mob(c) : undefined, icon: x.w.node('monster:' + mob(c))?.i || 'PetEgg', name: c.n, state, note: c.e });
       const free = { type: 'steps', title: 'Free, every week and day', items: [{ title: 'Free pull of the week', text: 'World 1, the Doggy, Companion Park.', state: 'ready', minutes: 1 }, { title: 'Free gems of the day', text: 'Grand Tournament screen, Pet Mart, Free Gems.', state: 'ready', minutes: 1 }] };
       const wish = { type: 'tiles', title: 'Multipliers you do not own', note: 'Hover for the bonus. Worth a Pet Token or watching the Pet Mart for.', size: 'm', items: all.filter((c) => !own.has(c.i) && big(c)).slice(0, 80).map((c) => tile(c, 'open')) };
       if (!own.size) return { blocks: [{ type: 'tips', items: [{ title: 'Companions are not in this save', text: 'Open Companion Park (World 1, the Doggy) to see what you own.' }] }, free, wish] };

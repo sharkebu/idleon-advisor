@@ -83,12 +83,13 @@ export function createService({ C, store, keep, extra = () => ({}), onUser = () 
     brief.afk = brief.afk.map(withItems);
     const x = boardContext(s, C, raw.now.tome, raw.now.ladders, t);
     lastBrief = brief;
-    try { brief.portals = portals(s, C, sums); } catch { brief.portals = []; }
-    try { brief.w7 = w7grid(s, C); brief.w7help = w7help(s, C); } catch { brief.w7 = null; }
-    try { brief.goals = goalList(s, sums, user.goals); } catch { brief.goals = []; }
-    try { brief.team = teamPlan({ s, C, rep, brief }); } catch { brief.team = []; }
+    brief.failed = []; // a part that breaks is left out of the page; the tests check that this stays empty
+    try { brief.portals = portals(s, C, sums); } catch (e) { brief.portals = []; brief.failed.push(`portals: ${e.message}`); }
+    try { brief.w7 = w7grid(s, C); brief.w7help = w7help(s, C); } catch (e) { brief.w7 = null; brief.failed.push(`w7: ${e.message}`); }
+    try { brief.goals = goalList(s, sums, user.goals); } catch (e) { brief.goals = []; brief.failed.push(`goals: ${e.message}`); }
+    try { brief.team = teamPlan({ s, C, rep, brief, x }); } catch (e) { brief.team = []; brief.failed.push(`team: ${e.message}`); }
     const boards = BOARDS.map((b) => boardSummary(b, x, brief));
-    try { brief.flow = flow({ s, x, brief, boards, rep, books: BOOKS, now: t }).map((c) => ({ ...c, items: c.items.map((v) => ({ ...v, items: v.items.map((r) => itemBrief(s, r)) })) })); } catch { brief.flow = []; }
+    try { brief.flow = flow({ s, x, brief, boards, rep, books: BOOKS, now: t }).map((c) => ({ ...c, items: c.items.map((v) => ({ ...v, items: v.items.map((r) => itemBrief(s, r)) })) })); } catch (e) { brief.flow = []; brief.failed.push(`flow: ${e.message}`); }
     return { ...pub, boards, key: `${BOOT}:${rev}`, brief, books: BOOKS.map(({ id, name, kind, why, mistakes, sources }) => ({ id, name, kind, why, mistakes, sources })), user: { done: user.done, skip: user.skip, minutes: user.minutes, goals: user.goals }, ...extra() };
   }
 

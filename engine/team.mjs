@@ -3,10 +3,11 @@
 import { num, list } from './parse.mjs';
 import { lexicon, node, WORLD } from './world.mjs';
 import { gearUps } from './gear.mjs';
+import { munchers, MUNCH_MAPS } from './ready.mjs';
 
 const SKILL = { 1: 'Mining', 3: 'Choppin', 4: 'Fishing', 6: 'Catching' };
 let MOBS = null;
-// a whole-word mention: 'Ebushark' must not match inside 'ESharkbu'
+// a whole-word mention: 'Mage' must not match inside 'BigMage2'
 const says = (text, name) => { for (let k = text.indexOf(name); k >= 0; k = text.indexOf(name, k + 1)) if (!/\w/.test(text[k - 1] || '') && !/\w/.test(text[k + name.length] || '')) return true; return false; };
 // the first monster or map a piece of advice names
 function placeIn(text) {
@@ -27,7 +28,7 @@ function placeIn(text) {
   return null;
 }
 
-export function teamPlan({ s, C, rep, brief }) {
+export function teamPlan({ s, C, rep, brief, x }) {
   const chars = rep.characters.map((c) => ({ ...c, raw: s[`AFKtarget_${c.i}`], lv: list(s[`Lv0_${c.i}`]).map((v) => num(v)) }));
   const of = (cls) => chars.filter((c) => c.cls === cls).sort((a, b) => b.level - a.level);
   const free = new Set(chars.map((c) => c.i)), plan = {};
@@ -53,13 +54,22 @@ export function teamPlan({ s, C, rep, brief }) {
   const pushing = (c) => !!P[c.i]?.next && P[c.i].w === 7;
   const soon = (c) => pushing(c) && days(P[c.i]) != null && days(P[c.i]) <= 7;
 
+  // 0. places a player only parks on purpose: the Ore Muncher maps and The Hole. Nobody is pulled out of them.
+  const M = chars.some((c) => MUNCH_MAPS.includes(c.mapId)) ? munchers(x) : [];
+  for (const c of chars) {
+    const m = M.find((v) => v.map === c.mapId);
+    if (m) give(c, { role: 'Ore Muncher', why: `Every AFK hour here feeds the ${m.name}, rank ${m.rank}. The ore pays for its upgrades and the Resource Fund.`, task: `Keep it on ${c.target} (${c.map}).`, detail: '', place: null, board: 'munchers', kind: 'keep' });
+    else if (c.mapId === 216 && c.raw && c.raw !== 'Nothing') give(c, { role: 'The Hole', why: c.raw === 'caveC' ? 'Ancient Golems drop torches for the Temple.' : 'Its cavern only grows while someone stands in it.', task: `Keep it on ${c.target} in The Hole.`, detail: '', place: null, board: 'caverns', kind: 'keep' });
+  }
+
   // 1. farms only one class can do
   const farm = (cls, book, sid, role, why) => {
     const l = of(cls), st = step(book, sid), lad = ladder(book);
     if (!l.length || (lad && lad.done)) return;
     // one master class farm at a time: the one in focus. The others only keep farming if they already stand there.
     const focused = brief.focus?.some((f) => f.id === book);
-    const p = st ? placeIn(`${st.do} ${st.detail}`) : null, c = l.find((v) => at(v, p)) || l.find((v) => !soon(v)) || l[0];
+    const p = st ? placeIn(`${st.do} ${st.detail}`) : null, f = l.filter((v) => free.has(v.i)), c = f.find((v) => at(v, p)) || f.find((v) => !soon(v)) || f[0];
+    if (!c) return;
     if (!focused && !at(c, p)) return;
     if (soon(c)) { give(c, { ...pushJob(c), why: `${pushJob(c).why} After that, back to ${role.toLowerCase()}: ${why}` }); return; }
     give(c, { role, why, task: st ? st.do : `AFK in your farm form on your best ${role.toLowerCase()} map.`, detail: st?.detail || '', place: p, board: book, kind: 'unique' });
@@ -68,8 +78,9 @@ export function teamPlan({ s, C, rep, brief }) {
   farm('Death Bringer', 'grimoire', 'farm-bone', 'Bones', 'Only a Death Bringer in Wraith Form collects bones for the Grimoire.');
   farm('Wind Walker', 'compass', 'dust', 'Stardust', 'Only a Wind Walker in Tempest Form collects dust for the Compass.');
 
-  // 2. one Laboratory character: the highest Lab level
-  const lab = pick((c) => c.lv[12] + (c.raw === 'Laboratory' ? 1000 : 0));
+  // 2. one Laboratory character: the highest Lab level. A character linked to Arctis counts as in the Lab from anywhere.
+  const arctis = chars.some((c) => num(s.Divinity?.[12 + c.i], -1) === 1);
+  const lab = arctis && !chars.some((c) => c.raw === 'Laboratory') ? null : pick((c) => c.lv[12] + (c.raw === 'Laboratory' ? 1000 : 0));
   if (lab && lab.lv[12] > 0) give(lab, { role: 'Laboratory', why: `Highest Lab level on the account (${lab.lv[12]}). Lab reach grows with it.`, task: 'Set AFK target to the Laboratory and keep it there.', detail: '', place: null, board: 'lab', kind: 'skill', target: 'Laboratory' });
 
   // 2b. overnight advice that names a character (finish a portal) keeps that character on it; play-time advice becomes a note
@@ -79,7 +90,7 @@ export function teamPlan({ s, C, rep, brief }) {
     const text = `${st.do} ${st.detail}`, c = chars.find((v) => v.name && v.name.length >= 4 && says(st.do, v.name));
     if (!c) continue;
     if (st.when === 'active' || !free.has(c.i)) { (play[c.i] ||= []).push(st.do); continue; }
-    give(c, { role: book.replace(/^tome:\d+$/, 'Tome').replace(/^\w/, (x) => x.toUpperCase()), why: st.detail || st.do, task: st.do, detail: '', place: placeIn(text), board: book.startsWith('tome:') ? null : book, kind: 'named' });
+    give(c, { role: book.replace(/^tome:(\d+)$/, (_, n) => (book === 'tome:117' ? 'Open the next map' : C.tome?.[n]?.name || 'Tome')).replace(/^\w/, (x) => x.toUpperCase()), why: st.detail || st.do, task: st.do, detail: '', place: placeIn(text), board: book.startsWith('tome:') ? null : book, kind: 'named' });
   }
 
   // 3. the Voidwalker raises the gathering skill it trails most narrowly: Right Hand and Left Hand only help characters below it
@@ -106,7 +117,7 @@ export function teamPlan({ s, C, rep, brief }) {
   // Spelunking tunnels want the best Spelunkers
   const sp = step('spelunking', 'chapter-two') || step('spelunking', 'low-levels');
   if (sp) for (let k = 0; k < 2; k++) {
-    const c = pick((v) => v.lv[19]);
+    const c = pick((v) => (pushing(v) ? 0 : v.lv[19]));
     if (!c || c.lv[19] <= 0) break;
     give(c, { role: 'Spelunking', why: `Spelunking LV ${c.lv[19]}, one of your best. Tunnels earn the pages that power your chapters.`, task: sp.do, detail: sp.detail, place: placeIn(sp.do), board: 'spelunking', kind: 'skill' });
   }

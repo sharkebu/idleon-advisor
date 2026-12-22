@@ -25,13 +25,13 @@ const spiceId = (k) => 'spice:CookingSpice' + k;
 const terrName = (k) => TERR[k]?.[0] || 'Unknown territory';
 const mob = (x, raw, name) => ({ id: 'monster:' + raw, name: x.w.ref('monster:' + raw)?.name || name || raw });
 const spiceHave = (x, k) => Math.max(0, x.num(x.s.Meals?.[3]?.[k]));
-const mealLv = (x, i) => x.num(x.s.Meals?.[0]?.[i]);
+export const mealLv = (x, i) => x.num(x.s.Meals?.[0]?.[i]);
 const plates = (x, i) => Math.max(0, x.num(x.s.Meals?.[2]?.[i]));
 const meals = (x) => x.w.WORLD.meals || [];
-const mealName = (x, i) => meals(x)[i]?.name || 'Unknown meal';
-const mealId = (i) => 'meal:CookingM' + i;
+export const mealName = (x, i) => meals(x)[i]?.name || 'Unknown meal';
+export const mealId = (i) => 'meal:CookingM' + i;
 const lvls = (x, k) => x.sum(x.chars.map((c) => Math.max(0, c.lv(k))));
-const territories = (x) => Math.min(TERR.length, Math.max(0, x.num(x.o[85])));
+export const territories = (x) => Math.min(TERR.length, Math.max(0, x.num(x.o[85])));
 const big = (x, v) => (v >= 1e15 ? v.toExponential(1).replace('e+', 'e') : x.fmt(v));
 const dead = (title, text) => ({ blocks: [{ type: 'tips', title, items: [{ title: 'Not open in this save', text, tone: 'warn' }] }] });
 const cookOpen = (x) => x.list(x.s.Meals?.[0]).some((v) => x.num(v) > 0);
@@ -112,11 +112,11 @@ const recipeBook = (x) => keep(x, 'recipes', () => {
 const spicePart = (x, k, qty = 1) => ({ id: x.w.node(spiceId(k)) ? spiceId(k) : undefined, name: terrName(k), icon: '', qty, have: Math.floor(spiceHave(x, k)) });
 const effect = (x, i, lv) => { const v = x.num(meals(x)[i]?.base) * lv; return String(meals(x)[i]?.eff || '').replace('{', v >= 100 ? x.fmt(Math.round(v)) : String(+v.toFixed(2))); };
 // Plates for the next level of a meal, with the save's own discounts.
-const mealDiscount = (x) => (x.num(x.s.AchieveReg?.[233]) === -1 ? 1 / 1.1 : 1)
+export const mealDiscount = (x) => (x.num(x.s.AchieveReg?.[233]) === -1 ? 1 / 1.1 : 1)
   * Math.max(0.001, Math.pow(x.num(x.s.WeeklyBoss?.d_33) === -1 ? 0.58 : 0.8, Math.min(x.num(x.o[193]), x.num(x.s.Dream?.[11]))));
-const plateCost = (lv) => Math.pow(10, 22 * Math.floor((lv + 1000) / 1111)) * (10 + lv + lv * lv) * Math.pow(1.2 + 0.05 * lv, lv) * Math.pow(1 + 0.4 * Math.floor((lv + 1000) / 1111), lv);
+export const plateCost = (lv) => Math.pow(10, 22 * Math.floor((lv + 1000) / 1111)) * (10 + lv + lv * lv) * Math.pow(1.2 + 0.05 * lv, lv) * Math.pow(1 + 0.4 * Math.floor((lv + 1000) / 1111), lv);
 const work = (x, i, lv, have) => Math.max(0, plateCost(lv) * mealDiscount(x) - have) * x.num(meals(x)[i]?.req, 1);
-const unlockedMeals = (x) => meals(x).map((m, i) => ({ i, lv: mealLv(x, i), have: plates(x, i) })).filter((m) => m.lv > 0);
+export const unlockedMeals = (x) => meals(x).map((m, i) => ({ i, lv: mealLv(x, i), have: plates(x, i) })).filter((m) => m.lv > 0);
 const rankMeals = (x) => unlockedMeals(x).map((m) => ({ ...m, w: work(x, m.i, m.lv, m.have) })).sort((a, b) => a.w - b.w);
 // How many levels the cooking spent on one level of meal `top` would buy on the other meals.
 const swap = (x, top) => {

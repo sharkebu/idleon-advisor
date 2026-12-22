@@ -4,14 +4,18 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { advise, dayStart } from '../engine/advisor.mjs';
-import { analyse, summarise } from '../engine/index.mjs';
+import { analyse, summarise, pick } from '../engine/index.mjs';
 import { BOOKS } from '../engine/playbooks/index.mjs';
 import { createStore } from '../store.mjs';
+import { loadSave } from '../engine/parse.mjs';
 
 const C = JSON.parse(fs.readFileSync(new URL('../app/catalog.json', import.meta.url), 'utf8'));
 const dir = new URL('../data/snapshots/', import.meta.url);
 const files = fs.existsSync(dir) ? fs.readdirSync(dir).filter((f) => f.endsWith('.json')) : [];
-const raws = files.map((f) => ({ id: f, json: fs.readFileSync(new URL(f, dir), 'utf8') }));
+// the saves the app itself would compare; the other tests read every save
+const every = files.map((f) => ({ id: f, json: fs.readFileSync(new URL(f, dir), 'utf8') }));
+const used = new Set(Object.values(pick(every.map((r) => ({ id: r.id, time: loadSave(r.json).time })))).filter(Boolean).map((r) => r.id));
+const raws = every.filter((r) => used.has(r.id));
 const real = { skip: files.length ? false : 'no saves in data/snapshots' };
 const D = 864e5, fresh = () => ({ done: {}, skip: {}, minutes: 30, focus: {}, wins: [] });
 let base;

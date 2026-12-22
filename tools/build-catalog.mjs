@@ -13,6 +13,11 @@ const ti = (s) => nm(s).toLowerCase().replace(/(^|[\s(/-])\S/g, (c) => c.toUpper
 const arr = (o) => (Array.isArray(o) ? o : Object.values(o));
 const fix = (a, f) => arr(a).map(f);
 const at = (s) => nm(s).replace(/@/g, ' ').replace(/\s+/g, ' ');
+// the game writes owned upgrades as one letter each; the order of the letters is a plain list in the source
+function letters(file) {
+  const m = /number2letter = (\[[\s\S]*?\])/.exec(fs.readFileSync(file, 'utf8'));
+  return [...m[1].matchAll(/(["'])(.*?)\1/g)].map((v) => v[2]);
+}
 const tomeRank = sh.ninjaExtraInfo[32];
 
 const cat = {
@@ -69,7 +74,7 @@ const cat = {
   ach: J('achievements').map((a) => [nm(a.name), a.quantity, nm(a.desc), (a.rewards || []).map(nm).join(', '), !(a.visualIndex === -1 || /FILLER/.test(a.name))]),
   starSigns: sh.starSigns.length,
   postOffice: fix(sh.postOffice, (p) => nm(p.name)),
-  companions: J('companions').map((c) => ({ name: nm(c.name), effect: nm(c.effect) })),
+  companions: J('companions').map((c) => ({ name: nm(c.name), effect: nm(c.effect), raw: c.rawName })),
   classes: arr(sh.classes).map(nm),
   schematics: fix(sh.holesBuildings, (h) => ({ name: nm(h.name), desc: at(h.description) })),
   sets: fix(sh.equipmentSets, (s) => ({ raw: s.setName, name: ti(s.setName), desc: nm(s.description) })),
@@ -81,6 +86,16 @@ const cat = {
   market: fix(sh.marketInfo, (m) => ti(m.name)),
   mobNames: Object.fromEntries(Object.entries(J('monsters')).map(([k, m]) => [k, nm(m.Name)])),
   itemNames: Object.fromEntries(Object.entries(J('items')).map(([k, v]) => [k, nm(v.displayName)])),
+  // the mining expansion of December 2026: [name, base cost, cost growth, bonus per level, effect] for five upgrades on each of seven munchers
+  munchers: sh.oreMunchers.map((m) => m.map((u) => [nm(u.name), u.baseCost, u.costGrowth, u.bonus, nm(u.description)])),
+  // Resource Fund: per tab the effects and the purchases [name, item, cost, effect index, amount]
+  fund: J('resourceFund').map((t) => ({ effects: t.bonuses.map(nm), buys: t.upgrades.map((u) => [nm(u.name), u.rawName, u.cost, u.kind, u.bonus]) })),
+  // hats the Hat Rack takes, capes the Cape Vine takes
+  hats: Object.entries(J('items')).filter(([, v]) => v.Type === 'PREMIUM_HELMET' && v.typeGen === 'aHelmetMTX' && Number(v.lvReqToCraft) !== 69420).map(([k]) => k),
+  capes: Object.entries(J('items')).filter(([, v]) => v.typeGen === 'aCape' && Number(v.lvReqToCraft) !== 69420).map(([k]) => k),
+  knockouts: J('randomList')[104],
+  letters: letters(path.join(src, 'utility/helpers.js')),
+  event: { code: sh.gameTables.eventStatus?.code || '', end: sh.gameTables.eventStatus?.endTime || 0 },
   slab: J('slab'),
 };
 fs.writeFileSync('app/catalog.json', JSON.stringify(cat));

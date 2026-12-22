@@ -10,7 +10,8 @@ import { MASTER } from '../engine/advisor.mjs';
 const C = JSON.parse(fs.readFileSync(new URL('../app/catalog.json', import.meta.url), 'utf8'));
 const dir = new URL('../data/snapshots/', import.meta.url);
 const real = { skip: fs.existsSync(dir) && fs.readdirSync(dir).some((f) => f.endsWith('.json')) ? false : 'no saves in data/snapshots' };
-const service = () => { let h = {}; return createService({ C, store: createStore(dir.pathname.replace(/^\/(\w:)/, '$1').replace(/%20/g, ' ')), keep: { user: { load: () => ({}), save() {} }, history: { load: () => h, save: (v) => (h = v) } } }); };
+let h = {}; // the per-save records are kept between tests, as the app keeps them on disk
+const service = () => { return createService({ C, store: createStore(dir.pathname.replace(/^\/(\w:)/, '$1').replace(/%20/g, ' ')), keep: { user: { load: () => ({}), save() {} }, history: { load: () => h, save: (v) => (h = v) } } }); };
 const all = (v) => v.brief.flow.flatMap((c) => c.items);
 
 test('flow titles are a few words', () => {
@@ -21,7 +22,8 @@ test('flow titles are a few words', () => {
 test('flow mixes people, bosses and systems in world order, with one master class line at most', real, () => {
   const v = service().view(), l = all(v), w = v.brief.flow.map((c) => c.w);
   assert.deepEqual(w, [...w].sort((a, b) => a - b));
-  for (const k of ['quest', 'boss', 'system']) assert.ok(l.some((s) => s.kind === k), k);
+  assert.deepEqual(v.brief.failed, []); assert.equal(v.brief.team.length, v.characters.length);
+  for (const k of ['quest', 'ready', 'system']) assert.ok(l.some((s) => s.kind === k), k);
   assert.ok(l.filter((s) => MASTER.includes(s.board)).length <= 1);
   assert.ok(v.brief.focus.filter((f) => MASTER.includes(f.id)).length <= 1);
   assert.equal(new Set(l.map((s) => s.id)).size, l.length);

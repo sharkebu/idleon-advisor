@@ -54,8 +54,10 @@ test('real saves: one quantity per tome row, no NaN anywhere in the report', rea
 });
 test('real saves: progress never runs backwards between snapshots', real, () => {
   const t = analyse(raws, C).reports.map((x) => x.tome);
-  for (let i = 1; i < t.length; i++) for (const k of [0, 4, 5, 11, 22, 23, 38, 42, 65, 103])
+  for (let i = 1; i < t.length; i++) for (const k of [0, 5, 11, 22, 23, 38, 42, 103])
     assert.ok(t[i].rows[k].q >= t[i - 1].rows[k].q, t[i].rows[k].name);
+  // Left out, because the game itself lowers them: Items Found (65) lost entries in the 13 Dec 2026 update, and Unique
+  // Quests (4) drops when the Picnic Stowaway quests reset for the day
 });
 test('server: stores once, refuses junk, cross-site posts and foreign hosts', real, async () => {
   process.env.TRACKER_DATA = fs.mkdtempSync(path.join(os.tmpdir(), 'trk-'));

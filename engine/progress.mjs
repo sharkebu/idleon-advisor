@@ -27,12 +27,13 @@ function killRate(sums, c) {
   return null;
 }
 
+const UNUSED = /^(unused|filler)?\s*$/i;
 const DEST = () => WORLD.portalDest || {};
 // Every character's portal situation on the map it stands on, with a time estimate from its own measured pace.
 export function portals(s, C, sums) {
   return Array.from({ length: s.charCount }, (_, c) => {
     const m = num(s[`CurrentMap_${c}`], -1), row = list(list(s[`KLA_${c}`])[m]), reqs = list(C.mapPortals?.[m]), dest = DEST()[m] || [];
-    const exits = dest.map((to, d) => ({ to, toName: WORLD.mapNames[to] || '', req: num(reqs[d]), left: Math.max(0, num(row[d])) })).filter((e) => e.req > 0);
+    const exits = dest.map((to, d) => ({ to, toName: WORLD.mapNames[to] || '', req: num(reqs[d]), left: Math.max(0, num(row[d])) })).filter((e) => e.req > 0 && e.to !== m && !UNUSED.test(e.toName));
     const open = exits.filter((e) => e.left > 0).sort((a, b) => a.left - b.left), rate = killRate(sums, c);
     const next = open[0] || null;
     return { i: c, map: m, mapName: WORLD.mapNames[m] || '', w: node('map:' + m)?.w ?? null, exits, next, rate, eta: next && rate?.perDay > 0 ? next.left / rate.perDay : null };
@@ -41,7 +42,7 @@ export function portals(s, C, sums) {
 
 // Every W7 map against every character: opened, in progress, or not reached.
 export function w7grid(s, C) {
-  const maps = Object.keys(WORLD.mapNames).map(Number).filter((m) => m >= 300 && m < 350 && WORLD.mapNames[m] && !/filler|^\s*$/i.test(WORLD.mapNames[m])).sort((a, b) => a - b);
+  const maps = Object.keys(WORLD.mapNames).map(Number).filter((m) => m >= 300 && m < 350 && !UNUSED.test(WORLD.mapNames[m] || '') && !/filler/i.test(WORLD.mapNames[m])).sort((a, b) => a - b);
   return {
     maps: maps.map((m) => ({ m, name: WORLD.mapNames[m], req: list(C.mapPortals?.[m]).map((v) => num(v)), dest: DEST()[m] || [] })),
     chars: Array.from({ length: s.charCount }, (_, c) => ({ i: c, at: num(s[`CurrentMap_${c}`], -1), cells: maps.map((m) => { const r = list(list(s[`KLA_${c}`])[m]); return r.length ? r.map((v) => Math.round(num(v))) : null; }) })),
