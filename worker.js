@@ -2,6 +2,7 @@
 // Saves and settings live in this browser's IndexedDB and never leave the device.
 import { createService } from './engine/service.mjs';
 import { loadSave, unwrap } from './engine/parse.mjs';
+import { readCloud, unlock } from './engine/cloud.mjs';
 import C from './catalog.json' with { type: 'json' };
 
 const DB = 'idleon-advisor', KEEP_SAVES = 90;
@@ -48,8 +49,27 @@ const store = {
 };
 const kvKeep = (k) => ({ load: () => kv.get(k), save: (v) => { kv.set(k, v); persist(() => tx(db, 'kv', 'readwrite', (o) => o.put(v, k))); } });
 
-const fresh = () => createService({ C, store, keep: { user: kvKeep('user'), history: kvKeep('history') }, extra: () => ({ sync: { state: 'web', message: failed || '', auto: false } }) });
+const fresh = () => createService({ C, store, keep: { user: kvKeep('user'), history: kvKeep('history') }, extra: () => ({ sync: { state: 'web', message: failed || '', auto: false, cloud: cloudState() } }) });
 async function reload() { [saves, kv] = await Promise.all([all(db, 'saves'), all(db, 'kv')]); svc = fresh(); }
+// The game account of this phone, if one was connected. The page only ever learns that there is one, never the sign-in itself.
+const cloudState = () => { const c = kv.get('cloud'); return c ? { last: c.last || null, error: c.error || null, out: !!c.out } : null; };
+const keepCloud = (c) => { if (c) kv.set('cloud', c); else kv.delete('cloud'); persist(() => tx(db, 'kv', 'readwrite', (o) => (c ? o.put(c, 'cloud') : o.delete('cloud')))); };
+let reading = null;
+function cloudRead(first) {
+  return (reading ||= (async () => {
+    const c = first || kv.get('cloud');
+    if (!c || c.out) throw new Error('No game account is connected on this device.');
+    try {
+      const r = await readCloud(c.session), added = svc.add(r.save);
+      if (first || kv.get('cloud')) keepCloud({ session: r.session, last: Date.now() });
+      return added;
+    } catch (e) {
+      // a lost connection says nothing about the sign-in; one that ran out is thrown away
+      if (!first && kv.get('cloud')) keepCloud(e.code === 'signedout' ? { out: true, last: c.last, error: e.message } : { ...c, error: e.message });
+      throw e;
+    }
+  })().finally(() => (reading = null)));
+}
 let ready = (async () => {
   try { db = await open(); await reload(); } catch (e) {
     // private windows and blocked storage: work for this visit only
@@ -68,6 +88,14 @@ self.onmessage = async ({ data: { id, method, path, params, body } }) => {
       if (db) await Promise.all([tx(db, 'saves', 'readwrite', (o) => o.clear()), tx(db, 'kv', 'readwrite', (o) => o.clear())]);
       svc = fresh();
       r = { ok: true };
+    } else if (path === '/api/cloud/link') {
+      const { text, code } = JSON.parse(body);
+      r = await cloudRead({ session: await unlock(text, code) });
+      if (svc.user.phone == null) svc.patchUser({ phone: true });
+    } else if (path === '/api/cloud/read') {
+      r = await cloudRead();
+    } else if (path === '/api/cloud/out') {
+      keepCloud(null); r = { ok: true };
     } else if (path === '/api/export') {
       r = { app: 'idleon-advisor', v: 1, saves: store.ids().map((k) => ({ id: k, json: saves.get(k).json })), user: kv.get('user') || null };
     } else {

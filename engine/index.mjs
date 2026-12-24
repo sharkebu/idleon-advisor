@@ -3,10 +3,11 @@ import { tome, SKILLS } from './tome.mjs';
 import { ladders, STAGES } from './ladders.mjs';
 import { coach, fmt, owned } from './coach.mjs';
 import { track } from './progress.mjs';
+import { road } from './goal.mjs';
 
 export { STAGES, fmt, SKILLS };
 
-export const ENGINE_VERSION = 3;
+export const ENGINE_VERSION = 5;
 const WEEK = 6.5 * 864e5, MONTH = 21 * 864e5;
 const unnamed = (s) => !s.names[0] || s.names[0].startsWith('Character ');
 const measure = (s, C, cut) => ({ tome: tome(s, C, cut), ladders: ladders(s, C) });
@@ -16,7 +17,7 @@ export function summarise(id, json, C) {
   const s = loadSave(json), m = measure(s, C, s.servervars?.TomePct);
   return {
     id, time: s.time, total: m.tome.total, q: m.tome.rows.map((r) => r.q), stages: Object.fromEntries(m.ladders.map((l) => [l.id, l.stage])),
-    names: unnamed(s) ? null : s.names, cut: s.servervars?.TomePct ?? null, companions: s.companions ?? null, track: track(s),
+    names: unnamed(s) ? null : s.names, cut: s.servervars?.TomePct ?? null, companions: s.companions ?? null, track: track(s), road: road(s),
   };
 }
 

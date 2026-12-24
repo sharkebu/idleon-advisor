@@ -1,5 +1,7 @@
 import { WEB, $, $$, S, esc, fmt, day, ago, dur, pct, api, toast, glyph, pic, face, slot, chip, rich, bar, ring, stageTrack, whoWhere, holderChip, sourceLine, kindOf, loadLexicon, PER } from './core.js';
 import { block } from './blocks.js';
+import { wiki, tools, builds, damage } from './library.js';
+import { phone, link, cloudBlock, phoneLine, pcList, pcButton, phoneAct, cloudSync, cloudTop } from './phone.js';
 
 const view = $('#view');
 const WORLDS = [[1, 'Blunder Hills'], [2, 'Yum-Yum Desert'], [3, 'Frostbite Tundra'], [4, 'Hyperion Nebula'], [5, "Smolderin' Plateau"], [6, 'Spirited Valley'], [7, 'Shimmerfin Deep'], [8, 'Master classes'], [9, 'Account']];
@@ -11,14 +13,15 @@ function drawNav() {
   const p = location.hash.replace(/^#\/?/, '').split('/'), cur = p[0] || '', boards = S.R?.boards || [];
   const item = (href, ic, label, on, extra = '') => `<a href="#/${href}" ${on ? 'aria-current="page"' : ''}>${ic}<span>${label}</span>${extra}</a>`;
   const curB = cur === 'board' ? boards.find((b) => b.id === decodeURIComponent(p[1] || ''))?.world : cur === 'world' ? +p[1] : null;
-  const html = `${item('', glyph('target'), 'Flow', !cur)}${item('progress', glyph('trophy'), 'Progress', cur === 'progress')}${item('team', glyph('people'), 'Team', cur === 'team')}${item('characters', glyph('sword'), 'Characters', cur === 'characters')}${item('bag', glyph('bag'), 'Item finder', cur === 'bag')}
+  const html = `${item('', glyph('target'), 'Flow', !cur)}${S.R?.brief?.goal ? item('goal', glyph('map'), 'Goal', cur === 'goal') : ''}${S.R?.brief?.damage ? item('damage', glyph('bolt'), 'Damage', cur === 'damage') : ''}${item('progress', glyph('trophy'), 'Progress', cur === 'progress')}${item('team', glyph('people'), 'Team', cur === 'team')}${item('characters', glyph('sword'), 'Characters', cur === 'characters')}${item('bag', glyph('bag'), 'Item finder', cur === 'bag')}
+  <p class="navh">Library</p>${item('wiki', glyph('book'), 'Wiki', cur === 'wiki')}${item('tools', glyph('target'), 'Calculators', cur === 'tools')}${item('builds', glyph('star'), 'Builds', cur === 'builds')}
   <p class="navh">Worlds</p>${WORLDS.map(([w, n]) => { const todo = S.R?.brief?.flow?.find((c) => c.w === w)?.items.length || 0; return item('world/' + w, `<i class="wdot w${w}"></i>`, w < 8 ? `<b>W${w}</b> ${n}` : n, curB === w, todo ? `<em>${todo}</em>` : ''); }).join('')}
-  <p class="navh">More</p>${item('actions', glyph('list'), 'All findings', cur === 'actions')}${item('tome', glyph('book'), 'Tome', cur === 'tome')}${item('saves', glyph('sync'), 'Saves and sync', cur === 'saves')}`;
+  <p class="navh">More</p>${item('actions', glyph('list'), 'All findings', cur === 'actions')}${item('tome', glyph('book'), 'Tome', cur === 'tome')}${item('saves', glyph('sync'), 'Saves and sync', cur === 'saves')}${WEB ? '' : item('phone', glyph('phone'), 'Phone', cur === 'phone')}`;
   if (drawNav.last !== html) { $('#nav').innerHTML = html; drawNav.last = html; }
-  $('#tabs').innerHTML = [['', 'target', 'Flow'], ['team', 'people', 'Team'], ['worlds', 'map', 'Worlds'], ['bag', 'bag', 'Items'], ['more', 'list', 'More']].map(([h, g, n]) => `<a href="#/${h}" ${(h === cur || (h === 'worlds' && (cur === 'world' || cur === 'board')) || (h === 'more' && ['more', 'progress', 'actions', 'tome', 'saves', 'characters', 'about'].includes(cur))) ? 'aria-current="page"' : ''}>${glyph(g)}<span>${n}</span></a>`).join('');
+  $('#tabs').innerHTML = [['', 'target', 'Flow'], ['team', 'people', 'Team'], ['worlds', 'map', 'Worlds'], ['bag', 'bag', 'Items'], ['more', 'list', 'More']].map(([h, g, n]) => `<a href="#/${h}" ${(h === cur || (h === 'worlds' && (cur === 'world' || cur === 'board')) || (h === 'more' && ['more', 'progress', 'actions', 'tome', 'saves', 'characters', 'about', 'goal', 'damage', 'wiki', 'tools', 'builds'].includes(cur))) ? 'aria-current="page"' : ''}>${glyph(g)}<span>${n}</span></a>`).join('');
 }
 function drawSync() {
-  if (WEB) { const html = `<span class="sst">${S.R && !S.R.empty ? `Save from ${ago(S.R.time)}` : 'No save yet'}<small>${esc(S.SY.message || 'Kept in this browser only')}</small></span>`; if (drawSync.last !== html) { $('#sync').innerHTML = html; drawSync.last = html; } return; }
+  if (WEB) { const html = cloudTop() || `<span class="sst">${S.R && !S.R.empty ? `Save from ${ago(S.R.time)}` : 'No save yet'}<small>${esc(S.SY.message || 'Kept in this browser only')}</small></span>`; if (drawSync.last !== html) { $('#sync').innerHTML = html; drawSync.last = html; } return; }
   const { R, SY } = S, st = SY.state, can = st === 'offline' || st === 'noaccess';
   const html = `<span class="dot ${st === 'live' ? 'ok' : st === 'error' || st === 'gone' ? 'bad' : ''}"></span><span class="sst" data-tip="${esc([SY.message, SY.error].filter(Boolean).join(' '))}">${esc({ live: 'Live with the game', waiting: 'Waiting for sign-in', offline: 'Game closed', noaccess: 'Game open, not connected', paused: 'Auto-sync paused', error: 'Sync failed', gone: 'Tracker stopped' }[st] || '')}${R && !R.empty ? `<small>save ${ago(R.time)}</small>` : ''}</span>${st === 'live' || st === 'error' ? `<button class="btn ghost sm" data-s="live">${glyph('sync')}Sync</button>` : can ? `<button class="btn sm" data-s="play">${st === 'noaccess' ? 'Connect' : 'Play IdleOn'}</button>` : ''}`;
   if (drawSync.last !== html) { $('#sync').innerHTML = html; drawSync.last = html; }
@@ -56,30 +59,34 @@ const needRow = (n) => `<button class="nd ${n.have >= n.qty ? 'ok' : ''}" data-e
 const giveRow = (n) => `<button class="nd gv" data-e="${esc(n.id)}">${slot({ ...n, qty: undefined })}<span><b>${esc(n.name)}</b>${n.qty > 1 ? `<small>x${fmt(n.qty)}</small>` : ''}</span></button>`;
 function stepMore(v) {
   const bd = S.R.boards.find((b) => b.id === v.board);
-  return `${v.why ? `<p>${rich(v.why)}</p>` : ''}${v.list?.length ? `<ul class="ticks">${v.list.map((x) => `<li>${rich(x)}</li>`).join('')}</ul>` : ''}${v.gives?.length ? `<div class="nds"><em>Gives</em>${v.gives.map(giveRow).join('')}</div>` : ''}${v.items?.length ? `<div class="wws">${v.items.map(whoWhere).join('')}</div>` : ''}<footer>${bd ? `<a class="btn ghost sm" href="#/board/${encodeURIComponent(bd.id)}">${pic(bd.icon, 'system')}${esc(bd.name)}</a>` : ''}<button class="link" data-skip="${esc(v.id)}" data-name="${esc(v.title)}">Hide for two weeks</button></footer>`;
+  return `${v.why ? `<p>${rich(v.why)}</p>` : ''}${v.list?.length ? `<ul class="ticks">${v.list.map((x) => `<li>${rich(x)}</li>`).join('')}</ul>` : ''}${v.gives?.length ? `<div class="nds"><em>Gives</em>${v.gives.map(giveRow).join('')}</div>` : ''}${v.items?.length ? `<div class="wws">${v.items.map(whoWhere).join('')}</div>` : ''}<footer>${bd ? `<a class="btn ghost sm" href="#/board/${encodeURIComponent(bd.id)}">${pic(bd.icon, 'system')}${esc(bd.name)}</a>` : ''}<button class="link" data-skip="${esc(v.id)}" data-name="${esc(v.title)}">Hide for two weeks</button>${pcButton(v)}</footer>`;
 }
 const nowCard = (v) => `<section class="now quest w${v.w || 9}" ${tickAttrs(v)}>
-  <span class="slot giant">${pic(v.icon, v.kind === 'boss' ? 'monster' : 'system')}</span>
-  <div class="nowb"><p class="eye">${v.fresh ? '<i class="fresh">New</i>' : ''}${v.w ? (v.w < 8 ? `World ${v.w}` : 'Master class') : 'Start'}${v.sub ? `<span>${esc(v.sub)}</span>` : ''}</p><h1>${esc(v.title)}</h1>
+  <span class="slot giant">${v.goal ? (v.who == null ? glyph('map') : face(v.who)) : pic(v.icon, v.kind === 'boss' ? 'monster' : 'system')}</span>
+  <div class="nowb"><p class="eye">${v.fresh ? '<i class="fresh">New</i>' : ''}${v.goal ? 'Goal' : v.w ? (v.w < 8 ? `World ${v.w}` : 'Master class') : 'Start'}${v.sub ? `<span>${esc(v.sub)}</span>` : ''}</p><h1>${esc(v.title)}</h1>${v.gain ? `<p class="gain g-${v.slot}">${esc(v.gain)}</p>` : ''}
     <div class="facts">${who(v.who)}${v.place ? `<button class="chip" data-e="${esc(v.place.id)}">${glyph('pin')}<span>${esc(v.place.name)}</span></button>` : ''}<span class="t">${glyph('clock')}${dur(v.minutes || 5)}</span></div>
     ${v.needs?.length ? `<div class="nds">${v.needs.map(needRow).join('')}</div>` : ''}</div>
   <div class="nowa"><button class="btn go" data-tick>${glyph('check')}Done</button><button class="btn ghost" data-later="${esc(v.id)}" data-name="${esc(v.title)}">Later</button></div>
   <details class="more" data-id="now:${esc(v.id)}"><summary>Details</summary><div class="qx">${stepMore(v)}</div></details></section>`;
-const flowRow = (v) => `<details class="quest fr" ${tickAttrs(v)}><summary><span class="ck"><input type="checkbox" aria-label="Done: ${esc(v.title)}"></span><span class="slot q">${pic(v.icon, v.kind === 'boss' ? 'monster' : 'system')}</span><b class="qt">${esc(v.title)}${v.fresh ? '<i class="fresh">New</i>' : ''}${['ready', 'boss'].includes(v.kind) && v.sub ? `<small>${esc(v.sub)}</small>` : ''}</b><span class="fw">${v.who == null ? '' : `<span data-tip="${esc(S.R.characters[v.who].name)}">${face(v.who)}</span>`}</span></summary><div class="qx">${v.needs?.length ? `<div class="nds"><em>Needs</em>${v.needs.map(needRow).join('')}</div>` : ''}${v.place ? `<div class="nds"><em>Where</em><button class="chip" data-e="${esc(v.place.id)}">${glyph('pin')}<span>${esc(v.place.name)}</span></button></div>` : ''}${stepMore(v)}</div></details>`;
+const flowRow = (v) => `<details class="quest fr" ${tickAttrs(v)}><summary><span class="ck"><input type="checkbox" aria-label="Done: ${esc(v.title)}"></span><span class="slot q">${v.goal ? (v.who == null ? glyph('map') : face(v.who)) : pic(v.icon, v.kind === 'boss' ? 'monster' : 'system')}</span><b class="qt">${esc(v.title)}${v.fresh ? '<i class="fresh">New</i>' : ''}${v.gain ? `<small class="gain g-${v.slot}">${esc(v.gain)}</small>` : ['ready', 'boss'].includes(v.kind) && v.sub ? `<small>${esc(v.sub)}</small>` : ''}</b><span class="fw">${v.gain ? `<small>${dur(v.minutes || 5)}</small>` : ''}${v.who == null ? '' : `<span data-tip="${esc(S.R.characters[v.who].name)}">${face(v.who)}</span>`}</span></summary><div class="qx">${v.needs?.length ? `<div class="nds"><em>Needs</em>${v.needs.map(needRow).join('')}</div>` : ''}${v.place ? `<div class="nds"><em>Where</em><button class="chip" data-e="${esc(v.place.id)}">${glyph('pin')}<span>${esc(v.place.name)}</span></button></div>` : ''}${stepMore(v)}</div></details>`;
 const spotOf = (r) => (r.stay ? r.now.map : r.place ? r.place.name : r.role === 'Fighting' ? 'Any fight' : r.role.replace(/ leader$/, ''));
-const parkRow = (r) => { const id = `team:${r.i}`, done = !!S.R.brief.hiding[id]?.tick, bd = S.R.boards.find((b) => b.id === r.board || b.ladder === r.board || b.books?.includes(r.board)); return `<details class="quest fr pk ${done ? 'done' : ''}" data-id="${id}" data-title="${esc(`${r.name}: ${r.role}`)}" data-kind="daily" data-minutes="2" data-system="Team plan"><summary><span class="ck"><input type="checkbox" aria-label="Done: ${esc(r.name)}" ${done ? 'checked' : ''}></span>${face(r.i)}<b class="qt">${esc(r.name)}</b><span class="dest ${r.stay ? 'stays' : ''}">${glyph(r.stay ? 'check' : 'arrow')}<span>${esc(spotOf(r))}${!r.stay && r.place?.w ? `<i>W${r.place.w}</i>` : ''}</span></span></summary><div class="qx"><p><em class="role ${KIND[r.kind]?.[1] || ''}">${esc(r.role)}</em></p><p>${rich(r.task)}</p><p>${rich(r.why)}</p>${r.detail ? `<p>${rich(r.detail)}</p>` : ''}${r.todo.length ? `<ul class="todo2">${r.todo.map((x) => `<li>${rich(x)}</li>`).join('')}</ul>` : ''}${bd ? `<footer><a class="btn ghost sm" href="#/board/${encodeURIComponent(bd.id)}">${pic(bd.icon, 'system')}${esc(bd.name)}</a></footer>` : ''}</div></details>`; };
+const parkRow = (r) => { const id = `team:${r.i}`, done = !!S.R.brief.hiding[id]?.tick, bd = S.R.boards.find((b) => b.id === r.board || b.ladder === r.board || b.books?.includes(r.board)); return `<details class="quest fr pk ${done ? 'done' : ''}" data-id="${id}" data-title="${esc(`${r.name}: ${r.role}`)}" data-kind="daily" data-minutes="2" data-system="Team plan"><summary><span class="ck"><input type="checkbox" aria-label="Done: ${esc(r.name)}" ${done ? 'checked' : ''}></span>${face(r.i)}<b class="qt">${esc(r.name)}<small>${esc(r.role)}</small></b><span class="dest ${r.stay ? 'stays' : ''}">${glyph(r.stay ? 'check' : 'arrow')}<span>${esc(spotOf(r))}${!r.stay && r.place?.w ? `<i>W${r.place.w}</i>` : ''}</span></span></summary><div class="qx"><p><em class="role ${KIND[r.kind]?.[1] || ''}">${esc(r.role)}</em></p><p>${rich(r.task)}</p><p>${rich(r.why)}</p>${r.detail ? `<p>${rich(r.detail)}</p>` : ''}${r.todo.length ? `<ul class="todo2">${r.todo.map((x) => `<li>${rich(x)}</li>`).join('')}</ul>` : ''}${bd ? `<footer><a class="btn ghost sm" href="#/board/${encodeURIComponent(bd.id)}">${pic(bd.icon, 'system')}${esc(bd.name)}</a></footer>` : ''}</div></details>`; };
 const KIND = { push: ['Portal', 'good'], unique: ['Only this class', 'gold'], named: ['Named in advice', 'info'], move: ['Move', 'warn'], focus: ['For your focus', 'info'], skill: ['Skill job', 'good'], keep: ['Keep', ''] };
 function today() {
   const b = S.R.brief, F = b.flow || [], team = b.team || [], moves = team.filter((r) => !r.stay), open = moves.filter((r) => !b.hiding[`team:${r.i}`]?.tick);
-  const all = F.flatMap((c) => c.items), cur = all[0], done = F.reduce((t, c) => t + c.done, 0) + (moves.length - open.length), total = done + all.length + open.length;
-  const stops = [...F.map((c) => ({ id: `s${c.w}`, w: c.w || 9, label: c.w === 0 ? 'Start' : c.w === 8 ? 'Class' : `W${c.w}`, left: c.items.length })), { id: 'park', w: 9, label: 'Park', left: open.length }];
+  const T = b.today || { picks: [], done: 0, minutes: 0 }, P = T.picks, mine = new Set(P.map((v) => v.id)), all = F.flatMap((c) => c.items), cur = P[0], done = F.reduce((t, c) => t + c.done, 0) + (moves.length - open.length), total = done + all.length + open.length;
+  const stops = [...F.map((c) => ({ id: `s${c.w}`, w: c.w || 9, label: c.w === 0 ? 'Start' : c.w === 8 ? 'Class' : `W${c.w}`, left: c.items.filter((v) => !mine.has(v.id)).length })), { id: 'park', w: 9, label: 'Park', left: open.length }];
   const at = stops.findIndex((s) => s.left);
-  view.innerHTML = `
-  <div class="fbar"><nav class="stops" aria-label="Route">${stops.map((s, i) => `<button data-jump="${s.id}" class="stop w${s.w} ${!s.left ? 'ok' : i === at ? 'on' : ''}">${s.left ? `<b>${s.left}</b>` : glyph('check')}<span>${s.label}</span></button>`).join('')}</nav><span class="cnt"><b>${done}</b> / ${total}</span></div>
-  ${cur ? nowCard(cur) : open.length ? `<section class="now parkn"><span class="slot giant">${glyph('moon')}</span><div class="nowb"><p class="eye">Last stop</p><h1>Park ${open.length} character${open.length === 1 ? '' : 's'}</h1></div></section>` : `<section class="now parkn"><span class="slot giant">${glyph('trophy')}</span><div class="nowb"><p class="eye">Route finished</p><h1>See you tomorrow</h1></div></section>`}
+  view.innerHTML = `${goalStrip()}
+  <header class="dayh"><h1>${P.length ? 'Today' : T.done ? 'Done for today' : 'Nothing waits today'}</h1><p>${P.length ? `${P.length} job${P.length === 1 ? '' : 's'} left, about ${dur(T.minutes)}` : `${T.done} job${T.done === 1 ? '' : 's'} finished. Leave the team on its AFK and come back tomorrow.`}</p>${phoneLine()}<div class="seg" role="group" aria-label="Time for today">${[30, 60, 90, 120].map((m) => `<button data-day="${m}" aria-pressed="${m === T.budget}">${dur(m)}</button>`).join('')}</div></header>
+  ${cur ? nowCard(cur) : ''}
+  ${P.length > 1 ? `<div class="day">${P.slice(1).map(flowRow).join('')}</div>` : ''}
+  ${pcList()}
   ${goalsHtml()}
-  <div class="flow">${F.map((c) => { const l = c.items.filter((v) => v !== cur); return l.length ? `<section class="chap w${c.w || 9}" id="s${c.w}"><h2><i>${c.w > 0 && c.w < 8 ? `W${c.w}` : glyph(c.w ? 'star' : 'home')}</i>${esc(STOP(c.w))}</h2><div>${l.map(flowRow).join('')}</div></section>` : ''; }).join('')}
-  ${team.length ? `<section class="chap w9" id="park"><h2><i>${glyph('moon')}</i>Park the team</h2><div>${moves.map(parkRow).join('')}${team.length > moves.length ? `<details class="stayers" data-id="stayers"><summary><span>${team.filter((r) => r.stay).map((r) => face(r.i)).join('')}</span>${team.length - moves.length} stay</summary>${team.filter((r) => r.stay).map(parkRow).join('')}</details>` : ''}</div></section>` : ''}</div>
+  <details class="fold rest" data-id="rest"><summary>Everything else (${all.filter((v) => !mine.has(v.id)).length + open.length})</summary>
+  <div class="fbar"><nav class="stops" aria-label="Route">${stops.map((s, i) => `<button data-jump="${s.id}" class="stop w${s.w} ${!s.left ? 'ok' : i === at ? 'on' : ''}">${s.left ? `<b>${s.left}</b>` : glyph('check')}<span>${s.label}</span></button>`).join('')}</nav><span class="cnt"><b>${done}</b> / ${total}</span></div>
+  <div class="flow">${F.map((c) => { const l = c.items.filter((v) => !mine.has(v.id)); return l.length ? `<section class="chap w${c.w || 9}" id="s${c.w}"><h2><i>${c.w > 0 && c.w < 8 ? `W${c.w}` : glyph(c.w ? 'star' : 'home')}</i>${esc(STOP(c.w))}</h2><div>${l.map(flowRow).join('')}</div></section>` : ''; }).join('')}
+  ${team.length ? `<section class="chap w9" id="park"><h2><i>${glyph('moon')}</i>Park the team</h2><div>${moves.map(parkRow).join('')}${team.length > moves.length ? `<details class="stayers" data-id="stayers"><summary><span>${team.filter((r) => r.stay).map((r) => face(r.i)).join('')}</span>${team.length - moves.length} stay</summary>${team.filter((r) => r.stay).map(parkRow).join('')}</details>` : ''}</div></section>` : ''}</div></details>
   ${b.session.done.length || b.set.length ? `<details class="fold" data-id="done"><summary>Done and hidden (${b.session.done.length + b.set.length})</summary><ul class="plain">${b.session.done.map((d) => `<li>${esc(d.title)} <button class="link" data-undo="${esc(d.id)}">undo</button></li>`).join('')}${b.set.map((v) => `<li>${esc(v.title)} <button class="link" data-unskip="${esc(v.id)}">bring back</button></li>`).join('')}</ul></details>` : ''}`;
   view.onclick = (e) => { const j = e.target.closest('[data-jump]'); if (j) ($('#' + j.dataset.jump, view) || $('.now', view)).scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' }); };
 }
@@ -87,7 +94,56 @@ function today() {
 /* ---------------- team ---------------- */
 function team() {
   const l = S.R.brief.team || [], mv = l.filter((r) => !r.stay), st = l.filter((r) => r.stay);
-  view.innerHTML = `<h1>Team</h1><div class="flow" style="margin-top:18px"><section class="chap w2"><h2><i>${glyph('arrow')}</i>Move</h2><div>${mv.map(parkRow).join('') || '<p class="empty">Everyone is in place.</p>'}</div></section><section class="chap w1"><h2><i>${glyph('check')}</i>Stay</h2><div>${st.map(parkRow).join('')}</div></section></div>`;
+  view.innerHTML = `<h1>Team</h1>${goalStrip()}<div class="flow" style="margin-top:18px"><section class="chap w2"><h2><i>${glyph('arrow')}</i>Move</h2><div>${mv.map(parkRow).join('') || '<p class="empty">Everyone is in place.</p>'}</div></section><section class="chap w1"><h2><i>${glyph('check')}</i>Stay</h2><div>${st.map(parkRow).join('')}</div></section></div>`;
+}
+
+/* ---------------- goal: one World 7 map and the way down to it ---------------- */
+const DAYS = (d) => (!Number.isFinite(d ?? NaN) ? 'never' : d < 1 ? 'under a day' : `${Math.round(d)} day${Math.round(d) === 1 ? '' : 's'}`);
+const nm = (i) => esc(S.R.characters[i]?.name || '');
+function goalStrip() {
+  const g = S.R.brief.goal; if (!g) return ''; if (!g.chosen) return g.off ? `<p class="small">No goal set. <a class="lnk" href="#/goal">Pick a World 7 map</a> and the plan follows it.</p>` : '';
+  const c = g.stops.filter((s) => s.end || s.opens > 0), at = c[0];
+  return `<a class="gstrip" href="#/goal"><span class="gsd">${g.team.map(face).join('')}</span><span><b>${esc(g.name)}</b><small>${at.end ? 'Reached' : `Now at ${esc(at.name)}`}</small></span><strong>${DAYS(g.best)}</strong></a>`;
+}
+function moveRow(v, n) {
+  const same = Number.isFinite(v.before ?? NaN) && DAYS(v.before) === DAYS(v.after), was = same ? `<span class="mvd"><b>${Math.round((v.before - v.after) * 24)} hours sooner</b></span>` : `<span class="mvd"><s>${DAYS(v.before)}</s>${glyph('arrow')}<b>${DAYS(v.after)}</b></span>`;
+  if (v.id === 'send') return `<li><i>${n}</i><div><h3>Move ${v.who.length} character${v.who.length === 1 ? '' : 's'}</h3>${was}${v.who.map((w) => `<p class="mvw">${face(w.i)}<b>${nm(w.i)}</b><span>${esc(w.from)}</span>${glyph('arrow')}<button class="lnk" data-e="map:${w.to}">${esc(w.toName)}</button></p>`).join('')}</div></li>`;
+  const up = `At least ${Math.floor(v.pct)}% more kills`;
+  if (v.chip) { const c = v.chip, puts = c.put.map((p) => p.name).join(' and '), out = [...new Set(c.out)].map((n) => { const k = c.out.filter((q) => q === n).length; return k > 1 ? `both ${n}s` : n; }).join(' and '); return `<li><i>${n}</i><div><h3>Give ${nm(c.to)} the respawn chip</h3>${was}<p class="mvw">${c.from == null ? '' : `${face(c.from)}<b>${nm(c.from)}</b>${glyph('arrow')}`}${face(c.to)}<b>${nm(c.to)}</b></p><p>Move ${puts}${c.from == null ? ' from your spare chips' : ''}${out ? `, and take out ${out}` : ''}. ${c.from == null ? '' : `${nm(c.from)} is not fighting in World 7. `}${up} for ${nm(c.to)}${c.put.length > 1 ? ', before counting the AFK gain chip' : ''}. <a class="lnk" href="#/board/lab">Open the Lab</a></p></div></li>`; }
+  if (v.merit) return `<li class="${v.held > 0 ? '' : 'later'}"><i>${n}</i><div><h3>World 7 respawn merit to ${v.merit.to}</h3>${was}<p>${up} for the whole team. It costs ${v.cost} World 7 merit point${v.cost === 1 ? '' : 's'} and you hold ${v.held}. <a class="lnk" href="#/board/tasks">Open Tasks</a></p></div></li>`;
+  const can = v.held >= v.cost;
+  return `<li class="${can ? '' : 'later'}"><i>${n}</i><div><h3>Buy the door to ${esc(v.door.to)}</h3>${was}<p>Your Wind Walker buys it in the Compass, once for everyone. ${can ? `You hold the ${fmt(v.cost)} Cooldust.` : `It costs ${fmt(v.cost)} Cooldust and you hold ${fmt(v.held)}.`}</p></div></li>`;
+}
+// what earlier setup changes did to the measured speed, next to stretches in which nothing changed
+const LESSON = { reach: 'More AFK gain or respawn gear', multi: 'More multikill gear', none: 'Same gear' };
+const chg = (v) => `${v >= 1 ? '+' : '-'}${Math.round(Math.abs(v - 1) * 100)}%`;
+function lessonsHtml(l = []) {
+  const base = l.find((v) => v.kind === 'none'), rest = l.filter((v) => v.kind !== 'none'); if (!base || !rest.length) return '';
+  const clear = rest.filter((v) => v.mid - base.mid >= 0.1);
+  return `<h2 class="gt2">What your past changes did</h2><p>${clear.length ? `${clear.map((v) => LESSON[v.kind]).join(' and ')} stood out from the usual rise.` : `No gear change clearly beat the usual rise.${rest.some((v) => v.times < 6) ? ' That is only a few tries, so take it as a hint.' : ''}`} Speed follows the number of mobs on a map and how fast they come back.</p>
+    <table><thead><tr><th>Between two saves</th><th class="r">Times</th><th class="r">Typical speed</th></tr></thead><tbody>${[...rest, base].map((v) => `<tr><td>${LESSON[v.kind]}</td><td class="r">${v.times}</td><td class="r">${chg(v.mid)}</td></tr>`).join('')}</tbody></table>`;
+}
+function goal() {
+  const g = S.R.brief.goal, R = S.R;
+  if (!g) { view.innerHTML = '<h1>Goal</h1><p class="empty">The planner starts once a character has reached World 7.</p>'; return; }
+  const h = g.hold, stuck = !Number.isFinite(g.best), rv = g.review, low = g.stops.filter((s) => !s.end && (stuck ? s.cleared < (s.need || 1) : s.opens > 0)), first = g.stops.length - low.length - 1;
+  const why = stuck ? 'Too few of your characters have a measured speed yet. Leave them on a World 7 map for a day, claim, then add another save.'
+    : !h ? 'The road is open. Walk in.'
+    : h.need ? `The door out of ${esc(h.name)} opens after <b>${h.need} characters</b> clear that map${h.cleared ? `, ${h.cleared} have` : ''}. The last of them, <b>${nm(h.who)}</b>, sets the date.`
+    : `The longest stretch is <b>${esc(h.name)}</b>: ${DAYS(h.days)} for <b>${nm(h.who)}</b>.${h.short ? ` Damage is what holds it back: full speed there needs \u00d7${h.short < 10 ? h.short.toFixed(1) : fmt(Math.round(h.short))}.` : ''}`;
+  const trust = g.sure === 'measured' ? 'Every speed here is measured from your own saves.' : g.sure === 'compared' ? 'Some of these maps are new to your team. Their speed is a rough comparison with your other characters.' : g.sure === 'formula' ? 'Maps a character never farmed use the damage formula of the game, for the character as it is today. Every bit of damage you add brings the date closer. <a class="lnk" href="#/damage">See the damage</a>' : `Nobody on your account has farmed every map on this road. Those parts assume everyone keeps the speed they had last. Deeper mobs are tougher, so treat the date as the earliest. ${g.measured >= 1 ? `From day ${Math.round(g.measured)} on it is an assumption.` : ''}`;
+  view.innerHTML = `<header class="gh"><label for="gt">World 7 goal</label><select id="gt">${g.options.map((o) => `<option value="${o.m}" ${o.m === g.target ? 'selected' : ''}>${esc(o.name)}${o.there ? ` (${o.there} of ${R.characters.length} there)` : ''}</option>`).join('')}</select>
+    <h1>${stuck ? 'No date yet' : g.best < 1 ? 'Under a day' : `About ${DAYS(g.best)}`}</h1><p class="lead">${why}</p>
+    ${g.chosen ? '<p class="small">Flow and Team follow this goal. <button class="link" data-gclear>Stop planning for it</button></p>' : g.off ? '<button class="btn" data-gset>Make this my goal</button>' : ''}</header>
+  <div class="gcols"><section>${stuck ? '' : `<h2>What changes the date</h2>${g.moves.length ? `<ol class="mvs">${g.moves.slice(0, 4).map((v, k) => moveRow(v, k + 1)).join('')}</ol>` : '<p class="empty">Everyone who matters is in place. Keep claiming their AFK.</p>'}`}
+    ${lessonsHtml(g.lessons)}${stuck ? '' : `<h2 class="gt2">Can you trust it?</h2><p>${trust}</p>`}
+    ${rv.typical != null ? `<p class="small">On your past saves the plan was typically off by ${Math.round(rv.typical * 100)}%, on maps the character had already farmed. New maps can be off by far more.</p><details><summary>What it would have said, and what happened</summary><div class="scroll"><table><thead><tr><th>Character</th><th>Map</th><th class="r">Plan</th><th class="r">Real</th></tr></thead><tbody>${rv.rows.slice(0, 12).map((r) => `<tr><td>${nm(r.c)}</td><td>${esc(r.name)}</td><td class="r">${(r.said / 1e6).toFixed(1)}M</td><td class="r">${(r.was / 1e6).toFixed(1)}M</td></tr>`).join('')}</tbody></table></div></details>` : '<p class="small">More saves are needed before past plans can be checked.</p>'}</section>
+  <section class="deep" aria-label="The road down">${first > 0 ? `<p class="open">${first} map${first === 1 ? ' above is' : 's above are'} open to the first to arrive</p>` : ''}${[...low, g.stops.at(-1)].map((s, k) => `<article class="lvl l${Math.min(k, 6)} ${s.end ? 'end' : ''}"><header><button class="lnk" data-e="map:${s.m}">${esc(s.name)}</button><span>${s.end ? (stuck ? '' : g.best < 1 ? 'today' : `day ${Math.round(g.best)}`) : ''}</span></header>
+    ${s.walkers?.length ? `<ul>${s.walkers.map((w) => `<li>${face(w.i)}<b>${nm(w.i)}</b><span>${M(w.left)} left</span><em>${w.pace ? `${w.pace.how === 'measured' ? '' : '~'}${((w.pace.perHour * 24) / 1e6).toFixed(0)}M a day` : 'no speed yet'}</em></li>`).join('')}</ul>` : ''}
+    ${s.end ? '' : `<p class="gate">${s.need ? `Door: ${s.need} characters with ${M(s.req)} kills each, ${s.cleared} done` : `Door: ${M(s.req)} kills`}${Number.isFinite(s.opens) ? `<b>opens ${s.opens < 1 ? 'today' : `day ${Math.round(s.opens)}`}</b>` : ''}</p>`}</article>`).join('')}</section></div>`;
+  const set = async (target) => { if (await saveUser({ target })) await refresh(null, true); };
+  $('#gt').onchange = (e) => set(+e.target.value);
+  view.onclick = (e) => { if (e.target.closest('[data-gset]')) set(g.target); if (e.target.closest('[data-gclear]')) set(0); };
 }
 
 /* ---------------- W7 maps and portals ---------------- */
@@ -117,7 +173,7 @@ function w7() {
 }
 
 /* ---------------- worlds and boards ---------------- */
-function more() { view.innerHTML = `<h1>More</h1><div class="sysgrid">${[['progress', 'trophy', 'Progress', 'Tome score, pace and every system'], ['characters', 'sword', 'Characters', 'Class, map, food and skills'], ['actions', 'list', 'All findings', 'Every rule that fired on your save'], ['tome', 'book', 'Tome', 'All 124 scored rows'], ['saves', 'sync', 'Saves and sync', 'Add a save, backups, your data'], ['about', 'lock', 'How it works', 'Privacy, sources, credits']].map(([h, g, n, d]) => `<a class="sys w9" href="#/${h}"><span class="slot big">${glyph(g)}</span><span class="sysb"><b>${n}</b><em>${d}</em></span></a>`).join('')}</div>`; }
+function more() { view.innerHTML = `<h1>More</h1><div class="sysgrid">${[...(S.R.brief.goal ? [['goal', 'map', 'Goal', 'Pick a World 7 map, see when it opens']] : []), ...(S.R.brief.damage ? [['damage', 'bolt', 'Damage', 'Which maps each character can farm']] : []), ['wiki', 'book', 'Wiki', 'Items, monsters, talents, quests'], ['tools', 'target', 'Calculators', 'Drops, crafting, bonuses by level'], ['builds', 'star', 'Builds', 'Your talents as a sheet you can plan on'], ['progress', 'trophy', 'Progress', 'Tome score, pace and every system'], ['characters', 'sword', 'Characters', 'Class, map, food and skills'], ['actions', 'list', 'All findings', 'Every rule that fired on your save'], ['tome', 'book', 'Tome', 'All 124 scored rows'], ['saves', 'sync', 'Saves and sync', 'Add a save, backups, your data'], ...(WEB ? [] : [['phone', 'phone', 'Phone', 'Follow your account without this PC']]), ['about', 'lock', 'How it works', 'Privacy, sources, credits']].map(([h, g, n, d]) => `<a class="sys w9" href="#/${h}"><span class="slot big">${glyph(g)}</span><span class="sysb"><b>${n}</b><em>${d}</em></span></a>`).join('')}</div>`; }
 function worlds() { view.innerHTML = `<h1>Worlds</h1><div class="wgrid">${WORLDS.map(([w, n]) => { const l = S.R.boards.filter((b) => b.world === w); return `<a class="wcard w${w}" href="#/world/${w}"><b>${w < 8 ? `World ${w}` : ''}</b><h2>${n}</h2><span class="wi">${l.slice(0, 9).map((b) => `<span class="slot">${pic(b.icon, 'system')}</span>`).join('')}</span><small>${l.length} systems, ${l.reduce((t, b) => t + b.todo, 0)} open steps</small></a>`; }).join('')}</div>`; }
 function worldPage(w) {
   if (+w === 7) setTimeout(() => $('.sysgrid', view)?.insertAdjacentHTML('afterbegin', `<a class="sys w7" href="#/w7"><span class="slot big">${glyph('target')}</span><span class="sysb"><b>Maps and portals</b><em>Who has opened which W7 map, and when the next one opens</em></span></a>`));
@@ -231,7 +287,7 @@ const HOWTO = `<ol class="steps"><li>Open ${out('https://idleontoolbox.com', 'Id
 function webSaves() {
   const R = S.R;
   view.innerHTML = `${R.empty ? `<section class="hero welcome"><div class="hl"><p class="eye">Your account, explained</p><h1>Paste your IdleOn save to start</h1><p class="lead">See what to do next, world by world, and where to park everyone. Free, no account. Your save stays in this browser.</p><p><button class="btn" data-a="clip">Paste save from clipboard</button> <button class="btn ghost" data-a="file">Choose file</button> <a class="link" href="#/about">How it works</a></p></div></section>` : '<h1>Saves</h1>'}
-  <div class="cols even"><section class="blk"><h3>${glyph('scroll')}Get your save JSON</h3>${HOWTO}<p class="note">Add a new save whenever you like. Each one is kept, so the app can show what moved.</p></section>
+  ${cloudBlock()}<div class="cols even"><section class="blk"><h3>${glyph('scroll')}Get your save JSON</h3>${HOWTO}<p class="note">Add a new save whenever you like. Each one is kept, so the app can show what moved.</p></section>
   <section class="blk"><h3>${glyph('bag')}Paste or drop</h3><div class="drop"><textarea aria-label="Save JSON" placeholder="Paste the whole JSON, or drop a .json file here"></textarea><p><button class="btn" data-a="paste">Add this save</button> <button class="btn ghost" data-a="file">Choose file</button><input type="file" accept=".json,.txt" hidden></p></div></section></div>
   ${R.empty ? '' : `<section class="blk"><h3>Stored in this browser</h3><table><tbody>${[...(R.history || [])].reverse().slice(0, 30).map((h) => `<tr><td>${day(h.time)}</td><td class="r">Tome ${h.total.toLocaleString('en-US')}</td></tr>`).join('')}</tbody></table></section>`}
   <section class="blk"><h3>${glyph('lock')}Your data</h3><p class="note">Saves, ticks and settings are kept in this browser's storage on this device only. Clearing site data removes them.</p><p><button class="btn ghost" data-a="export">Download a backup</button> <button class="btn ghost" data-a="import">Restore a backup</button> <button class="btn ghost danger" data-a="wipe">Delete everything</button><input type="file" accept=".json" hidden data-restore="1"></p></section>`;
@@ -257,7 +313,7 @@ function webSaves() {
 }
 function about() {
   view.innerHTML = `<h1>How it works</h1><div class="how">${[
-    ['Private by design', 'There is no server. The page runs in your browser and keeps your saves in its own storage on this device. Nothing is uploaded, and there are no accounts, ads or trackers.'],
+    ['Private by design', 'There is no server. The page runs in your browser and keeps your saves in its own storage on this device. If you connect your game account, this device reads your save straight from the game\'s server. Nothing goes to us, and there are no ads or trackers.'],
     ['What it reads', 'The raw save JSON that IdleOn tools export. It reads it the way the community tools do, and never changes anything in your game.'],
     ['What it tells you', 'Where your account is behind, three systems to focus on, one route to follow world by world, and for any item who holds it and where it drops.'],
     ['Where the knowledge comes from', 'Game data from IdleonToolbox (GPL-3.0), tier ideas from IdleOn AutoReview, and the community wiki and guides. Each page lists the guides it used.'],
@@ -314,7 +370,7 @@ async function refresh(say, force) {
   if (say) toast(say);
 }
 document.addEventListener('focusout', () => { if (pending) setTimeout(() => { if (pending && !busy()) refresh(); }, 600); });
-document.addEventListener('visibilitychange', () => { if (!document.hidden && S.R && !S.R.empty) refresh(); });
+document.addEventListener('visibilitychange', () => { if (document.hidden || !S.R || S.R.empty) return; refresh(); if (WEB) cloudSync(false, refresh, drawSync); });
 function listen() {
   // another tab changed the data: show it here too
   if (WEB) { addEventListener('advisor-changed', () => refresh()); return; }
@@ -322,11 +378,12 @@ function listen() {
   events.addEventListener('sync', (e) => { S.SY = JSON.parse(e.data); drawSync(); });
   events.addEventListener('hello', (e) => { if (S.R && S.R.key && S.R.key !== JSON.parse(e.data)) refresh(); });
   events.addEventListener('user', () => S.R && refresh());
+  events.addEventListener('fight', () => S.R && !S.R.empty && refresh());
   events.addEventListener('save', () => refresh('New save read. Advice updated.'));
   events.onerror = () => { S.SY = { ...S.SY, state: 'gone', message: 'The tracker is not running. Open it again with Open Tracker.cmd.' }; drawSync(); };
 }
 async function play(b) { b.disabled = true; try { const r = await api('/api/play', { method: 'POST' }); toast(r.note || 'Starting IdleOn. Your save syncs once you are signed in.'); } catch (e) { toast(e.message); } finally { b.disabled = false; } }
-$('#sync').onclick = async (e) => { const b = e.target.closest('[data-s]'); if (!b) return; if (b.dataset.s === 'play') return play(b); b.disabled = true; try { const r = await api('/api/live', { method: 'POST' }); toast(r.changed ? 'New save read.' : 'Nothing new since the last read.'); } catch (x) { toast(x.message); } b.disabled = false; };
+$('#sync').onclick = async (e) => { const b = e.target.closest('[data-s]'); if (!b) return; if (b.dataset.s === 'cloud') return cloudSync(true, refresh, drawSync); if (b.dataset.s === 'play') return play(b); b.disabled = true; try { const r = await api('/api/live', { method: 'POST' }); toast(r.changed ? 'New save read.' : 'Nothing new since the last read.'); } catch (x) { toast(x.message); } b.disabled = false; };
 // Sends only what changed. Returns false, and says so, when it could not be stored.
 const saveUser = async (patch) => { edits++; try { await api('/api/user', { method: 'POST', body: JSON.stringify(patch) }); return true; } catch (x) { toast('Could not save that: ' + x.message); return false; } };
 
@@ -335,6 +392,8 @@ document.addEventListener('click', async (e) => {
   if (t.matches?.('.quest input')) { e.stopPropagation(); return; }
   const d = t.closest?.('[data-d]'); if (d) { if (d.dataset.d === 'close') closeDrawer(); else if (back.length) { const id = back.pop(); drawer(id, false); } return; }
   const ent = t.closest?.('[data-e]'); if (ent) { e.preventDefault(); drawer(ent.dataset.e); return; }
+  if (phoneAct(t, saveUser, refresh)) return;
+  const dy = t.closest?.('[data-day]'); if (dy) { if (await saveUser({ day: Number(dy.dataset.day) })) refresh(null, true); return; }
   const m = t.closest?.('[data-m]'); if (m) { if (await saveUser({ minutes: Number(m.dataset.m) })) refresh(null, true); return; }
   const u = t.closest?.('[data-undo]'); if (u) { if (await saveUser({ done: { [u.dataset.undo]: null } })) refresh(null, true); return; }
   const us = t.closest?.('[data-unskip]'); if (us) { e.preventDefault(); if (await saveUser({ skip: { [us.dataset.unskip]: null } })) refresh('Back on the list.', true); return; }
@@ -371,19 +430,19 @@ document.addEventListener('pointermove', (e) => tipAt(e.target.closest?.('[data-
 document.addEventListener('focusin', (e) => { const t = e.target.closest?.('[data-tip]'); if (t && e.target.matches(':focus-visible')) { const r = t.getBoundingClientRect(); tipAt(t, r.left, r.bottom); } else tipAt(null); });
 
 // Explanations wait behind an "i": the page itself stays names, pictures and numbers.
-const KEEPTEXT = new Set(['saves', 'update', 'about']);
+const KEEPTEXT = new Set(['wiki', 'tools', 'builds', 'damage', 'goal', 'saves', 'update', 'about', 'phone', 'link']);
 function tidy() {
   if (KEEPTEXT.has(location.hash.replace(/^#\/?/, '').split('/')[0])) return;
   $$('.note, .lead', view).forEach((p) => { if (p.closest('details.info')) return; const d = document.createElement('details'); d.className = 'info'; d.innerHTML = '<summary aria-label="Explain">i</summary>'; p.replaceWith(d); d.append(p); });
 }
 function route(quiet) {
   if (!S.R) return;
-  const [p, id] = location.hash.replace(/^#\/?/, '').split('/');
+  const [p, id, sub] = location.hash.replace(/^#\/?/, '').split('/');
   view.onclick = view.oninput = view.onchange = null; $('#tip').hidden = true;
-  if (S.R.empty && !['saves', 'about'].includes(p)) { location.hash = '#/saves'; return; }
+  if (S.R.empty && !['link', 'phone', 'saves', 'about', 'wiki', 'tools', 'builds'].includes(p)) { location.hash = '#/saves'; return; }
   if (!quiet) { keep = null; closeDrawer(); delete view.dataset.b; }
   boardPage.t = null; drawNav();
-  const pages = { w7, team, about, '': today, more, progress, characters, bag, worlds, world: () => worldPage(id), board: () => boardPage(decodeURIComponent(id || '')), actions, tome: tomePage, saves, update: saves, plan: actions, standing: progress, systems: worlds };
+  const pages = { phone: () => (WEB ? saves() : phone()), link: () => (WEB ? link(id, async () => { await load(); location.hash = '#/'; route(); }) : phone()), wiki: () => wiki(id, sub == null ? null : decodeURIComponent(sub)), tools: () => tools(id, sub), builds: () => builds(id), damage: () => damage(id), w7, goal, team, about, '': today, more, progress, characters, bag, worlds, world: () => worldPage(id), board: () => boardPage(decodeURIComponent(id || '')), actions, tome: tomePage, saves, update: saves, plan: actions, standing: progress, systems: worlds };
   (pages[p || ''] || today)(); tidy();
   if (!quiet) { scrollTo(0, 0); if (route.was != null) view.focus({ preventScroll: true }); }
   route.was = location.hash;
@@ -404,4 +463,10 @@ $('#paste').onclick = async (e) => {
 $('#find').onclick = () => { location.hash = '#/bag'; setTimeout(() => $('#bq')?.focus(), 60); };
 listen();
 setInterval(drawSync, 6e4); setInterval(() => { if (!document.hidden && S.R) refresh(); }, 30 * 6e4);
-try { await load(); route(); } catch (e) { view.innerHTML = `<h1>Could not read your saves</h1><p>${esc(e.message)}</p><p>Trying again in a few seconds.</p>`; const again = setInterval(async () => { try { await load(); route(); clearInterval(again); } catch { /* keep trying */ } }, 5000); }
+if (WEB && 'serviceWorker' in navigator && isSecureContext) {
+  // the app opens without a connection too; a new version takes over on the next visit or reload
+  const had = !!navigator.serviceWorker.controller; let once = false;
+  navigator.serviceWorker.register('sw.js').catch(() => {});
+  navigator.serviceWorker.addEventListener('controllerchange', () => { if (had && !once && !busy() && !location.hash.startsWith('#/link')) { once = true; location.reload(); } });
+}
+try { await load(); route(); if (WEB) cloudSync(false, refresh, drawSync); } catch (e) { view.innerHTML = `<h1>Could not read your saves</h1><p>${esc(e.message)}</p><p>Trying again in a few seconds.</p>`; const again = setInterval(async () => { try { await load(); route(); clearInterval(again); } catch { /* keep trying */ } }, 5000); }

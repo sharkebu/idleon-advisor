@@ -54,7 +54,14 @@ export function teamPlan({ s, C, rep, brief, x }) {
   const pushing = (c) => !!P[c.i]?.next && P[c.i].w === 7;
   const soon = (c) => pushing(c) && days(P[c.i]) != null && days(P[c.i]) <= 7;
 
-  // 0. places a player only parks on purpose: the Ore Muncher maps and The Hole. Nobody is pulled out of them.
+  // 0. the map the player chose on the Goal page: the team that decides its date walks there first
+  const G = brief.goal?.chosen ? brief.goal : null;
+  for (const stop of G?.stops || []) for (const w of stop.walkers || []) {
+    const c = chars[w.i], mob = Object.entries(C.mapEnemies || {}).find(([, m]) => m === stop.m)?.[0], n = mob && node('monster:' + mob);
+    if (c) give(c, { role: `Goal: ${G.name}`, why: `One of the ${G.team.length === 1 ? 'characters' : G.team.length} your goal waits for. ${Math.ceil(w.left / 1e6)}M kills left on ${stop.name}.`, task: c.mapId === stop.m ? `Keep it on ${stop.name}.` : `Move it to ${stop.name}.`, detail: '', place: { id: `map:${stop.m}`, name: stop.name, raw: null, map: stop.m, w: 7, mob: n?.n }, board: null, kind: c.mapId === stop.m ? 'push' : 'move' });
+  }
+
+  // 0b. places a player only parks on purpose: the Ore Muncher maps and The Hole. Nobody is pulled out of them.
   const M = chars.some((c) => MUNCH_MAPS.includes(c.mapId)) ? munchers(x) : [];
   for (const c of chars) {
     const m = M.find((v) => v.map === c.mapId);

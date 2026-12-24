@@ -35,6 +35,7 @@ export const S = { R: null, U: { done: {}, skip: {}, minutes: 30 }, SY: { state:
 
 // ---- line icons for things the game has no picture for
 const P = {
+  phone: 'M7 2h10v20H7zM11 19h2',
   home: 'M3 11l9-8 9 8M5 10v10h5v-6h4v6h5V10', bag: 'M6 8h12l1 12H5L6 8zM9 8V6a3 3 0 0 1 6 0v2', people: 'M8 11a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM2 20c0-4 3-6 6-6s6 2 6 6M16 11a3 3 0 1 0 0-6M17 14c3 0 5 2 5 6',
   book: 'M4 4h7a2 2 0 0 1 2 2v14a2 2 0 0 0-2-2H4V4zM20 4h-5a2 2 0 0 0-2 2M20 4v14h-5a2 2 0 0 0-2 2', sync: 'M4 12a8 8 0 0 1 14-5l2 2M20 4v5h-5M20 12a8 8 0 0 1-14 5l-2-2M4 20v-5h5', search: 'M11 4a7 7 0 1 0 0 14 7 7 0 0 0 0-14zM16 16l5 5',
   check: 'M4 12l5 6L20 5', pin: 'M12 21s7-7 7-12a7 7 0 0 0-14 0c0 5 7 12 7 12zM12 11a2 2 0 1 0 0-4 2 2 0 0 0 0 4z', moon: 'M20 14A8 8 0 1 1 10 4a7 7 0 0 0 10 10z', target: 'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8z', clock: 'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM12 7v5l4 2',
