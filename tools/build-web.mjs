@@ -26,7 +26,7 @@ fs.writeFileSync(path.join(out, 'index.html'), html);
 fs.writeFileSync(path.join(out, '.nojekyll'), '');
 // the list of files the page keeps for use without a connection; its version is the content itself
 const files = [], hash = createHash('sha256');
-for (const f of fs.readdirSync(out, { recursive: true }).map((v) => v.replaceAll('\\', '/')).sort()) if (!f.startsWith('icons/') && !f.startsWith('licenses/') && !['LICENSE', '.nojekyll', 'THIRD-PARTY.md'].includes(f) && fs.statSync(path.join(out, f)).isFile()) { files.push(f === 'index.html' ? './' : f); hash.update(f).update(fs.readFileSync(path.join(out, f))); }
+for (const f of fs.readdirSync(out, { recursive: true }).map((v) => v.replaceAll('\\', '/')).sort()) if (!f.startsWith('icons/') && !f.startsWith('licenses/') && !['LICENSE', '.nojekyll', 'THIRD-PARTY.md'].includes(f) && fs.statSync(path.join(out, f)).isFile()) { files.push(f); hash.update(f).update(fs.readFileSync(path.join(out, f))); }
 fs.writeFileSync(path.join(out, 'sw.js'), fs.readFileSync(path.join(root, 'web/sw.js'), 'utf8').replace('__VERSION__', hash.digest('hex').slice(0, 12)).replace('__FILES__', JSON.stringify(files)));
 let n = 0, size = 0; const walk = (d) => { for (const f of fs.readdirSync(d, { withFileTypes: true })) { const p = path.join(d, f.name); if (f.isDirectory()) walk(p); else { n++; size += fs.statSync(p).size; } } }; walk(out);
 console.log(`dist/web: ${n} files, ${(size / 1e6).toFixed(1)} MB`);

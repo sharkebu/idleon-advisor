@@ -6,7 +6,7 @@ self.addEventListener('activate', (e) => e.waitUntil(caches.keys().then((l) => P
 self.addEventListener('fetch', (e) => {
   const url = new URL(e.request.url), base = new URL('./', location.href);
   if (e.request.method !== 'GET' || url.origin !== base.origin || !url.pathname.startsWith(base.pathname)) return;
-  const name = url.pathname.slice(base.pathname.length) || './';
+  const name = url.pathname.slice(base.pathname.length) || 'index.html'; // some hosts redirect the bare folder, so the page has one name
   if (name.startsWith('icons/')) e.respondWith(caches.open(PICS).then(async (c) => (await c.match(e.request)) || fetch(e.request).then((r) => { if (r.ok) c.put(e.request, r.clone()); return r; })));
-  else if (FILES.includes(name)) e.respondWith(caches.open(VERSION).then(async (c) => (await c.match(name === 'index.html' ? './' : name)) || fetch(e.request)));
+  else if (FILES.includes(name)) e.respondWith(caches.open(VERSION).then(async (c) => (await c.match(name)) || fetch(e.request)));
 });
