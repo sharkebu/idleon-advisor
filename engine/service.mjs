@@ -13,6 +13,7 @@ import { waitsForPc } from './phone.mjs';
 import { mine } from './mine.mjs';
 import { goalView } from './goal.mjs';
 import { damageView } from './damage.mjs';
+import { boostView } from './boost.mjs';
 import { portals, w7grid, w7help, goals as goalList } from './progress.mjs';
 
 const isObj = (v) => !!v && typeof v === 'object' && !Array.isArray(v);
@@ -32,10 +33,10 @@ const whole = (r, v) => (v == null || !Number.isInteger(r.q) ? v : r.curve === 3
 /**
  * store: { ids(), read(id), stamp(id), add(json, opt) -> {id, changed, time, characters} }
  * keep:  { user: { load(), save(u) }, history: { load(), save(h) } }
- * fight(): the damage calculation of the newest save, where there is one (the local server only)
+ * fight(), boost(): the damage and the stat calculation of the newest save, where there is one (the local server only)
  * extra(): fields merged into every report (sync state and the like)
  */
-export function createService({ C, store, keep, extra = () => ({}), fight = () => null, onUser = () => {}, now = Date.now }) {
+export function createService({ C, store, keep, extra = () => ({}), fight = () => null, boost = () => null, onUser = () => {}, now = Date.now }) {
   let cache = null, rev = 0, lastBrief = null, user = tidyUser(keep.user.load() || {}, now()), dirty = false;
   const BOOT = now().toString(36);
   const saveUser = () => { user = tidyUser(user, now()); dirty = true; keep.user.save(user); dirty = false; };
@@ -95,6 +96,7 @@ export function createService({ C, store, keep, extra = () => ({}), fight = () =
     try { brief.goals = goalList(s, sums, user.goals); } catch (e) { brief.goals = []; brief.failed.push(`goals: ${e.message}`); }
     let dmg = null;
     try { dmg = fight(); brief.damage = damageView(dmg, sums, rep.characters.map((c) => c.mapId)); } catch (e) { brief.damage = null; brief.failed.push(`damage: ${e.message}`); }
+    try { brief.boost = boostView(boost()); } catch (e) { brief.boost = null; brief.failed.push(`boost: ${e.message}`); }
     try { brief.goal = goalView(s, C, sums, user.target, dmg?.chars || null); if (brief.goal) brief.goal.chosen = user.target !== 0 && Number.isFinite(brief.goal.best); if (brief.goal) brief.goal.off = user.target === 0; } catch (e) { brief.goal = null; brief.failed.push(`goal: ${e.message}`); }
     try { brief.team = teamPlan({ s, C, rep, brief, x }); } catch (e) { brief.team = []; brief.failed.push(`team: ${e.message}`); }
     // on the phone, jobs for the PC leave the day and gather on their own list
