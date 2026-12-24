@@ -9,12 +9,15 @@ import { createService } from './engine/service.mjs';
 import { createStore, writeAtomic } from './store.mjs';
 import { createSync } from './sync.mjs';
 import { watchFolders } from './watch.mjs';
+import { unwrap } from './engine/parse.mjs';
+import { createLink } from './phone/link.mjs';
+import { createFight } from './fight/host.mjs';
 import os from 'node:os';
 
 const ROOT = path.dirname(fileURLToPath(import.meta.url));
 const PORT = Number(process.env.TRACKER_PORT || 3100);
 const DATA = process.env.TRACKER_DATA || path.join(ROOT, 'data');
-const USER = path.join(DATA, 'user.json'), HIST = path.join(DATA, 'history.json'), ICONS = path.join(DATA, 'icons');
+const USER = path.join(DATA, 'user.json'), HIST = path.join(DATA, 'history.json'), FIGHT = path.join(DATA, 'fight.json'), ICONS = path.join(DATA, 'icons');
 const CDP_PORT = Number(process.env.IDLEON_CDP_PORT || 32123);
 const VERSION = JSON.parse(fs.readFileSync(path.join(ROOT, 'package.json'), 'utf8')).version;
 const store = createStore(path.join(DATA, 'snapshots'));
@@ -36,15 +39,26 @@ const svc = createService({
     history: { load: () => readJson(HIST, {}), save: (h) => writeAtomic(HIST, JSON.stringify(h)) },
   },
   extra: () => ({ sync: sync.status() }),
+  fight: () => fight.view(),
   onUser: (u) => { sync.setAuto(u.auto); tell('user', {}); },
 });
+
+// Damage and AFK kills, asked from the formula of the installed game. Live reads carry no companions or server values, so
+// those come from the newest save that has them.
+const newest = () => { const r = svc.report(); return r.empty ? null : { r, id: r.raw.now.id }; };
+const fight = createFight({
+  latest: () => { const n = newest(); if (!n) return null; const from = (k) => [...n.r.sums].reverse().find((x) => x[k])?.id; return { id: n.id, stamp: store.stamp(n.id), read: () => unwrap(store.read(n.id)), fallback: () => { const a = from('companions'), b = from('cut'); return { companions: a && unwrap(store.read(a)).companions, servervars: b && unwrap(store.read(b)).servervars }; } }; },
+  keep: { load: () => readJson(FIGHT, null), save: (v) => writeAtomic(FIGHT, JSON.stringify(v)) },
+  onChange: () => tell('fight', {}),
+});
+const count = () => fight.update().catch((e) => console.error(`Damage: ${e.message}`));
 
 const listeners = new Set();
 const tell = (event, data) => { for (const res of listeners) push(res, `event: ${event}\ndata: ${JSON.stringify(data)}\n\n`); };
 const push = (res, text) => { try { if (!res.writableEnded && !res.destroyed) res.write(text); } catch { listeners.delete(res); } };
 export function add(json, opt) {
   const r = svc.add(json, opt);
-  if (r.changed) tell('save', { time: r.time });
+  if (r.changed) { tell('save', { time: r.time }); count(); }
   return r;
 }
 
@@ -56,6 +70,9 @@ export const sync = createSync({
   store: (json) => add(json, { live: true }),
   onChange: (s) => tell('sync', s),
 });
+
+// signs in with Google once and hands that to a phone as a QR code; nothing of it is stored here
+const link = createLink({ site: process.env.ADVISOR_SITE || 'https://sharkebu.github.io/idleon-advisor/' });
 
 // Starts the game with the loopback-only debug port. The launcher never closes a game that is already open.
 const play = () => new Promise((ok, no) => {
@@ -94,6 +111,9 @@ export const server = http.createServer(async (req, res) => {
       if (at === 'POST /api/import') return send(200, add(await body(req)));
       if (at === 'POST /api/live') return send(200, await sync.readNow());
       if (at === 'POST /api/play') return send(200, await play());
+      if (at === 'GET /api/phone') return send(200, link.view());
+      if (at === 'POST /api/phone') return send(200, await link.start());
+      if (at === 'POST /api/phone/stop') return send(200, link.stop());
       if (at === 'POST /api/quit') { send(200, { ok: true }); setTimeout(() => process.exit(0), 200); return; }
       try {
         const r = await svc.call(req.method, url.pathname, Object.fromEntries(url.searchParams), req.method === 'POST' ? await body(req) : undefined);
@@ -124,6 +144,7 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
     setInterval(() => { for (const r of listeners) push(r, ': ping\n\n'); }, 25e3).unref();
     if (svc.user.auto === false) sync.setAuto(false);
     sync.start();
+    setTimeout(count, 1500).unref();
     // a save saved into Downloads or the inbox folder is read by itself
     watchFolders([path.join(os.homedir(), 'Downloads'), path.join(ROOT, 'inbox')], add, (r) => console.log(`Imported ${r.file}${r.changed ? '' : ' (already stored)'}`));
   });

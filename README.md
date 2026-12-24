@@ -20,8 +20,12 @@ each one is kept, so the app can show what moved and how fast.
 
 | Page | What it answers |
 |---|---|
-| Flow | One route through the account: people to talk to, upgrades, bosses and the latest patch, world by world, then where to park everyone. One step in front at a time, details on tap |
+| Flow | The jobs worth most in the time you have today, led by your goal. The full route waits below |
+| Goal | Pick a World 7 map: when it opens and what brings the date closer |
 | Worlds | One page per system (101 in all): what to do next there, the collection as tiles, recipes, map spots, how it works |
+| Wiki | Items, monsters, maps, talents, quests and 30 more kinds, read from the game files |
+| Calculators | Drop chance with your Drop Rate, craft planner, any bonus by level |
+| Builds | Your talents as a sheet you can plan on |
 | Item finder | Any item, mob or map: who holds it, where it drops (AFK, crystals, bosses, Colosseum, crafting), what it is for |
 | Characters | Class, map, AFK target, food, weakest skills |
 | Progress | Tome score against the server cutoffs, pace, every system on one scale |
@@ -49,9 +53,16 @@ guides and wiki pages each system page lists. Details in [THIRD-PARTY.md](THIRD-
 Node 22+, no dependencies. `npm test`, `npm start` (desktop server on 127.0.0.1:3100), `npm run build:web` (static site in
 `dist/web`), `npm run serve:web` (try it on 127.0.0.1:8090).
 
+- `fight/` the Damage page. It asks the damage formula of the IdleOn installed on the same PC: the game's script is read from its
+  package, run apart in a process that may only read, and given a copy of your save. No game code is part of this project, and the
+  web version does not have this page.
+- `phone/` connects a phone: one Google sign-in on the PC, handed over as a locked QR code. The game's app key is read from the
+  installed game when needed and is not part of this project. `engine/cloud.mjs` reads the save on the phone, `engine/phone.mjs`
+  decides which jobs wait for the PC, and `web/sw.js` lets the web version open without a connection.
 - `engine/` reads saves and decides: `tome.mjs` scoring, `ladders.mjs` tiers, `coach.mjs` rules, `playbooks/` steps per
   system, `advisor.mjs` focus and daily session, `boards/` one page per system (contract in `boards/README.md`),
   `world.mjs` who holds what and where it drops, `service.mjs` the API both versions share.
 - `app/` is the page. `web/worker.js` runs the engine in the browser with IndexedDB. `server.mjs`, `sync.mjs`,
   `collector/` and `launcher.ps1` are the desktop version.
 - After a game update: `node tools/build-catalog.mjs <IdleonToolbox checkout>` and `node tools/build-world.mjs <same>`.
+  The library's own database needs only the installed game: `node tools/build-game.mjs`.

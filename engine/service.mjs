@@ -8,6 +8,11 @@ import { BOARDS, boardContext, boardSummary, buildBoard } from './boards/index.m
 import { entity, lexicon, itemsIn, brief as itemBrief, WORLD, ref } from './world.mjs';
 import { teamPlan } from './team.mjs';
 import { flow } from './flow.mjs';
+import { today, DAYS, DAY } from './today.mjs';
+import { waitsForPc } from './phone.mjs';
+import { mine } from './mine.mjs';
+import { goalView } from './goal.mjs';
+import { damageView } from './damage.mjs';
 import { portals, w7grid, w7help, goals as goalList } from './progress.mjs';
 
 const isObj = (v) => !!v && typeof v === 'object' && !Array.isArray(v);
@@ -19,7 +24,7 @@ export function tidyUser(u = {}, now = Date.now()) {
   for (const k in done) if (done[k].t < now - 60 * 864e5) delete done[k];
   for (const k in skip) if (skip[k].until < now) delete skip[k];
   const focus = Object.fromEntries(Object.entries(isObj(u.focus) ? u.focus : {}).filter(([, v]) => isObj(v) && Number.isFinite(v.since)));
-  return { done, skip, minutes: [15, 30, 60, 120].includes(u.minutes) ? u.minutes : 30, auto: u.auto !== false, focus, wins: Array.isArray(u.wins) ? u.wins.filter((w) => isObj(w) && w.key) : [], goals: Object.fromEntries(Object.entries(isObj(u.goals) ? u.goals : {}).filter(([k, v]) => /^[\w-]{1,60}$/.test(k) && Number.isFinite(v) && v > 0).slice(0, 30)) };
+  return { done, skip, minutes: [15, 30, 60, 120].includes(u.minutes) ? u.minutes : 30, day: DAYS.includes(u.day) ? u.day : DAY, target: u.target === 0 || (Number.isInteger(u.target) && u.target > 300 && u.target < 327) ? u.target : null, auto: u.auto !== false, phone: typeof u.phone === 'boolean' ? u.phone : null, pc: Object.fromEntries(Object.entries(isObj(u.pc) ? u.pc : {}).filter(([k, v]) => /^[\w:.-]{1,80}$/.test(k) && typeof v === 'boolean')), focus, wins: Array.isArray(u.wins) ? u.wins.filter((w) => isObj(w) && w.key) : [], goals: Object.fromEntries(Object.entries(isObj(u.goals) ? u.goals : {}).filter(([k, v]) => /^[\w-]{1,60}$/.test(k) && Number.isFinite(v) && v > 0).slice(0, 30)) };
 }
 // counts come in whole steps: round a target up (or down for lower-is-better rows)
 const whole = (r, v) => (v == null || !Number.isInteger(r.q) ? v : r.curve === 3 ? Math.floor(v + 1e-9) : Math.ceil(v - 1e-9));
@@ -27,9 +32,10 @@ const whole = (r, v) => (v == null || !Number.isInteger(r.q) ? v : r.curve === 3
 /**
  * store: { ids(), read(id), stamp(id), add(json, opt) -> {id, changed, time, characters} }
  * keep:  { user: { load(), save(u) }, history: { load(), save(h) } }
+ * fight(): the damage calculation of the newest save, where there is one (the local server only)
  * extra(): fields merged into every report (sync state and the like)
  */
-export function createService({ C, store, keep, extra = () => ({}), onUser = () => {}, now = Date.now }) {
+export function createService({ C, store, keep, extra = () => ({}), fight = () => null, onUser = () => {}, now = Date.now }) {
   let cache = null, rev = 0, lastBrief = null, user = tidyUser(keep.user.load() || {}, now()), dirty = false;
   const BOOT = now().toString(36);
   const saveUser = () => { user = tidyUser(user, now()); dirty = true; keep.user.save(user); dirty = false; };
@@ -87,10 +93,17 @@ export function createService({ C, store, keep, extra = () => ({}), onUser = () 
     try { brief.portals = portals(s, C, sums); } catch (e) { brief.portals = []; brief.failed.push(`portals: ${e.message}`); }
     try { brief.w7 = w7grid(s, C); brief.w7help = w7help(s, C); } catch (e) { brief.w7 = null; brief.failed.push(`w7: ${e.message}`); }
     try { brief.goals = goalList(s, sums, user.goals); } catch (e) { brief.goals = []; brief.failed.push(`goals: ${e.message}`); }
+    let dmg = null;
+    try { dmg = fight(); brief.damage = damageView(dmg, sums, rep.characters.map((c) => c.mapId)); } catch (e) { brief.damage = null; brief.failed.push(`damage: ${e.message}`); }
+    try { brief.goal = goalView(s, C, sums, user.target, dmg?.chars || null); if (brief.goal) brief.goal.chosen = user.target !== 0 && Number.isFinite(brief.goal.best); if (brief.goal) brief.goal.off = user.target === 0; } catch (e) { brief.goal = null; brief.failed.push(`goal: ${e.message}`); }
     try { brief.team = teamPlan({ s, C, rep, brief, x }); } catch (e) { brief.team = []; brief.failed.push(`team: ${e.message}`); }
+    // on the phone, jobs for the PC leave the day and gather on their own list
+    const pc = new Map(), aside = (v) => { const w = user.phone === true && waitsForPc(v, user.pc); if (w) pc.set(v.id, { id: v.id, title: v.title, sub: v.sub || '', icon: v.icon || '', w: v.w, minutes: v.minutes || 5, value: v.value || 0 }); return w; };
     const boards = BOARDS.map((b) => boardSummary(b, x, brief));
-    try { brief.flow = flow({ s, x, brief, boards, rep, books: BOOKS, now: t }).map((c) => ({ ...c, items: c.items.map((v) => ({ ...v, items: v.items.map((r) => itemBrief(s, r)) })) })); } catch (e) { brief.flow = []; brief.failed.push(`flow: ${e.message}`); }
-    return { ...pub, boards, key: `${BOOT}:${rev}`, brief, books: BOOKS.map(({ id, name, kind, why, mistakes, sources }) => ({ id, name, kind, why, mistakes, sources })), user: { done: user.done, skip: user.skip, minutes: user.minutes, goals: user.goals }, ...extra() };
+    try { brief.flow = flow({ s, x, brief, boards, rep, books: BOOKS, now: t, aside }).map((c) => ({ ...c, items: c.items.map((v) => ({ ...v, items: v.items.map((r) => itemBrief(s, r)) })) })); } catch (e) { brief.flow = []; brief.failed.push(`flow: ${e.message}`); }
+    try { brief.today = today({ flow: brief.flow, goal: brief.goal, focus: brief.focus, done: brief.session.done, hiding: brief.hiding, aside, budget: user.day, name: (i) => rep.characters[i]?.name || `Character ${i + 1}` }); } catch (e) { brief.today = { picks: [], done: 0, minutes: 0, rest: 0 }; brief.failed.push(`today: ${e.message}`); }
+    brief.pc = [...pc.values()].sort((a, b) => b.value - a.value);
+    return { ...pub, boards, key: `${BOOT}:${rev}`, brief, books: BOOKS.map(({ id, name, kind, why, mistakes, sources }) => ({ id, name, kind, why, mistakes, sources })), user: { done: user.done, skip: user.skip, minutes: user.minutes, goals: user.goals, phone: user.phone }, ...extra() };
   }
 
   function board(id) {
@@ -116,7 +129,13 @@ export function createService({ C, store, keep, extra = () => ({}), onUser = () 
       Object.assign(user[k], clean(u[k], f));
     }
     if ([15, 30, 60, 120].includes(u?.minutes)) user.minutes = u.minutes;
+    if (DAYS.includes(u?.day)) user.day = u.day;
     if (typeof u?.auto === 'boolean') user.auto = u.auto;
+    if (typeof u?.phone === 'boolean') user.phone = u.phone;
+    // { id: true } leaves a job for the PC, { id: false } keeps it on the phone
+    if (isObj(u?.pc)) for (const [k, v] of Object.entries(u.pc)) { if (v === null) delete user.pc[k]; else user.pc[k] = v; }
+    // the World 7 map to plan for; null leaves the choice to the planner, 0 turns the goal off
+    if (u?.target === null || u?.target === 0 || (Number.isInteger(u?.target) && u.target > 300 && u.target < 327)) user.target = u.target;
     // item goals: { raw: amount } sets one, { raw: null } removes it
     if (isObj(u?.goals)) for (const [k, v] of Object.entries(u.goals)) { if (v === null) delete user.goals[k]; else if (/^[\w-]{1,60}$/.test(k) && Number.isFinite(v) && v > 0) user.goals[k] = Math.round(v); }
     saveUser();
@@ -139,6 +158,7 @@ export function createService({ C, store, keep, extra = () => ({}), onUser = () 
     if (at === 'GET /api/entity') return entity(params.id || '', emptyS(), C) || Promise.reject(Object.assign(new Error('Nothing found under that name.'), { status: 404 }));
     if (at === 'GET /api/search') return search(params.q);
     if (at === 'GET /api/lexicon') { const s = emptyS(); return lexicon(s ? s.names : []); }
+    if (at === 'GET /api/mine') { const s = emptyS(); return s ? mine(s) : { empty: true }; }
     if (at === 'POST /api/user') return patchUser(typeof body === 'string' ? JSON.parse(body) : body);
     if (at === 'POST /api/import') return add(body);
     return undefined;

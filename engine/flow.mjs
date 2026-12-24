@@ -38,13 +38,14 @@ export function reached(s, chars, rows) {
   return quest.length || maps.length ? Math.max(1, ...quest, ...maps) : 7;
 }
 
-export function flow({ s, x, brief, boards, rep, books, now }) {
+// aside(step): true for a step that waits for another day or place, so it takes no room in the route
+export function flow({ s, x, brief, boards, rep, books, now, aside = () => false }) {
   const chars = rep.characters.map((c) => ({ i: c.i, name: c.name, level: c.level, mining: num(s[`Lv0_${c.i}`]?.[1]) }));
   const gone = (id) => { const h = brief.hiding[id]; return !!(h && (h.tick || h.skip)); };
   const focus = new Set(brief.focus.map((f) => f.id)), steps = [];
   const today = new Set((brief.session.done || []).map((d) => d.id)), ticked = [];
   const rows = questRows(x), far = reached(s, chars, rows), far0 = far, late = far >= 6;
-  const add = (st) => { if (today.has(st.id)) ticked.push(st); else if (!gone(st.id)) steps.push(st); };
+  const add = (st) => { if (today.has(st.id)) ticked.push(st); else if (!gone(st.id) && !aside(st)) steps.push(st); };
   const boardOf = (id) => boards.find((b) => b.books?.includes(id)) || boards.find((b) => b.id === id || b.ladder === id);
 
   // proven by the save: something waits, or its price is in storage. A tap on the matching playbook step is not needed then.
@@ -99,7 +100,7 @@ export function flow({ s, x, brief, boards, rep, books, now }) {
     }
     const of = (k) => l.filter((v) => v.kind === k);
     const items = [...of('ready').sort((a, b) => b.value - a.value), ...of('quest').slice(0, left('quest', PER_WORLD.quest)), ...systems.filter((v) => v.kind === 'system'), ...of('boss'), ...systems.filter((v) => v.kind === 'fight')];
-    return { w, done: past.length, items: items.map(({ value, ...v }) => ({ ...v, items: v.kind === 'quest' ? [] : itemsIn(v.why, 3) })) };
+    return { w, done: past.length, past: past.map(({ id, kind, when, minutes }) => ({ id, kind, when, minutes })), items: items.map((v) => ({ ...v, items: v.kind === 'quest' ? [] : itemsIn(v.why, 3) })) };
   }).filter((c) => c.items.length || c.done);
   const first = lap(false);
   return first.some((c) => c.items.length) ? first : lap(true);
