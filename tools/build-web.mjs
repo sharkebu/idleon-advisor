@@ -8,7 +8,7 @@ import { createHash } from 'node:crypto';
 const root = path.join(import.meta.dirname, '..'), out = path.join(root, 'dist/web');
 fs.rmSync(out, { recursive: true, force: true });
 const copy = (from, to = from) => fs.cpSync(path.join(root, from), path.join(out, to), { recursive: true, filter: (f) => !/README\.md$/.test(f) });
-for (const f of ['app.js', 'core.js', 'blocks.js', 'library.js', 'phone.js', 'qr.js', 'icon-192.png', 'icon-512.png', 'calc.js', 'game.json', 'style.css', 'app.webmanifest', 'catalog.json']) copy('app/' + f, f);
+for (const f of ['app.js', 'core.js', 'blocks.js', 'library.js', 'phone.js', 'qr.js', 'icon-192.png', 'icon-512.png', 'calc.js', 'bench.js', 'jelly.js', 'game.json', 'style.css', 'app.webmanifest', 'catalog.json']) copy('app/' + f, f);
 copy('engine', 'engine');
 copy('web/worker.js', 'worker.js');
 copy('LICENSE', 'LICENSE');

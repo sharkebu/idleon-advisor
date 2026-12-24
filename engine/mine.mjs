@@ -12,5 +12,6 @@ export function mine(s) {
   list(s.Meals?.[0]).forEach((v, i) => (lv.meal[i] = num(v)));
   list(s.ArcadeUpg).forEach((v, i) => (lv.arcade[i] = num(v)));
   const talents = Array.from({ length: s.charCount }, (_, c) => ({ cls: num(s[`CharacterClass_${c}`]), lv: { ...(s[`SL_${c}`] || {}) }, max: { ...(s[`SM_${c}`] || {}) }, box: list(s[`POu_${c}`]).map((v) => num(v)) }));
-  return { held, lv, talents };
+  const R = s.Research, jelly = list(R?.[14]).length === 180 && list(R[17]).some((v) => num(v) > 0) ? { op: num(R[7]?.[9]), blood: num(R[7]?.[11]), record: num(R[7]?.[14]), blocks: list(R[18]).map(num), cells: list(R[14]).map(num), lv: list(R[16]).map(num), up: list(R[17]).map(num) } : null;
+  return { held, lv, talents, jelly };
 }

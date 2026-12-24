@@ -17,7 +17,7 @@ import os from 'node:os';
 const ROOT = path.dirname(fileURLToPath(import.meta.url));
 const PORT = Number(process.env.TRACKER_PORT || 3100);
 const DATA = process.env.TRACKER_DATA || path.join(ROOT, 'data');
-const USER = path.join(DATA, 'user.json'), HIST = path.join(DATA, 'history.json'), FIGHT = path.join(DATA, 'fight.json'), ICONS = path.join(DATA, 'icons');
+const USER = path.join(DATA, 'user.json'), HIST = path.join(DATA, 'history.json'), FIGHT = path.join(DATA, 'fight.json'), BOOST = path.join(DATA, 'boost.json'), ICONS = path.join(DATA, 'icons');
 const CDP_PORT = Number(process.env.IDLEON_CDP_PORT || 32123);
 const VERSION = JSON.parse(fs.readFileSync(path.join(ROOT, 'package.json'), 'utf8')).version;
 const store = createStore(path.join(DATA, 'snapshots'));
@@ -40,18 +40,22 @@ const svc = createService({
   },
   extra: () => ({ sync: sync.status() }),
   fight: () => fight.view(),
+  boost: () => boost.view(),
   onUser: (u) => { sync.setAuto(u.auto); tell('user', {}); },
 });
 
 // Damage and AFK kills, asked from the formula of the installed game. Live reads carry no companions or server values, so
 // those come from the newest save that has them.
 const newest = () => { const r = svc.report(); return r.empty ? null : { r, id: r.raw.now.id }; };
+const latest = () => { const n = newest(); if (!n) return null; const from = (k) => [...n.r.sums].reverse().find((x) => x[k])?.id; return { id: n.id, stamp: store.stamp(n.id), read: () => unwrap(store.read(n.id)), fallback: () => { const a = from('companions'), b = from('cut'); return { companions: a && unwrap(store.read(a)).companions, servervars: b && unwrap(store.read(b)).servervars }; } }; };
 const fight = createFight({
-  latest: () => { const n = newest(); if (!n) return null; const from = (k) => [...n.r.sums].reverse().find((x) => x[k])?.id; return { id: n.id, stamp: store.stamp(n.id), read: () => unwrap(store.read(n.id)), fallback: () => { const a = from('companions'), b = from('cut'); return { companions: a && unwrap(store.read(a)).companions, servervars: b && unwrap(store.read(b)).servervars }; } }; },
+  latest,
   keep: { load: () => readJson(FIGHT, null), save: (v) => writeAtomic(FIGHT, JSON.stringify(v)) },
   onChange: () => tell('fight', {}),
 });
-const count = () => fight.update().catch((e) => console.error(`Damage: ${e.message}`));
+// where Drop Rate and Class EXP come from and what raises them; it takes a minute or two, so it waits for the damage and runs less often
+const boost = createFight({ latest, more: { boost: true }, gap: 60 * 60e3, keep: { load: () => readJson(BOOST, null), save: (v) => writeAtomic(BOOST, JSON.stringify(v)) }, onChange: () => tell('fight', {}) });
+const count = () => fight.update().then(() => boost.update()).catch((e) => console.error(`Damage: ${e.message}`));
 
 const listeners = new Set();
 const tell = (event, data) => { for (const res of listeners) push(res, `event: ${event}\ndata: ${JSON.stringify(data)}\n\n`); };

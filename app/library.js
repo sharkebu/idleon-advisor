@@ -1,9 +1,11 @@
 // The library: a wiki, calculators and a builds page on our own game database (app/game.json). They work without a save;
 // with one they also show what you hold and your own levels.
 import { $, S, esc, fmt, api, glyph, pic, face, bar } from './core.js';
+import { statPage, jellyPage, headline } from './bench.js';
 import { curve, ceiling, levelFor, keepLevel, fill, dropList, killsFor, craftTree } from './calc.js';
 
 let G = null, ME = null, meKey = null;
+export { G, ME, img, view, saved, keep, search, picker, who, itemLink };
 const view = () => $('#view');
 async function load() {
   G ||= await fetch(new URL('./game.json', import.meta.url)).then((r) => { if (!r.ok) throw new Error('The game database did not load.'); return r.json(); });
@@ -99,9 +101,11 @@ function growth(el, v, mine) {
 /* ---------------- calculators ---------------- */
 const saved = (k, d) => { try { return JSON.parse(localStorage.getItem(k)) ?? d; } catch { return d; } };
 const keep = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch { /* private window */ } };
-export function tools(which, id) { open('tools', () => ({ drops: dropTool, craft: craftTool, level: levelTool }[which] || toolList)(id && decodeURIComponent(id))); }
-const TOOLS = [['drops', 'Drop chance', 'How many kills an item takes with your Drop Rate, and which monster is best', 'target'], ['craft', 'Craft planner', 'The whole recipe tree, with what you already hold taken off', 'bag'], ['level', 'Bonus by level', 'What any talent, bubble, stamp or statue gives at any level, and when it stops paying', 'bolt']];
-function toolList() { view().innerHTML = `<h1>Calculators</h1><ul class="toolrows">${TOOLS.map(([h, n, d, g]) => `<li><a href="#/tools/${h}">${glyph(g)}<span><b>${n}</b><small>${d}</small></span>${glyph('arrow')}</a></li>`).join('')}</ul>`; }
+export function tools(which, id) { open('tools', () => ({ stats: statPage, jelly: jellyPage, drops: dropTool, craft: craftTool, level: levelTool }[which] || toolList)(id && decodeURIComponent(id))); }
+const TOOLS = [['stats/drop', 'Drop Rate', 'What yours is made of, what raises it and by how much', 'target', () => headline('drop')], ['stats/exp', 'Class EXP', 'The same for the EXP your characters get from monsters', 'star', () => headline('exp')], ['jelly', 'Jelly layout', 'Finds the blood cell layout that hits hardest on your own slots', 'grid', () => headline('jelly')],
+  ['drops', 'Drop chance', 'How many kills an item takes, and which monster is best', 'bag'], ['craft', 'Craft planner', 'The whole recipe tree, with what you already hold taken off', 'list'], ['level', 'Bonus by level', 'What any talent, bubble, stamp or statue gives at any level, and when it stops paying', 'bolt']];
+function toolList() { const row = ([h, n, d, , f]) => { const v = f?.(); return `<li><a href="#/tools/${h}"><span><b>${n}</b><small>${d}</small></span>${v ? `<em>${v[0]}<small>${v[1]}</small></em>` : ''}${glyph('arrow')}</a></li>`; };
+  view().innerHTML = `<h1>Calculators</h1><h2 class="th">On your own account</h2><ul class="toolrows">${TOOLS.slice(0, 3).map(row).join('')}</ul><h2 class="th">For any item or bonus</h2><ul class="toolrows">${TOOLS.slice(3).map(row).join('')}</ul>`; }
 // a search field that lists matches and calls back with the chosen one
 function picker(el, label, value, find, done) {
   el.innerHTML = `<label class="bigsearch">${glyph('search')}<input type="search" placeholder="${label}" aria-label="${label}" value="${esc(value)}" autocomplete="off"></label><div class="libs pk2"></div>`;
@@ -112,17 +116,20 @@ function picker(el, label, value, find, done) {
 const head = (n) => `<a class="up" href="#/tools">Calculators</a><h1>${n}</h1><div id="pk"></div>`;
 const named = (id) => (G.k.item[id] || G.k.stamp[id])?.n || '';
 function dropTool(id) {
-  const set = saved('advisor-drops', { rate: 1, kph: 0 });
-  view().innerHTML = `${head('Drop chance')}<div class="tools"><label>Your Drop Rate multiplier <input type="number" min="1" step="any" id="dr" value="${set.rate}"></label><label>Kills an hour <input type="number" min="0" step="any" id="kph" value="${set.kph || ''}" placeholder="optional"></label></div><div id="dres"></div>`;
+  // your own Drop Rate where the game could be asked, a number you type otherwise
+  const set = { rate: 1, kph: 0, who: null, ...saved('advisor-drops', {}) }, own = S.R.brief?.boost?.chars || [], dr = (i) => own.find((c) => c.i === +i)?.drop?.total;
+  if (own.length && set.who == null) set.who = String([...own].sort((a, b) => b.drop.total - a.drop.total)[0].i);
+  const rate = () => (own.length && set.who !== 'own' && dr(set.who)) || set.rate;
+  view().innerHTML = `${head('Drop chance')}<div class="tools">${own.length ? `<label>Drop Rate of <select id="dw">${own.map((c) => `<option value="${c.i}" ${set.who === String(c.i) ? 'selected' : ''}>${who(c.i)}, \u00d7${c.drop.total.toFixed(1)}</option>`).join('')}<option value="own" ${set.who === 'own' ? 'selected' : ''}>A number I type</option></select></label>` : ''}<label id="dl" ${own.length && set.who !== 'own' ? 'hidden' : ''}>Drop Rate multiplier <input type="number" min="1" step="any" id="dr" value="${set.rate}"></label><label>Kills an hour <input type="number" min="0" step="any" id="kph" value="${set.kph || ''}" placeholder="optional"></label></div><div id="dres"></div>`;
   let ids = null; const can = () => (ids ||= new Set([...Object.values(G.k.monster).flatMap((m) => m.drops || []), ...Object.values(G.tables).flat()].map((d) => d[0])));
   picker($('#pk'), 'Which item?', named(id), (q) => [...search('item', q, 200).l, ...search('stamp', q, 60).l].filter((r) => can().has(r[2])).slice(0, 12).map((r) => r.slice(1)), (k, i) => (location.hash = `#/tools/drops/${encodeURIComponent(i)}`));
   const draw = () => {
     if (!id) { $('#dres').innerHTML = '<p class="empty">Pick an item to see who drops it.</p>'; return; }
-    const l = dropList(G, id, set.rate), time = (n) => (!set.kph ? '' : n / set.kph < 48 ? `${+(n / set.kph).toFixed(1)} h` : `${fmt(Math.round(n / set.kph / 24))} days`);
+    const l = dropList(G, id, rate()), time = (n) => (!set.kph ? '' : n / set.kph < 48 ? `${+(n / set.kph).toFixed(1)} h` : `${fmt(Math.round(n / set.kph / 24))} days`);
     $('#dres').innerHTML = `<header class="ent">${img('item', id, {})}<div><h2>${esc(named(id))}</h2></div></header>${l.length ? `<div class="scroll"><table><thead><tr><th>Monster</th><th class="r">Per kill</th><th class="r">Even odds</th><th class="r">9 in 10</th>${set.kph ? '<th class="r">Time, 9 in 10</th>' : ''}</tr></thead><tbody>${l.slice(0, 40).map((r) => `<tr><td>${link('monster', r.id, `${esc(G.k.map[r.m.at?.[0]]?.n || 'Boss or event')}${r.quest ? ', only for a quest' : ''}`)}</td>${r.soft ? `<td class="r" colspan="${set.kph ? 4 : 3}">not calculated</td>` : `<td class="r">${pct(r.per)}</td><td class="r">${fmt(killsFor(r.per, 0.5))}</td><td class="r">${fmt(killsFor(r.per, 0.9))}</td>${set.kph ? `<td class="r">${time(killsFor(r.per, 0.9))}</td>` : ''}`}</tr>`).join('')}</tbody></table></div>` : '<p class="empty">No monster drops this.</p>'}
-    <p class="small">Drop Rate multiplies a direct drop. For a drop inside a rare table it multiplies the chance of the table only. Gems and time candy barely grow with it. Bonuses that double drops are not counted.</p>`;
+    <p class="small">Drop Rate multiplies a direct drop. For a drop inside a rare table it multiplies the chance of the table only. Gems and time candy barely grow with it. Bonuses that double drops are not counted.${own.length ? ` <a class="lnk" href="#/tools/stats/drop">What raises your Drop Rate</a>` : ''}</p>`;
   };
-  view().oninput = (e) => { if (e.target.id === 'dr') set.rate = Math.max(1, +e.target.value || 1); else if (e.target.id === 'kph') set.kph = Math.max(0, +e.target.value || 0); else return; keep('advisor-drops', set); draw(); };
+  view().oninput = (e) => { if (e.target.id === 'dr') set.rate = Math.max(1, +e.target.value || 1); else if (e.target.id === 'dw') { set.who = e.target.value; $('#dl').hidden = set.who !== 'own'; } else if (e.target.id === 'kph') set.kph = Math.max(0, +e.target.value || 0); else return; keep('advisor-drops', set); draw(); };
   draw();
 }
 function craftTool(id) {

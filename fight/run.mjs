@@ -124,6 +124,8 @@ export function open(file, { save, companions, servervars }) {
   top._customBlock_DamageDealed = (k) => plain(k) * (k === 'Max' ? factor : 1);
   o.boosted = (x, f) => { factor = x; try { return f(); } finally { factor = 1; } };
   o.fresh = () => { G.DNSM.h.TotStatMAP = new Bag(); };
+  // after a card, bubble or vial was changed: the bonus tables again, for the character that is on screen
+  o.refill = () => { for (const x of o.memo) delete G.DNSM.h[x]; o.fresh(); fill(); o.fresh(); };
   // puts one character on screen and lets the game rebuild every bonus for it
   o.who = (c) => {
     const n = names[c]; G.UserInfo[0] = n; tryit('character', () => call('LoadPlayerInfo', n));
@@ -191,5 +193,6 @@ export function answer(file, input) {
 if (import.meta.url === pathToFileURL(process.argv[1] || '').href) {
   const parts = []; for await (const p of process.stdin) parts.push(p);
   const input = JSON.parse(Buffer.concat(parts).toString('utf8'));
-  try { process.stdout.write(JSON.stringify(answer(input.package, input))); } catch (e) { process.stdout.write(JSON.stringify({ error: e.message })); }
+  const boosts = async () => { const { boostAll } = await import('./boost.mjs'), sv = input.save.data || input.save; if (!('CharacterClass_0' in sv)) throw new Error('The save has no characters.'); return boostAll(open(input.package, input), sv); };
+  try { process.stdout.write(JSON.stringify(input.boost ? await boosts() : answer(input.package, input))); } catch (e) { process.stdout.write(JSON.stringify({ error: e.message })); }
 }

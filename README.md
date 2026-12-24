@@ -24,7 +24,7 @@ each one is kept, so the app can show what moved and how fast.
 | Goal | Pick a World 7 map: when it opens and what brings the date closer |
 | Worlds | One page per system (101 in all): what to do next there, the collection as tiles, recipes, map spots, how it works |
 | Wiki | Items, monsters, maps, talents, quests and 30 more kinds, read from the game files |
-| Calculators | Drop chance with your Drop Rate, craft planner, any bonus by level |
+| Calculators | Your own Drop Rate and Class EXP with what raises them and by how much, the best Jelly Operator layout for your slots, drop chance, craft planner, any bonus by level |
 | Builds | Your talents as a sheet you can plan on |
 | Item finder | Any item, mob or map: who holds it, where it drops (AFK, crystals, bosses, Colosseum, crafting), what it is for |
 | Characters | Class, map, AFK target, food, weakest skills |
@@ -55,7 +55,8 @@ Node 22+, no dependencies. `npm test`, `npm start` (desktop server on 127.0.0.1:
 
 - `fight/` the Damage page. It asks the damage formula of the IdleOn installed on the same PC: the game's script is read from its
   package, run apart in a process that may only read, and given a copy of your save. No game code is part of this project, and the
-  web version does not have this page.
+  web version does not have this page. `boost.mjs` there takes Drop Rate and Class EXP apart and tries one more level of each source.
+- `app/jelly.js` scores a layout of blood cells by the rules of the game and searches for a better one. It runs in the browser.
 - `phone/` connects a phone: one Google sign-in on the PC, handed over as a locked QR code. The game's app key is read from the
   installed game when needed and is not part of this project. `engine/cloud.mjs` reads the save on the phone, `engine/phone.mjs`
   decides which jobs wait for the PC, and `web/sw.js` lets the web version open without a connection.
