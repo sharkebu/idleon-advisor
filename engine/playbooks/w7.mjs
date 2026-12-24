@@ -1,15 +1,12 @@
 // World 7 and Research playbooks. Every step is a function of the save; only game constants are literal.
 // Save layout follows the parsers of IdleOn Toolbox and IdleOn AutoReview (see THIRD-PARTY.md).
 
+import { sushiShop, jellyShop, mineShop } from '../boards/w7a.mjs';
+
 // ---- game constants
 // Shop rows: name, max level, price growth per level, price factor (0 counts as 1).
-const SUSHI = [['Sushi Slot', 50, 3.5, 0], ['Fuel Capacity I', 9999, 1.08, 0], ['Fuel Capacity II', 9999, 1.1, 0], ['Fuel Capacity III', 9999, 1.12, 0], ['Fuel Capacity IV', 9999, 1.13, 0], ['Fuel Capacity V', 9999, 1.15, 0], ['Superior Sushi Skillz', 45, 3.8, 0.2], ['Quality Freshness', 25, 6.5, 0], ['Fastburn Fuel I', 9999, 1.1, 0], ['Fastburn Fuel II', 9999, 1.12, 0], ['Fastburn Fuel III', 9999, 1.14, 0], ['Fastburn Fuel IV', 9999, 1.16, 0], ['Fastburn Fuel V', 9999, 1.17, 0], ['Seared Knowledge', 1, 1.1, 1.5], ['Hot Slot', 20, 20, 0], ['Cold Slot', 8, 150, 0], ['Milktoast Slot', 12, 70, 0], ['Salt Shaker', 1, 1.1, 2], ['Pepper Shaker', 1, 1.1, 3], ['Saffron Shaker', 1, 1.1, 4], ["Shake N' Bake", 10, 100, 0], ['Bottomless Shakers', 20, 12, 0], ['Sasaphrax Saffron', 23, 11, 0], ['Charcoal Fireplace', 15, 40, 0], ['Copper Firelighter', 1, 1.1, 3], ['Potassium Firelighter', 1, 1.1, 5], ['Lithium Firelighter', 1, 1.1, 4], ['Barium Firelighter', 1, 1.1, 2], ['Overtuned Fuel', 1, 1.1, 0], ['Heat of the East Wind', 1, 1.1, 0], ['Customer Surcharge I', 9999, 1.14, 0], ['Customer Surcharge II', 9999, 1.16, 0], ['Customer Surcharge III', 9999, 1.17, 0], ['Customer Surcharge IV', 9999, 1.19, 0], ['Customer Surcharge V', 9999, 1.2, 0], ['Quickpay Fee', 120, 2, 0], ['Wholesale Pricing', 9999, 1.15, 0], ['2nd Degree Searing', 9999, 1.35, 0], ['3rd Degree Searing', 9999, 1.15, 0], ['Combo Meter', 1, 1.1, 0], ['No Tax on Tips', 9999, 1.2, 0], ['Hourly Wage Meter', 9999, 1.08, 0], ['Movement Mittens', 1, 1.1, 0.3], ['Sushi Tier Vision', 9999, 1.2, 0], ['Sushi Service Bonuses', 1, 1.1, 0]];
-const SUSHI_ORDER = [41, 8, 44, 1, 30, 9, 0, 6, 2, 43, 17, 31, 39, 14, 42, 13, 23, 35, 10, 3, 20, 32, 7, 18, 16, 27, 29, 11, 36, 21, 4, 37, 24, 19, 15, 12, 22, 33, 28, 26, 5, 25, 40, 38, 34];
-const JELLY = [['Amoeba Cell', 1, 1, 0], ['Plasmid Cell', 1, 1, 2], ['Ribosome Cell', 1, 1, 3], ['Organelle Cell', 1, 1, 1.3], ['Immunoid Cell', 1, 1, 5], ['Virus Cell', 1, 1, 20], ['Mitochondria Cell', 1, 1, 30], ['Gigacyst Cell', 1, 1, 50], ['Another Unlock', 25, 11.5, 7], ['Slot Unlocking', 1, 1, 0], ['Cell Biology', 9999, 1.21, 0], ['Cell Evolution', 9999, 1.65, 0], ['DPS Biometrics', 1, 1, 1.5], ['Proximity Stimulus', 5, 2000, 0], ['Cells of Three', 1, 1, 0], ['Viral Injection', 4, 10000, 0], ['Feverizer', 6, 250, 0.04], ['Cell Mutilation', 20, 40, 0.2], ['Cell Destruction I', 9999, 1.15, 0], ['Cell Destruction II', 9999, 1.22, 0], ['Cell Destruction III', 9999, 1.51, 0], ['Cell Desolation I', 9999, 1.35, 0], ['Cell Desolation II', 9999, 2.1, 0], ['Bloodcell Coagulation', 9999, 1.1, 0], ['Bloodletting I', 9999, 1.15, 0], ['Bloodletting II', 9999, 1.32, 0], ['Blood Tribunal I', 9999, 1.4, 0], ['Blood Tribunal II', 9999, 1.85, 0], ['Immuno Weakening', 1, 1, 0], ['Stronkroid', 150, 1.3, 0], ['Cell Adaptation I', 9999, 1.12, 0], ['Cell Adaptation II', 9999, 1.18, 0], ['Cell Metabolism', 10, 65, 0], ['Cell Dialysis', 25, 5.5, 0], ['Lower Cholesterol', 9999, 1.45, 0], ['Revival Shots', 5, 1500, 0], ['Critical Status', 1, 1, 0], null, ['Daily Transfusion', 20, 2.5, 0.15], ['Operational Bonuses', 1, 1.1, 0]];
 // Display order; the game's unbuyable joke row (37) comes after these.
-const JELLY_ORDER = [0, 23, 39, 1, 18, 9, 8, 24, 2, 12, 19, 38, 10, 33, 3, 17, 28, 36, 16, 25, 4, 14, 20, 29, 31, 5, 15, 32, 21, 27, 6, 13, 30, 34, 7, 35, 22, 26, 11];
 const JELLY_HP = [100, 200, 400, 1000, 2000, 4000, 6000, 10000, 15000, 30000, 50000, 100000];
-const MINE = [['Base Damage I', 9999, 1.1], ['Numbahs', 17, 6], ['Grid Expansion', 16, 7.5], ['Bettah Numbahs', 9999, 1.15], ['Mega Damage I', 9999, 1.12], ['Miney Farmey I', 9999, 1.1], ['Extra Lives', 7, 250], ['Base Damage II', 9999, 1.1], ['Golden Tiles', 16, 8], ['Big Hit Combos', 9999, 1.3], ['Boom Blocker', 2, 1e9], ['Final Round Fury', 9999, 1.3], ['Multiplier Madness', 10, 35], ["Moar Moar Multi's", 9999, 1.15], ['Triple Crown Hunter', 250, 1.16], ['Crown Craze', 100, 1.4], ['Legal Cheating Button', 20, 6], ['Awesome Additives', 10, 35], ['Always Adding', 9999, 1.15], ['Clutch Overtime Block', 1, 1e5], ['Classic Flags', 8, 500], ['Mega Damage II', 9999, 1.1], ['Miney Farmey II', 9999, 1.15], ['Jackpot Time', 9999, 1.14], ['Record Breaking Jackpots', 6, 1000], ['Base Damage III', 9999, 1.1], ["El' Cheapo Upgrado", 9999, 1.15], ['Mega Damage III', 9999, 1.12], ['Miney Damagey Synergy', 9999, 1.25]];
 const OPPONENTS = [20, 3, 19, 16, 21, 17, 1, 12, 14, 26, 8, 2, 13, 9, 28, 5, 15, 10, 7, 24, 0, 6, 18, 4, 22, 11, 23, 25, 27, 29, 30, 31];
 const OPP_NAMES = 'Brainhead Basshead Goldhead Gemhead Baldhead Screamhead Raspberryhead Blindhead Clownhead Ironhead Grosshead Stouthead Kelphead Maizehead Snouthead Ballhead Sashimihead Saturnhead Leopahead Yarnhead Bronzehead Bleckhead Royalhead Chillhead Detahead Summerhead Threadhead Tentahead Purrhead Humungohead Mr_Minehead Boghead'.split(' ').map((n) => n.replace('_', ' '));
 // Observations: name, Research LV to study, map.
@@ -108,38 +105,9 @@ function fit(head, items, tail = '.', max = 216) {
   return n || !items.length ? out + tail : head.trim().replace(/[:,]$/, '') + tail;
 }
 
-const sushiReq = (t) => Math.floor(1 + Math.min(2, t) + Math.min(4, t) + 3 * t - Math.max(0, t - 4) - Math.max(0, t - 8) + Math.floor(t / 6) + Math.floor(t / 17));
-const jellyReq = (p) => 15 + 2 * p + Math.floor(p / 15) - Math.floor(p / 11);
-const mineReq = (i) => 1 + 3 * i + Math.floor(i / 3) + Math.floor(i / 11);
 
 // Highest possible price: the knowledge discount is left out, so anything listed as affordable really is.
-function sushiShop(x) {
-  const lv = su(x, 2), types = sushiTypes(x);
-  const off = (types > 44 ? 0.5 : types > 26 ? 0.75 : 1) / (1 + x.num(lv[36]) / 100) / (clears(x) > 18 ? 1.25 : 1);
-  return SUSHI_ORDER.map((id, p) => {
-    const [name, max, exp, dn] = SUSHI[id], cur = x.num(lv[id]);
-    const cost = (dn || 1) * (5 + p + Math.max(0, p - 1) ** 2) * (1.5 + Math.max(0, p - 3) / 16) ** Math.max(0, p - 4) * 1.3 ** Math.max(0, p - 20) * off * exp ** cur;
-    return { id, name, max, cur, cost, req: sushiReq(p) };
-  });
-}
-function jellyShop(x) {
-  const lv = res(x, 17), off = 1 / (1 + x.num(lv[34]) / 100);
-  return JELLY_ORDER.map((id, p) => {
-    const [name, max, exp, dn] = JELLY[id], cur = x.num(lv[id]);
-    const cost = p === 0 ? 0 : Math.max(0.1, dn || 1) * (1 + p / 7) * (6 + 5 * p + p * p) * (1.4 + Math.max(0, p - 3) / 30) ** Math.max(0, p - 4) * 1.3 ** Math.max(0, p - 20) * off * exp ** cur;
-    return { id, name, max, cur, cost, req: jellyReq(p), open: p === 0 || x.num(lv[JELLY_ORDER[p - 1]]) >= 1 };
-  });
-}
 // Later Minehead prices depend on a server value the save may lack: those have cost null.
-function mineShop(x) {
-  const lv = res(x, 8), types = sushiTypes(x), server = x.num(x.s.servervars?.A_MineCost);
-  const off = (types > 16 ? 0.5 : types > 1 ? 0.7 : 1) / (1 + x.num(lv[26]) / 100);
-  return MINE.map(([name, max, exp], i) => {
-    const cur = x.num(lv[i]);
-    const cost = i <= 9 || server >= 1 ? (5 + i + Math.max(0, i - 2) ** 1.3) * 2 ** Math.max(0, i - 4) * (i <= 9 ? 1 : server ** (i - 9)) * off * exp ** cur : null;
-    return { id: i, name, max, cur, cost, req: mineReq(i) };
-  });
-}
 const spelunkCost = (lv, [, , x1, x2, a, b]) => 0.25 * (10 + lv) * x1 * 9.5 ** a * 6.3 ** b * x2 ** lv + lv * lv + 5 * lv;
 // Prices leave out the meal and Royal Guardian discounts, which can be large, so they only rank the upgrades.
 function shopStep(x, rows, word) {
@@ -446,14 +414,14 @@ export default [
       { id: 'unlocks', when: 'once', minutes: 3, show(x) {
         const bucks = x.num(su(x, 4)[3]), lv = resLv(x), l = sushiShop(x).filter((r) => r.max === 1 && !r.cur && r.req <= lv && r.cost <= bucks).sort((a, b) => a.cost - b.cost);
         if (!sushiTypes(x) || !l.length) return null;
-        return { do: `Buy ${l[0].name} in the Sushi Station`, detail: fit(`You hold ${f(x, bucks)} bucks. Affordable one-time unlocks, at most: `, l.map((r) => `${r.name} ${f(x, r.cost)}`)) };
+        return { do: `Buy ${l[0].name} in the Sushi Station`, detail: fit(`You hold ${f(x, bucks)} bucks. Affordable one-time unlocks: `, l.map((r) => `${r.name} ${f(x, r.cost)}`)) };
       } },
       { id: 'upgrades', when: 'daily', minutes: 5, show(x) {
         const bucks = x.num(su(x, 4)[3]), lv = resLv(x), shop = sushiShop(x);
         const keep = Math.min(bucks / 2, shop.filter((r) => !r.cur && r.req > lv && r.req <= lv + 5).reduce((t, r) => t + r.cost, 0));
         const l = shop.filter((r) => r.max > 1 && r.cur < r.max && r.req <= lv && r.cost <= bucks - keep).sort((a, b) => a.cost - b.cost);
         if (!sushiTypes(x) || !l.length) return null;
-        return { do: `In the Sushi Station, buy ${basket(l, bucks - keep, 3)}`, detail: fit(`${f(x, bucks)} bucks held${keep ? `, keep ${f(x, keep)} for what opens by Research LV ${lv + 5}` : ''}. Prices, at most: `, l.map((r) => `${r.name} ${f(x, r.cost)}`)) };
+        return { do: `In the Sushi Station, buy ${basket(l, bucks - keep, 3)}`, detail: fit(`${f(x, bucks)} bucks held${keep ? `, keep ${f(x, keep)} for what opens by Research LV ${lv + 5}` : ''}. Prices: `, l.map((r) => `${r.name} ${f(x, r.cost)}`)) };
       } },
       { id: 'new-tier', when: 'daily', minutes: 10, show(x) {
         const n = sushiTypes(x), salt = x.num(su(x, 2)[17]) >= 1, pepper = x.num(su(x, 2)[18]) >= 1;

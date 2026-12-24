@@ -1,5 +1,7 @@
 // Playbooks for worlds 3 to 5. Each step reads the save it is given; nothing about the player is written here.
 
+import { atomPrice } from '../boards/w3.mjs';
+
 // ---- text
 const fit = (items, max) => { let out = '', n = 0; for (const t of items) { if (out && (out + ', ' + t).length > max) break; out += (out ? ', ' : '') + t; n++; } return { out, n }; };
 const pack = (items, max = 150) => { const { out, n } = fit(items, max); return n < items.length ? `${out} and ${items.length - n} more` : out; };
@@ -221,8 +223,8 @@ export default [
         const m = missing(x, 'atoms').map((r) => ({ ...r, n: r.label }));
         if (!m.length) return null;
         const he = m.find((r) => r.n.startsWith('Helium'));
-        const buy = he && x.num(x.s.Divinity?.[39]) >= Math.pow(10, he.cur + 1);
-        return { do: buy ? `Buy Helium ${he.cur + 1} in the Atom Collider (W3): your particles cover it.` : `Save particles in the Atom Collider (W3) for ${pack(m.map((r) => `${r.n} ${r.goal}`), 70)}.`, detail: `${m.map((r) => `${r.n} ${r.cur}/${r.goal}`).join(', ')}. ${x.fmt(x.s.Divinity?.[39])} particles held.${he ? ` Helium's next level costs ${x.fmt(Math.pow(10, he.cur + 1))} before discounts.` : ''}` };
+        const buy = he && x.num(x.s.Divinity?.[39]) >= atomPrice(x, 1);
+        return { do: buy ? `Buy Helium ${he.cur + 1} in the Atom Collider (W3): your particles cover it.` : `Save particles in the Atom Collider (W3) for ${pack(m.map((r) => `${r.n} ${r.goal}`), 70)}.`, detail: `${m.map((r) => `${r.n} ${r.cur}/${r.goal}`).join(', ')}. ${x.fmt(x.s.Divinity?.[39])} particles held.${he ? ` Helium's next level costs at most ${x.fmt(atomPrice(x, 1))}.` : ''}` };
       } },
       { id: 'discounts', when: 'once', minutes: 10, show(x) {
         return missing(x, 'atoms').length ? { do: 'Before a big atom purchase, take the atom cost cuts that are cheap for you.', detail: `Now: W5 atom merit ${x.num(x.s.TaskZZ2?.[4]?.[6])}/4, Neon ${x.num(x.s.Atoms?.[9])}, Atom Split ${bubble(x, 'Atom Split')}, Atomic Stamp ${stamp(x, 'Atomic Stamp')}, Collider building ${x.num(x.s.Tower?.[8])}. All add into one divisor.` } : null;
@@ -311,7 +313,7 @@ export default [
       { id: 'ahead', when: 'once', minutes: 2, show(x) {
         if (!x.s.WeeklyBoss) return null;
         const o = openDreams(x), nx = pendingDreams(x).slice(o.length, o.length + 4);
-        return o.length && nx.length ? { do: 'Know which Equinox dreams open next, and prepare the ones you can.', detail: nx.map((i) => `${i + 1}: ${short(x.C.clouds[i].label, 46)}`).join('; ') } : null;
+        return o.length && nx.length ? { do: 'Know which Equinox dreams open next, and prepare the ones you can.', detail: nx.map((i) => `${i + 1}: ${short(x.C.clouds[i].label, 90)}`).join('; ') } : null;
       } },
     ],
   },

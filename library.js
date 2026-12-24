@@ -1,7 +1,7 @@
 // The library: a wiki, calculators and a builds page on our own game database (app/game.json). They work without a save;
 // with one they also show what you hold and your own levels.
 import { $, S, esc, fmt, api, glyph, pic, face, bar } from './core.js';
-import { statPage, jellyPage, headline } from './bench.js';
+import { statPage, jellyPage, cogPage, shapesPage, headline } from './bench.js';
 import { curve, ceiling, levelFor, keepLevel, fill, dropList, killsFor, craftTree } from './calc.js';
 
 let G = null, ME = null, meKey = null;
@@ -101,11 +101,11 @@ function growth(el, v, mine) {
 /* ---------------- calculators ---------------- */
 const saved = (k, d) => { try { return JSON.parse(localStorage.getItem(k)) ?? d; } catch { return d; } };
 const keep = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch { /* private window */ } };
-export function tools(which, id) { open('tools', () => ({ stats: statPage, jelly: jellyPage, drops: dropTool, craft: craftTool, level: levelTool }[which] || toolList)(id && decodeURIComponent(id))); }
-const TOOLS = [['stats/drop', 'Drop Rate', 'What yours is made of, what raises it and by how much', 'target', () => headline('drop')], ['stats/exp', 'Class EXP', 'The same for the EXP your characters get from monsters', 'star', () => headline('exp')], ['jelly', 'Jelly layout', 'Finds the blood cell layout that hits hardest on your own slots', 'grid', () => headline('jelly')],
+export function tools(which, id) { open('tools', () => ({ stats: statPage, jelly: jellyPage, cogs: cogPage, shapes: shapesPage, drops: dropTool, craft: craftTool, level: levelTool }[which] || toolList)(id && decodeURIComponent(id))); }
+const TOOLS = [['stats/drop', 'Drop Rate', 'What yours is made of, what raises it and by how much', 'target', () => headline('drop')], ['stats/exp', 'Class EXP', 'The same for the EXP your characters get from monsters', 'star', () => headline('exp')], ['jelly', 'Jelly layout', 'Finds the blood cell layout that hits hardest on your own slots', 'grid', () => headline('jelly')], ['cogs', 'Cog board', 'Finds the best places for the cogs you own, swap by swap', 'grid', () => headline('cogs')], ['shapes', 'Research shapes', 'Where to put your grid shapes for what you want more of', 'grid', () => headline('shapes')], ['/board/research', 'Lens board', 'Where your Research lenses bring the most EXP', 'grid', () => headline('lens')],
   ['drops', 'Drop chance', 'How many kills an item takes, and which monster is best', 'bag'], ['craft', 'Craft planner', 'The whole recipe tree, with what you already hold taken off', 'list'], ['level', 'Bonus by level', 'What any talent, bubble, stamp or statue gives at any level, and when it stops paying', 'bolt']];
-function toolList() { const row = ([h, n, d, , f]) => { const v = f?.(); return `<li><a href="#/tools/${h}"><span><b>${n}</b><small>${d}</small></span>${v ? `<em>${v[0]}<small>${v[1]}</small></em>` : ''}${glyph('arrow')}</a></li>`; };
-  view().innerHTML = `<h1>Calculators</h1><h2 class="th">On your own account</h2><ul class="toolrows">${TOOLS.slice(0, 3).map(row).join('')}</ul><h2 class="th">For any item or bonus</h2><ul class="toolrows">${TOOLS.slice(3).map(row).join('')}</ul>`; }
+function toolList() { const row = ([h, n, d, , f]) => { const v = f?.(); return `<li><a href="#${h[0] === '/' ? h : `/tools/${h}`}"><span><b>${n}</b><small>${d}</small></span>${v ? `<em>${v[0]}<small>${v[1]}</small></em>` : ''}${glyph('arrow')}</a></li>`; };
+  view().innerHTML = `<h1>Calculators</h1><h2 class="th">On your own account</h2><ul class="toolrows">${TOOLS.slice(0, 6).map(row).join('')}</ul><h2 class="th">For any item or bonus</h2><ul class="toolrows">${TOOLS.slice(6).map(row).join('')}</ul>`; }
 // a search field that lists matches and calls back with the chosen one
 function picker(el, label, value, find, done) {
   el.innerHTML = `<label class="bigsearch">${glyph('search')}<input type="search" placeholder="${label}" aria-label="${label}" value="${esc(value)}" autocomplete="off"></label><div class="libs pk2"></div>`;
@@ -190,7 +190,7 @@ function sheet(who) {
   const key = `advisor-build-${own != null ? `c${own}-` : ''}${c}`, mine = own != null ? chars[own].lv : {}, max = own != null ? chars[own].max : {}, plan = saved(key, {});
   const at = (i) => plan[i] ?? (+mine[i] || 0), stars = own != null ? Object.keys(mine).filter((i) => +i >= 615 && G.k.talent[i] && +mine[i] > 0).map(Number) : [];
   const tabs = [...K.tabs, ...(stars.length ? [{ n: 'Star talents', l: stars }] : [])];
-  const spare = own == null ? [] : K.tabs.flatMap((t) => t.l).filter((i) => G.k.talent[i]?.f && !(G.k.talent[i].f2)).map((i) => { const f = G.k.talent[i].f, lv = +mine[i] || 0, low = keepLevel(f, lv); return { i, lv, low, free: lv - low }; }).filter((v) => v.free >= 20).sort((a, b) => b.free - a.free).slice(0, 5);
+  const spare = own == null ? [] : K.tabs.flatMap((t) => t.l).filter((i) => G.k.talent[i]?.f && !(G.k.talent[i].f2)).map((i) => { const f = G.k.talent[i].f, lv = +mine[i] || 0, low = keepLevel(f, lv); return { i, lv, low, free: lv - low }; }).filter((v) => v.free >= 20).sort((a, b) => b.free - a.free).slice(0, 6);
   const row = (i) => { const v = G.k.talent[i]; if (!v) return ''; const lv = at(i), was = +mine[i] || 0, val = (n) => (v.f && n > 0 ? fill(v.d, curve(v.f, n), v.f2 ? curve(v.f2, n) : null) : fill(v.d, null));
     return `<li data-t="${i}"><a href="#/wiki/talent/${i}">${img('talent', i, v)}</a><div><b>${esc(v.n)}</b><small>${esc(val(lv))}</small></div><label><input type="number" min="0" max="5000" value="${lv}" aria-label="${esc(v.n)} level"><small>${own != null ? (lv === was ? `max ${fmt(+max[i] || 0)}` : `was ${fmt(was)}`) : ''}</small></label></li>`; };
   const sum = (t) => { const p = t.l.reduce((n, i) => n + (G.k.talent[i] ? at(i) : 0), 0), w = t.l.reduce((n, i) => n + (G.k.talent[i] ? +mine[i] || 0 : 0), 0); return `${fmt(p)} points${own != null && p !== w ? `, ${p > w ? '+' : ''}${fmt(p - w)} against now` : ''}`; };

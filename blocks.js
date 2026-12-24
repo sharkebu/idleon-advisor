@@ -1,4 +1,5 @@
 // Draws the blocks a board returns. One function per block type.
+import { mapThumb } from './atlas.js';
 import { esc, fmt, pct, pic, slot, chip, rich, bar, glyph, face, kindOf, whoWhere, dur } from './core.js';
 
 const STATE = { done: 'Done', ready: 'Do it now', next: 'Next', open: 'Open', locked: 'Locked' };
@@ -22,7 +23,7 @@ const DRAW = {
 
   places(b) {
     const by = {}; b.items.forEach((p) => (by[p.world || 0] ||= []).push(p));
-    return Object.keys(by).sort((a, c) => a - c).map((w) => `<div class="plw w${w}"><h4>${+w ? `World ${w}` : 'Elsewhere'}</h4><div class="places">${by[w].map((p) => `<article class="place s-${p.state || 'open'}"><button class="mini" data-e="${p.map != null ? `map:${p.map}` : esc(p.id)}" aria-label="${esc(p.place || p.name)}">${mini(p)}</button><div><b>${p.icon ? pic(p.icon, kindOf(p.id)) : ''}${p.id ? `<button class="lnk" data-e="${esc(p.id)}">${esc(p.name || p.place)}</button>` : esc(p.name || p.place)}</b>${p.place && p.name && p.place !== p.name ? `<span class="plc">${glyph('pin')}${esc(p.place)}</span>` : ''}${p.req ? `<small class="req">${esc(p.req)}</small>` : ''}${p.note ? `<small>${rich(p.note)}</small>` : ''}${p.here?.length ? `<span class="here">${p.here.map((h) => `<span data-tip="${esc(h.who)} is here">${face(h.i)}</span>`).join('')}</span>` : ''}</div>${p.state ? `<em class="st">${STATE[p.state]}</em>` : ''}</article>`).join('')}</div></div>`).join('');
+    return Object.keys(by).sort((a, c) => a - c).map((w) => `<div class="plw w${w}"><h4>${+w ? `World ${w}` : 'Elsewhere'}</h4><div class="places">${by[w].map((p) => `<article class="place s-${p.state || 'open'}"><button class="mini" data-e="${p.map != null ? `map:${p.map}` : esc(p.id)}" aria-label="${esc(p.place || p.name)}">${p.spot && !Number.isFinite(p.x) && mapThumb(p.spot) || mini(p)}</button><div><b>${p.icon ? pic(p.icon, kindOf(p.id)) : ''}${p.id ? `<button class="lnk" data-e="${esc(p.id)}">${esc(p.name || p.place)}</button>` : esc(p.name || p.place)}</b>${p.place && p.name && p.place !== p.name ? `<span class="plc">${glyph('pin')}${esc(p.place)}</span>` : ''}${p.req ? `<small class="req">${esc(p.req)}</small>` : ''}${p.note ? `<small>${rich(p.note)}</small>` : ''}${p.here?.length ? `<span class="here">${p.here.map((h) => `<span data-tip="${esc(h.who)} is here">${face(h.i)}</span>`).join('')}</span>` : ''}</div>${p.state ? `<em class="st">${STATE[p.state]}</em>` : ''}</article>`).join('')}</div></div>`).join('');
   },
 
   grid: (b) => `<div class="scroll"><div class="bgrid" style="--c:${b.cols || 10}">${b.cells.map((c) => (c ? `<${tag(c.id)} class="cell s-${c.state || 'open'}"${open(c.id)} data-tip="${esc([c.name, c.note].filter(Boolean).join('. '))}" ${c.id ? '' : 'tabindex="0"'}>${c.icon ? pic(c.icon, kindOf(c.id)) : ''}<span>${esc(c.text ?? (c.goal ? `${c.cur}/${c.goal}` : ''))}</span></${tag(c.id)}>` : '<span class="cell empty"></span>')).join('')}</div></div>`,
@@ -43,7 +44,7 @@ const DRAW = {
     return `<div class="track"><p><b class="big">${fmt(b.cur)}</b> ${esc(b.unit || '')}</p><ol>${ms.map((m, i) => `<li class="${b.cur >= m.at ? 'on' : i === nextI ? 'nx' : ''}"><b>${fmt(m.at)}</b><span>${esc(m.label)}</span>${m.note ? `<small>${esc(m.note)}</small>` : ''}${i === nextI ? bar(b.cur - (ms[i - 1]?.at || 0), m.at - (ms[i - 1]?.at || 0)) : ''}</li>`).join('')}</ol></div>`;
   },
 
-  chars: (b) => `<div class="clist">${b.items.map((c) => `<article class="cmini s-${c.state || 'open'}">${face(c.i)}<div><b>${esc(c.who || c.name || window.__name?.(c.i) || '')}</b><p>${rich(c.text)}</p>${c.note ? `<small>${rich(c.note)}</small>` : ''}</div>${c.id ? `<button class="slotbtn" data-e="${esc(c.id)}" aria-label="${esc(c.name || 'Details')}">${slot({ icon: c.icon, id: c.id })}</button>` : ''}</article>`).join('')}</div>`,
+  chars: (b) => `<div class="clist">${b.items.map((c) => `<article class="cmini s-${c.state || 'open'}">${face(c.i)}<div><b>${esc(c.who || window.__name?.(c.i) || c.name || '')}</b><p>${rich(c.text)}</p>${c.note ? `<small>${rich(c.note)}</small>` : ''}</div>${c.id ? `<button class="slotbtn" data-e="${esc(c.id)}" aria-label="${esc(c.name || 'Details')}">${slot({ icon: c.icon, id: c.id })}</button>` : ''}</article>`).join('')}</div>`,
 
   tips: (b) => `<div class="tips">${b.items.map((t) => `<div class="tip ${t.tone || ''}">${glyph(t.tone === 'warn' ? 'bolt' : 'star')}<div>${t.title ? `<b>${esc(t.title)}</b>` : ''}<p>${rich(t.text)}</p></div></div>`).join('')}</div>`,
 };

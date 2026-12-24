@@ -3,6 +3,7 @@ import { num, list } from './parse.mjs';
 import { fmt } from './coach.mjs';
 
 import W from './world.json' with { type: 'json' };
+import A from './atlas.json' with { type: 'json' };
 import G0 from './gather.json' with { type: 'json' };
 export const WORLD = W;
 // where skilling nodes and fish are, checked by hand because the game data does not say
@@ -96,6 +97,9 @@ export function usesOf(raw) {
     .map((e) => ({ use: USE[e[0]], ...ref(e[1]), qty: e[3] || 0 })).filter((u) => u.id);
 }
 
+/** where a map sits on the picture of its world; null when the game does not show it there */
+export const spot = (m) => { const p = A.at[m]; return p ? { m: +m, w: Math.floor(m / 50) + 1, x: p[0], y: p[1] } : null; };
+
 // Everything the drawer shows for one thing.
 export function entity(id, s, C) {
   const n = has(String(id));
@@ -109,11 +113,11 @@ export function entity(id, s, C) {
     const p = mobPlace(raw), here = s ? Array.from({ length: s.charCount }, (_, i) => i).filter((i) => s[`AFKtarget_${i}`] === raw).map((i) => ({ i, who: s.names[i] })) : [];
     let kills = null;
     if (s && n.m != null && C) { const req = num(list(C.mapPortals?.[n.m])[0]); kills = 0; for (let c = 0; c < s.charCount; c++) { const k = list(s[`KLA_${c}`])[n.m]; if (k) kills += Math.max(0, req - num(k[0])); } }
-    return { ...base, place: p, hp: n.hp, respawn: n.rs, here, kills, drops: outgoing(id, 'drop').map((e) => ref(e[2], { per: e[3], chance: e[4], qty: e[5] })).filter(Boolean).sort((a, b) => b.per - a.per).slice(0, 40) };
+    return { ...base, place: p, spot: p?.map != null ? spot(p.map) : null, hp: n.hp, respawn: n.rs, here, kills, drops: outgoing(id, 'drop').map((e) => ref(e[2], { per: e[3], chance: e[4], qty: e[5] })).filter(Boolean).sort((a, b) => b.per - a.per).slice(0, 40) };
   }
   if (kind === 'map') {
     const here = s ? Array.from({ length: s.charCount }, (_, i) => i).filter((i) => String(s[`CurrentMap_${i}`]) === raw).map((i) => ({ i, who: s.names[i] })) : [];
-    return { ...base, world: n.w, here, mobs: outgoing(id, 'spawn').map((e) => ref(e[2])).filter(Boolean), npcs: outgoing(id, 'hosts').map((e) => ref(e[2])).filter(Boolean), roads: outgoing(id, 'road').map((e) => ref(e[2])).filter(Boolean), traps: outgoing(id, 'trap').map((e) => ref(e[2])).filter(Boolean), observations: W.observations.map((o, i) => ({ ...o, i })).filter((o) => String(o.map) === raw) };
+    return { ...base, world: n.w, spot: spot(raw), here, mobs: outgoing(id, 'spawn').map((e) => ref(e[2])).filter(Boolean), npcs: outgoing(id, 'hosts').map((e) => ref(e[2])).filter(Boolean), roads: outgoing(id, 'road').map((e) => ref(e[2])).filter(Boolean), traps: outgoing(id, 'trap').map((e) => ref(e[2])).filter(Boolean), observations: W.observations.map((o, i) => ({ ...o, i })).filter((o) => String(o.map) === raw) };
   }
   return { ...base, needs: outgoing(id, 'up').map((e) => ref(e[2], { qty: e[3] })).filter(Boolean), mats: outgoing(id, 'craft').map((e) => ref(e[2], { qty: e[3] })).filter(Boolean), gives: outgoing(id, 'reward').map((e) => ref(e[2], { qty: e[3] })).filter(Boolean), wants: outgoing(id, 'need').map((e) => ref(e[2], { qty: e[3] })).filter(Boolean), from: incoming(id, 'gives').map((e) => ref(e[1])).filter(Boolean) };
 }

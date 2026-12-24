@@ -1,4 +1,5 @@
 // W6 and masterclass playbooks: every step is a function of the save. Pure, no imports.
+import { treeCut } from '../cuts.mjs';
 // Game constants below come from the toolbox data (see sources); every player number is read from the save.
 
 // Fighting maps: [map, mob, coin value (drives dust, bone and tachyon type), portal destinations]
@@ -159,7 +160,7 @@ const wayTo = (x, on, ok) => {
   return null;
 };
 const bestMap = (on, type, t, q) => MAPS.filter((m) => on.has(m[0]) && t(m[2]) === type).sort((a, b) => q(b[2]) - q(a[2]))[0] || null;
-// List prices: account discounts scale every node alike.
+// List prices: treeCut() turns them into the price of the game.
 const gPrice = (i, lv) => 3 * Math.pow(1.05, i) * (lv + (GRIM[i][0] + lv) * Math.pow(GRIM[i][1] + 0.01, lv));
 const tPrice = (i, lv) => 3 * Math.pow(1.04, i) * (lv + (TESS[i][0] + lv) * Math.pow(TESS[i][1] + 0.01, lv));
 const sumCost = (f, i, a, b) => { let t = 0; for (let l = a; l < b && l < a + 500; l++) t += f(i, l); return t; };
@@ -167,9 +168,9 @@ const G = { id: 'grimoire', lv: (x) => x.list(x.s.Grimoire), tab: GRIM, f: gPric
 const T = { id: 'tesseract', lv: (x) => x.list(x.s.Arcane), tab: TESS, f: tPrice, held: (x, t) => opt(x, 388 + t), real: 59 };
 const nodes = (x, k) => {
   const lv = k.lv(x), total = x.sum(lv);
-  return x.list(x.C[k.id]).slice(0, k.real).map((n, i) => ({ i, n: n.name, lv: x.num(lv[i]), max: n.max, at: x.num(n.unlock), open: total >= x.num(n.unlock), type: k.tab[i][2], cost: k.f(i, x.num(lv[i])), held: k.held(x, k.tab[i][2]) }));
+  return x.list(x.C[k.id]).slice(0, k.real).map((n, i) => ({ i, n: n.name, lv: x.num(lv[i]), max: n.max, at: x.num(n.unlock), open: total >= x.num(n.unlock), type: k.tab[i][2], cost: treeCut(x) * k.f(i, x.num(lv[i])), held: k.held(x, k.tab[i][2]) }));
 };
-const targets = (x, k) => miss(x, k.id).filter((m) => m.label !== 'Total levels').map((m) => { const n = nodes(x, k).find((q) => q.n === m.label); return n && { ...n, goal: m.goal, need: sumCost(k.f, n.i, n.lv, m.goal) }; }).filter(Boolean);
+const targets = (x, k) => miss(x, k.id).filter((m) => m.label !== 'Total levels').map((m) => { const n = nodes(x, k).find((q) => q.n === m.label); return n && { ...n, goal: m.goal, need: treeCut(x) * sumCost(k.f, n.i, n.lv, m.goal) }; }).filter(Boolean);
 const cheap = (x, k) => nodes(x, k).filter((n) => n.open && n.lv < n.max && n.held > 0 && n.cost <= n.held).sort((a, b) => a.cost / a.held - b.cost / b.held);
 const started = (x, k) => x.sum(k.lv(x)) > 0;
 const cls = (x, name) => x.chars.filter((c) => c.cls === name);
@@ -384,17 +385,17 @@ export default [
         const g = want(x, 'grimoire', 'Total levels'), c = nodes(x, G).filter((n) => n.open && n.lv < n.max && n.held > 0 && n.cost <= n.held).sort((a, b) => a.cost - b.cost);
         const r = [0, 1, 2, 3].map((k) => c.find((n) => n.type === k)).filter(Boolean).sort((a, b) => a.cost / a.held - b.cost / b.held); // cheapest node of each bone type
         if (!started(x, G) || !g || !r.length) return null;
-        return { do: `Buy the cheapest Grimoire levels you can pay for until the total reads ${x.num(g.goal)}.`, detail: `Total ${x.num(g.cur)}. Cheapest per type: ${fit(r.map((n) => `${n.n} ${n.lv} (${x.fmt(n.cost)} of ${x.fmt(n.held)} ${BONE[n.type]})`), 155)}. List prices.` };
+        return { do: `Buy the cheapest Grimoire levels you can pay for until the total reads ${x.num(g.goal)}.`, detail: `Total ${x.num(g.cur)}. Cheapest per type: ${fit(r.map((n) => `${n.n} ${n.lv} (${x.fmt(n.cost)} of ${x.fmt(n.held)} ${BONE[n.type]})`), 155)}` };
       } },
       { id: 'targets', when: 'weekly', minutes: 5, show(x) {
         const r = started(x, G) ? targets(x, G).filter((n) => n.open && n.cost <= n.held).sort((a, b) => a.need / Math.max(1, a.held) - b.need / Math.max(1, b.held)) : [];
         if (!r.length) return null;
-        return { do: 'Level the Grimoire nodes your next rung still lacks.', detail: `${fit(r.map((n) => `${n.n} ${n.lv} to ${n.goal}: ${x.fmt(n.need)} ${BONE[n.type]}, you hold ${x.fmt(n.held)}`), 185, '; ')}. List prices.` };
+        return { do: 'Level the Grimoire nodes your next rung still lacks.', detail: `${fit(r.map((n) => `${n.n} ${n.lv} to ${n.goal}: ${x.fmt(n.need)} ${BONE[n.type]}, you hold ${x.fmt(n.held)}`), 185, '; ')}.` };
       } },
       { id: 'reserve', when: 'weekly', minutes: 1, show(x) {
         const r = started(x, G) ? targets(x, G).filter((n) => !n.open && n.held < 3 * n.need)[0] : null;
         if (!r) return null;
-        return { do: `Keep ${BONE[r.type]} bones back for the Grimoire node ${r.n}, which your next rung needs.`, detail: `It opens at ${r.at} total levels (you have ${x.sum(x.s.Grimoire)}). Level ${r.lv} to ${r.goal} lists at ${x.fmt(r.need)} ${BONE[r.type]}; you hold ${x.fmt(r.held)}.` };
+        return { do: `Keep ${BONE[r.type]} bones back for the Grimoire node ${r.n}, which your next rung needs.`, detail: `It opens at ${r.at} total levels (you have ${x.sum(x.s.Grimoire)}). Level ${r.lv} to ${r.goal} costs ${x.fmt(r.need)} ${BONE[r.type]}; you hold ${x.fmt(r.held)}.` };
       } },
       { id: 'farm-bone', when: 'overnight', minutes: 5, show(x) {
         if (!started(x, G) || !cls(x, 'Death Bringer').length) return null;
@@ -449,19 +450,19 @@ export default [
       { id: 'buy', when: 'once', minutes: 5, show(x) {
         const r = started(x, T) ? targets(x, T).filter((n) => n.open && n.cost <= n.held).sort((a, b) => a.cost / a.held - b.cost / b.held) : [];
         if (!r.length) return null;
-        return { do: 'Buy the Tesseract nodes your next rung lacks and you can already pay for.', detail: `${fit(r.map((n) => `${n.n} ${n.lv} of ${n.goal}: next ${x.fmt(n.cost)} ${TACH[n.type]}, you hold ${x.fmt(n.held)}`), 185, '; ')}. List prices.` };
+        return { do: 'Buy the Tesseract nodes your next rung lacks and you can already pay for.', detail: `${fit(r.map((n) => `${n.n} ${n.lv} of ${n.goal}: next ${x.fmt(n.cost)} ${TACH[n.type]}, you hold ${x.fmt(n.held)}`), 185, '; ')}.` };
       } },
       { id: 'farm', when: 'overnight', minutes: 5, show(x) {
         if (!started(x, T) || !cls(x, 'Arcane Cultist').length) return null;
         const on = reach(x, x.s.Tess?.[0]);
         const r = targets(x, T).filter((n) => n.open && n.need > n.held).map((n) => ({ n, m: bestMap(on, n.type, tachType, tachQty) })).filter((q) => q.m).sort((a, b) => (a.n.need - a.n.held) / tachQty(a.m[2]) - (b.n.need - b.n.held) / tachQty(b.m[2]))[0];
         if (!r) return null;
-        return { do: `Farm ${TACH[r.n.type]} tachyons on ${mobName(x, r.m[1])} (${mapName(x, r.m[0])}) for ${r.n.n}.`, detail: `${r.n.n} ${r.n.lv} to ${r.n.goal} lists at ${x.fmt(r.n.need)} ${TACH[r.n.type]}; you hold ${x.fmt(r.n.held)}. Best opened map for it: ${x.fmt(tachQty(r.m[2]))} base per kill. Too tough? Use a weaker one.` };
+        return { do: `Farm ${TACH[r.n.type]} tachyons on ${mobName(x, r.m[1])} (${mapName(x, r.m[0])}) for ${r.n.n}.`, detail: `${r.n.n} ${r.n.lv} to ${r.n.goal} costs ${x.fmt(r.n.need)} ${TACH[r.n.type]}; you hold ${x.fmt(r.n.held)}. Best opened map for it: ${x.fmt(tachQty(r.m[2]))} base per kill. Too tough? Use a weaker one.` };
       } },
       { id: 'cheapest', when: 'weekly', minutes: 10, show(x) {
         const keep = new Set(targets(x, T).filter((n) => n.need > n.held).map((n) => n.type)), r = started(x, T) ? cheap(x, T).filter((n) => !keep.has(n.type)) : [];
         if (!r.length || !miss(x, 'tesseract').length) return null;
-        return { do: 'Spend spare tachyon colours on the cheapest Tesseract levels before the next portal try.', detail: `${fit(r.map((n) => `${n.n} ${n.lv} (${x.fmt(n.cost)} of ${x.fmt(n.held)} ${TACH[n.type]})`), 150)}. List prices.${keep.size ? ` Save ${[...keep].map((t) => TACH[t]).join(', ')}.` : ''}` };
+        return { do: 'Spend spare tachyon colours on the cheapest Tesseract levels before the next portal try.', detail: `${fit(r.map((n) => `${n.n} ${n.lv} (${x.fmt(n.cost)} of ${x.fmt(n.held)} ${TACH[n.type]})`), 150)}.${keep.size ? ` Save ${[...keep].map((t) => TACH[t]).join(', ')}.` : ''}` };
       } },
       { id: 'multipliers', when: 'weekly', minutes: 10, show(x) {
         if (!started(x, T)) return null;

@@ -45,7 +45,9 @@ export const glyph = (n, c = '') => `<svg class="gl ${c}" viewBox="0 0 24 24" ar
 const KIND = { map: 'map', npc: 'people', quest: 'scroll', meal: 'star', monster: 'sword', item: 'bag', char: 'people', achievement: 'trophy', shop: 'bag' };
 // Game picture, pixel-sharp; a missing file turns into a line icon.
 // the web version ships without the game's pictures
-export const pic = (icon, kind = 'item', cls = '') => (icon && PICS ? `<img class="px ${cls}" src="${WEB ? '' : '/'}icons/${esc(icon)}.png" alt="" loading="lazy" data-k="${kind}">` : `<span class="px nopic ${cls}">${glyph(KIND[kind] || 'star')}</span>`);
+// These pictures are empty in the game's own files, so a visible one stands in.
+const EMPTY = { W6item0: 'W6item0_x1', Motherlode: 'EquipmentStatues3' };
+export const pic = (icon, kind = 'item', cls = '') => (icon && PICS ? `<img class="px ${cls}" src="${WEB ? '' : '/'}icons/${esc(EMPTY[icon] || icon)}.png" alt="" loading="lazy" data-k="${kind}">` : `<span class="px nopic ${cls}">${glyph(KIND[kind] || 'star')}</span>`);
 document.addEventListener('error', (e) => { const t = e.target; if (t.tagName === 'IMG' && t.classList.contains('px')) { const s = document.createElement('span'); s.className = t.className + ' nopic'; s.innerHTML = glyph(KIND[t.dataset.k] || 'star'); t.replaceWith(s); } }, true);
 export const kindOf = (id) => (id || '').split(':')[0];
 export const face = (i) => { const c = S.R?.characters?.[i]; return c ? pic('ClassIcons' + c.ci, 'char', 'face') : pic('', 'char', 'face'); };

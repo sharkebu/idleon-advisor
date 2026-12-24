@@ -472,7 +472,7 @@ const soldOut = (x, cal, slot) => !!cal[0] && x.num(x.s.Lab?.[13]?.[slot], -1) =
 const TESS = { 21: 'Deathbringer', 22: 'Wind Walker', 23: 'Arcane Cultist' };
 const dist = (ax, ay, bx, by) => 0.9604339 * Math.max(Math.abs(ax - bx), Math.abs(ay - by)) + 0.397824735 * Math.min(Math.abs(ax - bx), Math.abs(ay - by));
 // Which tubes connect. Uses only bonuses the save shows plainly, so it can miss range but not invent it.
-const mainframe = (x) => keep(x, 'lab', () => {
+export const mainframe = (x) => keep(x, 'lab', () => {
   const L = x.s.Lab, owned = JEWEL.map((_, i) => x.num(L[14]?.[i]) === 1), chipsOf = (i) => x.list(L[1 + i]).map((v) => x.num(v, -1));
   const everyone = x.num(x.s.Research?.[0]?.[173]) >= 1 || [29, 30].some((k) => x.num(x.s.Holes?.[11]?.[k], -1) === 1) || x.num(x.o[425]) === 2;
   const tubes = x.chars.filter((c) => everyone || x.s[`AFKtarget_${c.i}`] === 'Laboratory' || x.num(x.s.Divinity?.[12 + c.i], -1) === 1 || (c.cls === 'Elemental Sorcerer' && x.num(x.s[`SL_${c.i}`]?.[505]) % 10 === 1));

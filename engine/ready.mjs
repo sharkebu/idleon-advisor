@@ -7,7 +7,7 @@ import { holdersOf, node, WORLD } from './world.mjs';
 import { refinery } from './boards/w3.mjs';
 import { mealName, mealDiscount, plateCost, unlockedMeals } from './boards/w4.mjs';
 import { villReq, VILL } from './boards/w5.mjs';
-import { men, menRank, missions, boostCost, unlockCost, rankFor, BOOST, UNLOCK } from './boards/w7b.mjs';
+import { men, menRank, missions, boostCost, unlockCost, rankFor, BOOST, UNLOCK, spreePlan } from './boards/w7b.mjs';
 
 const plural = (n, w) => `${n} ${w}${n === 1 ? '' : 's'}`;
 export const MUNCH_MAPS = [3, 25, 33, 34, 35, 44, 45];
@@ -137,6 +137,7 @@ export const RULES = [
   },
   (x) => { const free = Math.round(sum(x.s.FarmRank?.[0]) - sum(x.s.FarmRank?.[2])); return free > 0 && { id: 'landrank', w: 6, when: 'now', title: `Spend ${plural(free, 'Land Rank point')}`, why: 'Points from your plot ranks do nothing until you place them.', icon: 'FarmCrop19', board: 'farming', minutes: 2, value: 91 }; },
   (x) => { const used = num(x.o[416]), lore = num(x.s.Spelunk?.[0]?.[3]) > 0; return lore && (used < 4 || x.resetPassed) && { id: 'exotic', w: 6, when: 'daily', title: 'Buy at the Exotic Market', why: `At least 4 purchases a day, paid with crops. ${x.resetPassed ? 'A new day has started since your save.' : `${used} used today.`}`, icon: 'Quest80', board: 'farming', minutes: 2, value: 70 }; },
+  (x) => { const p = spreePlan(x); return p.list.length > 0 && { id: 'spree', w: 8, when: 'daily', title: `Buy ${plural(p.used, 'master class level')} at 80% off`, why: `Daily Shopping Spree: the first ${p.all} levels a day in Grimoire, Tesseract, Compass and the Royal Armory cost a fifth. ${x.resetPassed ? 'A new day has started since your save.' : `${p.left} left today.`}`, list: p.list.map((q) => `${q.tree}: ${q.name} ${q.from} to ${q.to}`), icon: 'TalentBook1', board: p.list[0].page, minutes: 3, value: 84 }; },
   (x) => { const n = num(x.o[154]); return n > 0 && { id: 'gilded', w: 1, when: 'now', title: `Use ${plural(n, 'Gilded Stamp')}`, why: 'A Gilded Stamp cuts the material cost of one stamp max level by 95%. Spend it on the dearest one you can carry.', icon: 'StampA25', board: 'stamps', minutes: 3, value: 88 }; },
   (x) => { const d = num(x.o[171]); return d >= 12 && { id: 'crystalisle', w: 2, when: 'now', title: 'Visit Crystal Island', why: `${d} of 14 days are stored. Days past 14 are lost.`, icon: 'PremiumGem', minutes: 3, value: 80 }; },
   (x) => { const n = x.chars.length, tot = sum(x.chars.map((c) => c.lv(0))), req = { 5: 300, 6: 500, 7: 750, 8: 1100, 9: 1500, 10: 5000 }[n]; return req && tot >= req && { id: 'newchar', w: 0, when: 'once', title: 'Create a new character', why: `Your class levels add up to ${tot}, and character ${n + 1} opens at ${req}.`, icon: 'ClassIcons1', minutes: 20, value: 97 }; },
