@@ -98,6 +98,10 @@ for (const [who, l] of added.addDialogueFor) {
   const q = l.map((x) => ({ how: x.line, ...line(x) })).filter((x) => x.QuestName);
   if (q.length) put('person', who, { n: T(who), quests: q.map((x) => ({ n: questName[x.QuestName] || T(x.QuestName), d: T(String(x.DialogueText).replace(/^.*QUEST:_?/s, '')), need: x.ItemTypeReq?.map((r, k) => [r, N(x.ItemNumReq?.[k])]), gives: (() => { const r = x.Rewards || [], o = []; for (let k = 0; k < r.length; k += 2) o.push([r[k], N(r[k + 1])]); return o; })() })) });
 }
+// what a stamp costs and gives: [bonus rule, x1, x2, levels per raise, material, material base, growth, coin base, growth]
+const stamps = {}; for (const [id, d] of added.addNewQuest) if (/^Stamp[ABC]\d+$/.test(id)) { const p = String(d.consumable?.desc_line1).split(','); if (p.length > 11) stamps[id] = [p[1], N(p[2]), N(p[3]), N(p[4]), p[5], N(p[6]), N(p[7]), N(p[8]), N(p[9])]; }
+if (Object.keys(stamps).length < 120) throw new Error('stamp costs were not readable in this version of the game');
+fs.writeFileSync(new URL('../engine/stamps.json', import.meta.url), JSON.stringify(stamps));
 const out = { v: 1, built: new Date(fs.statSync(file).mtimeMs).toISOString().slice(0, 10), tables, k: K };
 fs.writeFileSync(new URL('../app/game.json', import.meta.url), JSON.stringify(out));
 console.log(`app/game.json: ${(fs.statSync(new URL('../app/game.json', import.meta.url)).size / 1e6).toFixed(2)} MB, ${Object.values(lists).reduce((t, l) => t + Object.keys(l).length, 0)} game tables read, ${skipped.length} skipped`);

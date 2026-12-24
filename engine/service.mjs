@@ -11,6 +11,7 @@ import { flow } from './flow.mjs';
 import { today, DAYS, DAY } from './today.mjs';
 import { waitsForPc } from './phone.mjs';
 import { mine } from './mine.mjs';
+import { atlas } from './atlas.mjs';
 import { goalView } from './goal.mjs';
 import { damageView } from './damage.mjs';
 import { boostView } from './boost.mjs';
@@ -115,6 +116,19 @@ export function createService({ C, store, keep, extra = () => ({}), fight = () =
     return buildBoard(b, boardContext(rep.raw.now.s, C, rep.raw.now.tome, rep.raw.now.ladders, now()), lastBrief, BOOKS);
   }
 
+  // The world maps. Building every page for the places on it takes a moment, so it is kept until the next save.
+  let maps = null;
+  function worldMaps() {
+    const rep = report(), at = rep.empty ? 'none' : String(rev);
+    if (maps?.at === at) return maps.v;
+    if (rep.empty) { maps = { at, v: atlas(null, C) }; return maps.v; }
+    if (!lastBrief) view();
+    const x = boardContext(rep.raw.now.s, C, rep.raw.now.tome, rep.raw.now.ladders, now());
+    const l = BOARDS.map((b) => { const r = buildBoard(b, x, lastBrief, BOOKS); return { id: b.id, name: b.name, icon: b.icon, places: r.blocks.filter((v) => v.type === 'places').flatMap((v) => v.items) }; });
+    maps = { at, v: atlas(rep.raw.now.s, C, l) };
+    return maps.v;
+  }
+
   // name search over everything, whole-word starts first
   function search(q) {
     q = String(q || '').trim().toLowerCase();
@@ -158,9 +172,10 @@ export function createService({ C, store, keep, extra = () => ({}), fight = () =
     if (at === 'GET /api/report') return view();
     if (at === 'GET /api/board') return board(params.id) || Promise.reject(Object.assign(new Error('No such page.'), { status: 404 }));
     if (at === 'GET /api/entity') return entity(params.id || '', emptyS(), C) || Promise.reject(Object.assign(new Error('Nothing found under that name.'), { status: 404 }));
+    if (at === 'GET /api/atlas') return worldMaps();
     if (at === 'GET /api/search') return search(params.q);
     if (at === 'GET /api/lexicon') { const s = emptyS(); return lexicon(s ? s.names : []); }
-    if (at === 'GET /api/mine') { const s = emptyS(); return s ? mine(s) : { empty: true }; }
+    if (at === 'GET /api/mine') { const s = emptyS(); return s ? mine(s, C) : { empty: true }; }
     if (at === 'POST /api/user') return patchUser(typeof body === 'string' ? JSON.parse(body) : body);
     if (at === 'POST /api/import') return add(body);
     return undefined;

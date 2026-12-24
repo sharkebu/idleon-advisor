@@ -1,4 +1,5 @@
-// World 7 part B and the master classes: where, who and how. Pure functions of the save, no imports.
+// World 7 part B and the master classes: where, who and how. Pure functions of the save.
+import { treeCut, armoryCut, compassPrice, spelunkCut, spree, madeSushi } from '../cuts.mjs';
 // Constants and formulas follow the IdleOn Toolbox data and parsers (see THIRD-PARTY.md).
 
 // ---- game constants
@@ -14,7 +15,7 @@ const ARM = [[1,1,0],[1,1.3,0],[1,1,0],[1,1,0],[1,1,0],[1,1,0],[1,1,1],[1,1,2],[
 const POSTS = [[1,603,190],[2,519,211],[6,393,154],[7,293,165],[10,345,180],[11,356,208],[12,254,223],[13,754,204],[14,637,220],[15,501,136],[16,707,236],[17,672,170],[18,765,169],[19,755,256],[24,670,269],[26,627,299],[27,545,333],[28,530,379],[30,793,227],[31,793,130],[32,318,231],[42,662,135],[51,388,188],[52,429,263],[53,505,277],[54,230,157],[55,197,185],[57,608,273],[58,552,233],[59,510,192],[60,490,125],[61,227,215],[62,566,130],[63,661,129],[64,740,181],[65,732,259],[67,479,327],[73,442,208],[101,283,275],[102,199,265],[103,294,227],[104,363,191],[105,426,224],[106,484,239],[107,567,259],[108,683,285],[109,684,245],[110,698,208],[111,661,167],[112,611,136],[113,670,121],[116,353,135],[117,287,114],[151,717,243],[152,651,292],[153,587,344],[154,514,272],[155,394,298],[156,287,321],[157,281,234],[158,216,158],[159,314,151],[160,446,149],[161,545,142],[162,582,70],[163,686,107],[166,818,50],[201,691,177],[202,631,210],[203,647,263],[204,610,297],[205,541,292],[206,473,268],[207,418,280],[208,400,243],[209,341,264],[210,290,249],[211,221,265],[212,321,357],[213,429,377],[251,634,354],[252,571,357],[253,540,382],[254,476,385],[255,401,383],[256,245,360],[257,329,293],[258,549,217],[259,656,130],[260,457,153],[261,323,179],[262,218,189],[263,165,124],[264,200,103],[301,293,86],[302,215,96],[303,270,142],[304,202,141],[305,226,203],[307,397,148],[308,364,118],[309,357,77],[310,470,105],[311,435,75],[312,401,51],[315,352,261],[316,456,241],[317,560,214],[318,619,179],[319,677,156],[320,720,128],[321,792,132],[322,776,166],[323,744,192],[324,729,213],[325,523,201],[326,591,238]];
 const POST_KILLS = {"6":8000,"7":15000,"10":25000,"11":60000,"12":250000,"13":75000,"14":500,"16":1000,"17":5000,"18":200000,"19":2000,"24":7500,"26":20000,"27":60000,"28":100000,"29":27,"30":125000,"31":500000,"32":750000,"42":60000,"54":250000,"55":800000,"61":1500000,"65":3000000,"67":125000,"73":250000,"112":80000000,"113":120000000,"116":40000000,"117":75000000,"120":100000000,"166":4000000000};
 // Resource nodes: kind, base amount, kingdom x, y (kind -1 = empty slot)
-const NODES = [[5,1000000,93,361],[3,15000,197,151],[3,1500,327,115],[3,50000,343,281],[5,50000,467,403],[0,30000,395,198],[4,70000,466,333],[0,2000,563,226],[0,10000,478,247],[4,20000,603,346],[4,5000,705,305],[2,4000,812,266],[2,40000,816,173],[2,12000,714,118],[5,200000,811,43],[1,5000,606,106],[-1,0,0,0],[-1,0,0,0],[-1,0,0,0],[-1,0,0,0],[13,3000,123,126],[15,3000000,93,362],[13,50000,173,255],[10,6000,271,185],[13,750000,254,314],[10,250,365,132],[10,1000,353,228],[11,2000,396,322],[12,80000,450,72],[11,5000,565,323],[12,25000,567,169],[12,10000,637,226],[14,150000,598,54],[15,1500000,793,41],[14,300000,765,132],[14,500000,804,251],[11,1000000,810,336],[-1,0,0,0],[-1,0,0,0],[-1,0,0,0],[25,1000000,87,137],[24,500000,158,44],[20,750,199,197],[20,1250,179,314],[20,2000,365,347],[20,300,357,265],[24,200000,382,55],[21,5000,436,148],[21,10000,493,286],[21,800000,476,394],[25,3000000,509,44],[21,30000,560,186],[23,320000,632,55],[26,5000000,811,47],[23,100000,736,151],[22,75000,741,249],[22,50000,698,334],[22,500000,807,333],[-1,0,0,0],[-1,0,0,0],[35,4000000,98,49],[34,2500000,91,358],[31,150000,141,195],[31,300000,237,95],[31,50000,202,264],[36,6000000,371,40],[32,10000,395,212],[34,1000000,369,398],[30,100000,460,321],[30,25000,511,398],[30,5000,573,256],[30,1000,704,179],[30,3000,682,343],[33,500000,476,81],[33,1000000,644,52],[33,1500000,588,176],[37,10000000,813,99],[-1,0,0,0],[-1,0,0,0],[-1,0,0,0]];
+const NODES = [[5,1000000,93,361],[3,15000,197,151],[3,1500,327,115],[3,50000,352,301],[5,50000,467,403],[0,30000,415,193],[4,70000,466,333],[0,2000,563,226],[0,10000,478,247],[4,20000,603,346],[4,5000,705,305],[2,4000,812,266],[2,40000,816,173],[2,12000,714,118],[5,200000,811,43],[1,5000,606,106],[-1,0,0,0],[-1,0,0,0],[-1,0,0,0],[-1,0,0,0],[13,3000,123,126],[15,3000000,93,362],[13,50000,173,255],[10,6000,271,185],[13,750000,254,314],[10,250,365,132],[10,1000,353,228],[11,2000,396,322],[12,80000,450,72],[11,5000,565,323],[12,25000,567,169],[12,10000,637,226],[14,150000,598,54],[15,1500000,793,41],[14,300000,765,132],[14,500000,804,251],[11,1000000,810,336],[-1,0,0,0],[-1,0,0,0],[-1,0,0,0],[25,1000000,87,137],[24,500000,158,44],[20,750,199,197],[20,1250,179,314],[20,2000,365,347],[20,300,357,265],[24,200000,382,55],[21,5000,436,148],[21,10000,493,286],[21,800000,476,394],[25,3000000,509,44],[21,30000,560,186],[23,320000,632,55],[26,5000000,811,47],[23,100000,736,151],[22,75000,741,249],[22,50000,698,334],[22,500000,807,333],[-1,0,0,0],[-1,0,0,0],[35,4000000,98,49],[34,2500000,91,358],[31,150000,141,195],[31,300000,237,95],[31,50000,202,264],[36,6000000,371,40],[32,10000,395,212],[34,1000000,369,398],[30,100000,460,321],[30,25000,511,398],[30,5000,573,256],[30,1000,704,179],[30,3000,682,343],[33,500000,476,81],[33,1000000,644,52],[33,1500000,588,176],[37,10000000,813,99],[-1,0,0,0],[-1,0,0,0],[-1,0,0,0]];
 const MAP_MOB = {"1":"mushG","2":"frogG","6":"Copper","7":"Iron","10":"Plat","11":"Void","12":"Starfire","13":"branch","14":"beanG","15":"ratB","16":"slimeG","17":"mushR","18":"acorn","19":"snakeG","24":"carrotO","26":"goblinG","27":"plank","28":"frogBIG","30":"acorn","31":"mushW","32":"Godshard","42":"Nothing","51":"jarSand","52":"mimicA","53":"crabcake","54":"FishSmall","55":"FishSmall","57":"coconut","58":"sandcastle","59":"pincermin","60":"potato","61":"FishMed","62":"steak","63":"moonman","64":"sandgiant","65":"snailZ","67":"Bug2","73":"Nothing","101":"sheep","102":"Nothing","103":"flake","104":"stache","105":"bloque","106":"mamoth","107":"snowball","108":"penguin","109":"thermostat","110":"glass","111":"snakeB","112":"speaker","113":"eye","116":"ram","117":"skele2","151":"mushP","152":"w4a2","153":"w4a3","154":"demonP","155":"w4b2","156":"w4b1","157":"w4b3","158":"w4b4","159":"w4b5","160":"w4c1","161":"w4c2","162":"w4c3","163":"w4c4","166":"riftAll","201":"w5a1","202":"w5a2","203":"w5a3","204":"w5a4","205":"w5a5","206":"w5b1","207":"w5b2","208":"w5b3","209":"w5b4","210":"w5b5","211":"w5b6","212":"w5c1","213":"w5c2","251":"w6a1","252":"w6a2","253":"w6a3","254":"w6a4","255":"w6a5","256":"w6b1","257":"w6b2","258":"w6b3","259":"w6b4","260":"w6c1","261":"w6c2","262":"w6d1","263":"w6d2","264":"w6d3","301":"w7a1","302":"w7a2","303":"w7a3","304":"w7a4","305":"w7a5","307":"w7a7","308":"w7a8","309":"w7a9","310":"w7a10","311":"w7a11","312":"w7a12","315":"w7b1","316":"w7b2","317":"w7b3","318":"w7b4","319":"w7b5","320":"w7b6","321":"w7b7","322":"w7b8","323":"w7b9","324":"w7b10","325":"w7b11","326":"w7b12"};
 // Compass: price, growth, dust, max
 const COMP = [[2,1.1,0,1],[30,3.1,0,24],[8,1.1,0,1],[14,1.1,0,1],[20,1.1,0,1],[50,1.1,0,1],[8,28,1,0],[8,9.6,1,25],[8,1.6,0,50],[8,1.1,2,0],[8,1.08,1,0],[8,1.9,2,25],[40,1.1,1,1],[2,2.9,0,31],[4,1.12,0,0],[8,1.15,1,0],[8,1.7,0,25],[5,1.07,0,0],[8,1.25,0,0],[8,1.085,1,0],[8,1.35,1,0],[8,1.75,1,0],[8,1.1,2,0],[8,1.1,3,0],[8,1.15,3,0],[8,1.13,3,0],[8,1.35,4,0],[4,3,0,26],[8,1.08,0,0],[8,1.1,0,0],[8,1.1,0,0],[8,1.25,0,0],[8,1.3,1,100],[8,1.2,2,0],[8,1.42,1,0],[8,1.15,0,0],[8,1.75,3,0],[8,1.6,2,30],[8,1.4,1,0],[8,1.9,4,0],[8,2.8,0,38],[8,1.07,0,0],[8,1.4,0,0],[8,1.1,0,200],[95,20,0,0],[8,1.1,1,0],[8,1.22,1,0],[80,1.1,1,1],[8,1.06,2,0],[8,1.05,1,0],[8,1.18,1,0],[8,1.04,3,0],[8,2.1,2,25],[8,1.95,2,20],[8,1.65,3,0],[8,1.3,2,0],[8,1.16,2,200],[8,1.4,4,0],[2800,1.1,3,1],[8,1.32,4,0],[8,1.1,0,0],[8,1.1,0,0],[8,1.21,0,0],[8,1.1,0,0],[8,1.1,0,0],[8,1.1,0,0],[8,3.5,1,0],[8,2.1,1,0],[8,1.1,1,0],[8,1.5,0,0],[8,5.1,1,0],[8,1.1,0,0],[8,1.1,1,0],[8,1.3,1,0],[8,1.2,0,0],[8,1.25,1,0],[8,37,1,0],[8,1.45,0,0],[8,1.25,0,0],[8,1.1,2,0],[8,4.65,1,0],[8,1.1,2,0],[8,1.12,2,0],[8,1.1,1,0],[8,1.25,2,0],[8,1.1,2,0],[8,1.1,2,0],[8,1.1,0,0],[8,1.5,1,0],[8,1.1,3,0],[8,1.1,1,0],[8,1.1,3,0],[8,1.1,0,0],[8,1.1,2,0],[8,1.1,3,0],[8,1.1,3,0],[8,1.1,1,0],[8,1.1,0,0],[8,1.1,2,0],[8,1.1,3,0],[8,1.1,4,0],[8,1.1,4,0],[8,1.1,4,0],[8,1.1,4,0],[8,1.1,4,0],[8,1.1,4,0],[8,1.1,0,0],[8,1.1,1,0],[8,1.1,3,0],[8,1.1,3,0],[8,1.1,2,0],[8,1.1,4,0],[8,1.1,4,0],[8,1.1,2,0],[8,1.1,2,0],[8,1.1,3,0],[8,1.1,2,0],[8,1.1,3,0],[8,1.1,1,0],[8,1.04,0,0],[8,1.03,0,0],[8,1.06,1,0],[8,1.04,0,0],[8,1.05,0,0],[8,1.04,0,0],[8,1.05,1,0],[1,1.04,4,0],[8,1.09,2,0],[8,1.07,2,0],[8,1.07,1,0],[8,1.08,2,0],[8,1.09,3,0],[8,1.1,3,0],[8,1.08,2,0],[8,1.06,1,0],[8,1.1,3,0],[8,1.1,4,0],[8,1.05,0,0],[8,1.08,1,0],[8,1.1,0,0],[8,1.1,1,0],[8,1.06,0,0],[8,1.1,1,0],[8,1.1,4,0],[8,1.09,2,0],[8,1.1,1,0],[8,1.1,2,0],[8,1.1,3,0],[8,1.1,3,0],[8,1.1,3,0],[8,1.1,3,0],[8,1.1,1,0],[8,1.1,1,0],[8,1.1,2,0],[8,1.1,1,0],[8,1.1,1,0],[8,1.1,2,0],[8,1.1,2,0],[8,1.1,2,0],[8,1.1,3,0],[8,1.1,3,0],[8,1.1,3,0],[8,1.1,3,0],[8,1.1,2,0],[8,1.1,2,0],[8,1.1,3,0],[8,1.1,3,0],[8,1.1,3,0],[8,1.1,4,0],[8,1.1,4,0],[2,1.1,0,1],[5000,1.1,0,1],[20000,1.1,0,1]];
@@ -81,7 +82,7 @@ const wayTo = (x, on, ok) => {
   return null;
 };
 const bestMap = (on, type, t, q) => MAPS.filter((m) => on.has(m[0]) && t(m[2]) === type).sort((a, b) => q(b[2]) - q(a[2]))[0] || null;
-// List prices: account discounts scale every node alike.
+// List prices: treeCut() turns them into the price of the game.
 const gPrice = (i, lv) => 3 * Math.pow(1.05, i) * (lv + (GRIM[i][0] + lv) * Math.pow(GRIM[i][1] + 0.01, lv));
 const tPrice = (i, lv) => 3 * Math.pow(1.04, i) * (lv + (TESS[i][0] + lv) * Math.pow(TESS[i][1] + 0.01, lv));
 const sumCost = (f, i, a, b) => { let t = 0; for (let l = a; l < b && l < a + 500; l++) t += f(i, l); return t; };
@@ -174,7 +175,7 @@ const lockOr = (open, build, text = 'This system has no progress in the save yet
 
 // ---- spelunking
 const spLv = (x, i) => x.num(sp(x, 5)[i], -1);
-const shopCost = (x, i) => { const [x1, x2, , , c, r] = SHOP[i], lv = Math.max(0, spLv(x, i)); return 0.25 * (10 + lv) * x1 * 9.5 ** c * 6.3 ** r * (i >= 52 ? 1e7 : 1) * (i >= 66 ? 1e9 : 1) * x2 ** lv + lv * lv + 5 * lv; };
+const shopCost = (x, i) => { const [x1, x2, , , c, r] = SHOP[i], lv = spLv(x, i), l = Math.max(0, lv), base = spelunkCut(x, madeSushi(x)) * (10 + l) * x1 * 9.5 ** c * 6.3 ** r * (i >= 52 ? 1e7 : 1) * (i >= 66 ? 1e9 : 1); return lv < 0 ? base : 0.25 * base * x2 ** l + l * l + 5 * l; };
 const shopName = (x, i) => x.w.node('spelunkupgrade:SpelunkUpg' + i)?.n || x.C.spelunkShop?.[i]?.name || `Upgrade ${i + 1}`;
 const bossNext = (x) => CAVE.findIndex((_, i) => !(x.num(sp(x, 0)[i]) > 0));
 const found = (x) => new Set(sp(x, 6).map(String));
@@ -211,7 +212,7 @@ const spelunk = {
         { label: 'Total Spelunking LV', value: x.sum(st.map((q) => q.sl)) }, { label: 'Page reads left today', value: reads(x), sub: `of ${readCap(x)} a day`, tone: reads(x) ? 'good' : '' }, { label: 'Stamina Batteries', value: x.own('Quest108').total, id: 'item:Quest108', icon: 'Quest108' }] }];
       if (k >= 0) out.push({ type: 'steps', title: `Route to ${c[1]}`, note: `Reward: ${c[5]}.`, items: [
         { title: 'Read Chapter Two pages for POW', state: pow >= 1000 ? 'done' : x.own('Spelunking1').total >= 1e4 ? 'ready' : 'next', text: `POW bonus LV ${pow}, now ${chText(CH[1][2][2], pow)}, cap 5x. It needs 10,000 pages in one stack; you hold ${f(x, x.own('Spelunking1').total)}. Park characters in Decaying Crevasse at Barnacle Curb to farm them.`, items: ['Spelunking1'] },
-        { title: 'Level the first shop column', state: 'next', text: cheap ? `Cheapest now: ${cheap[0]}, ${f(x, cheap[1])} amber at list price. Keep the four prices level.` : 'Unlock it in the Spelunk Shop.' },
+        { title: 'Level the first shop column', state: 'next', text: cheap ? `Cheapest now: ${cheap[0]}, ${f(x, cheap[1])} amber. Keep the four prices level.` : 'Unlock it in the Spelunk Shop.' },
         { title: 'Put W7 merits into Spelunking POW', state: merit >= 15 ? 'done' : 'open', text: `${merit} of 15 bought at the Task Board, +15% each in its own multiplier. Max stamina merit: ${x.num(x.s.TaskZZ2?.[6]?.[2])} of 5.` },
         { title: 'Fill the crew', state: 'open', text: `Most stamina at save time: ${crew.slice(0, 3).map((q) => `${q.name} ${Math.floor(q.st)}`).join(', ')}. Guides list about ${f(x, c[3])} stamina for this boss.`, items: ['Quest108'] },
         { title: `Fight ${c[1]} in ${c[0]}`, state: 'open', text: `It waits at depth ${c[4]}; your best there is ${x.num(depths[k])}. Guides try it from about ${f(x, c[2])} POW; its own requirement is ${f(x, BOSS_POW[k])}.` },
@@ -272,23 +273,23 @@ const shop = {
   summary(x) {
     if (!spOpen(x)) return { headline: 'Not open yet', sub: 'Start Spelunking first', locked: true };
     const amber = x.num(sp(x, 4)[0]), l = SHOP.map((_, i) => i).filter((i) => i !== 30 && spLv(x, i) >= 0 && !(SHOP[i][2] && spLv(x, i) >= SHOP[i][2]) && shopCost(x, i) <= amber);
-    return { headline: `${f(x, amber)} amber`, sub: l.length ? `${plural(l.length, 'upgrade')} affordable at list price` : 'Save for the next level', cur: SHOP.filter((_, i) => spLv(x, i) >= 0).length, goal: SHOP.length };
+    return { headline: `${f(x, amber)} amber`, sub: l.length ? `${plural(l.length, 'upgrade')} affordable now` : 'Save for the next level', cur: SHOP.filter((_, i) => spLv(x, i) >= 0).length, goal: SHOP.length };
   },
   build(x) {
     return { blocks: lockOr(spOpen(x), () => {
       const amber = x.num(sp(x, 4)[0]);
       const all = SHOP.map((q, i) => { const lv = spLv(x, i), max = q[2]; return { i, q, lv, max, name: shopName(x, i), cost: shopCost(x, i), done: max > 0 && lv >= max }; }).filter((u) => u.i !== 30);
       const state = (u) => (u.lv < 0 ? (spLv(x, u.q[3]) >= 1 ? 'next' : 'locked') : u.done ? 'done' : u.cost <= amber ? 'ready' : 'open');
-      const tile = (u) => ({ id: 'spelunkupgrade:SpelunkUpg' + u.i, icon: SHOP_ICON[u.q[4]], name: u.name, top: u.lv < 0 ? 'locked' : u.max ? `${u.lv}/${u.max}` : `LV ${u.lv}`, bottom: u.done ? 'max' : f(x, u.cost), state: state(u), note: `${SHOP_GROUP[u.q[4]]} column. List price ${f(x, u.cost)}, discounts make it cheaper` });
+      const tile = (u) => ({ id: 'spelunkupgrade:SpelunkUpg' + u.i, icon: SHOP_ICON[u.q[4]], name: u.name, top: u.lv < 0 ? 'locked' : u.max ? `${u.lv}/${u.max}` : `LV ${u.lv}`, bottom: u.done ? 'max' : f(x, u.cost), state: state(u), note: `${SHOP_GROUP[u.q[4]]} column. ${u.lv < 0 ? 'Opens for' : 'Next level costs'} ${f(x, u.cost)}` });
       const best = all.filter((u) => u.lv >= 0 && !u.done).sort((a, b) => a.cost - b.cost), wait = all.filter((u) => u.lv < 0 && spLv(x, u.q[3]) >= 1);
       const cells = Array(88).fill(null);
-      all.forEach((u) => { const [, , , , c, r] = u.q; cells[r * 22 + c] = { id: 'spelunkupgrade:SpelunkUpg' + u.i, name: u.name, icon: SHOP_ICON[c], text: u.lv < 0 ? '-' : u.done ? 'max' : String(u.lv), state: state(u), note: `${SHOP_GROUP[c]}. ${u.lv < 0 ? `Needs ${shopName(x, u.q[3])}` : `Next ${f(x, u.cost)} at list price`}` }; });
+      all.forEach((u) => { const [, , , , c, r] = u.q; cells[r * 22 + c] = { id: 'spelunkupgrade:SpelunkUpg' + u.i, name: u.name, icon: SHOP_ICON[c], text: u.lv < 0 ? '-' : u.done ? 'max' : String(u.lv), state: state(u), note: `${SHOP_GROUP[c]}. ${u.lv < 0 ? `Needs ${shopName(x, u.q[3])}` : `Next ${f(x, u.cost)} `}` }; });
       return [
         { type: 'stats', items: [{ label: 'Amber held', value: amber, icon: 'ClassIcons60' }, { label: 'Shop levels', value: x.sum(sp(x, 5).map((v) => Math.max(0, x.num(v)))) }, { label: 'Elixir types', value: `${Math.min(12, 1 + Math.max(0, spLv(x, 23)))} / 12` }, { label: 'Prisma Bubbles found', value: x.num(sp(x, 4)[4]), icon: 'aUpgradesP1' }, { label: 'Exalted fragments', value: x.num(sp(x, 4)[3]) }] },
         { type: 'tiles', title: 'POW, cheapest first', size: 'm', items: best.filter((u) => [0, 4, 10].includes(u.q[4]) || [46, 54].includes(u.i)).map(tile) },
         { type: 'tiles', title: 'Amber, cheapest first', size: 'm', items: best.filter((u) => [2, 6, 11].includes(u.q[4]) || [13, 35, 42, 44, 51, 60, 66].includes(u.i)).map(tile) },
-        { type: 'tiles', title: 'Next to open', size: 'm', note: 'The upgrade each one needs already has a level, so look for it in the shop now. Bottom: its first level at list price.', items: wait.map(tile) },
-        { type: 'tiles', title: 'Everything else you can pay for', size: 'm', note: 'At list price, cheapest first.', items: best.filter((u) => u.cost <= amber && ![0, 2, 4, 6, 10, 11].includes(u.q[4]) && ![13, 35, 42, 44, 51, 60, 66, 46, 54].includes(u.i)).slice(0, 20).map(tile) },
+        { type: 'tiles', title: 'Next to open', size: 'm', note: 'The upgrade each one needs already has a level, so look for it in the shop now. Bottom: the price of its first level.', items: wait.map(tile) },
+        { type: 'tiles', title: 'Everything else you can pay for', size: 'm', note: 'Cheapest first.', items: best.filter((u) => u.cost <= amber && ![0, 2, 4, 6, 10, 11].includes(u.q[4]) && ![13, 35, 42, 44, 51, 60, 66, 46, 54].includes(u.i)).slice(0, 20).map(tile) },
         { type: 'grid', title: 'Whole shop', note: 'Columns run left to right as in the game. A dash is still locked.', cols: 22, cells },
         { type: 'tiles', title: 'Elixirs', size: 'm', note: `Belt now: ${sp(x, 7).map((v) => x.num(v, -1)).filter((v) => v >= 0).map((v) => ELIXIR[v]?.[0]).filter(Boolean).join(', ') || 'empty'}.`, items: ELIXIR.map((e, i) => { const n = sp(x, 7).filter((v) => x.num(v, -1) === i).length; return { icon: 'PureWater', name: e[0], top: n ? `x${n}` : '', state: n ? 'done' : i <= spLv(x, 23) ? 'open' : 'locked', note: e[1] }; }) },
       ];
@@ -385,7 +386,7 @@ const armName = (x, i) => x.C.armory?.[i]?.name || `Upgrade ${i}`;
 const armLv = (x, i) => x.num(rg(x, 2)[i]);
 // Shelves open by count: the n-th smallest threshold opens the n-th shelf.
 const shelfNeeds = (x) => x.list(x.C.armory).map((a) => x.num(a.unlock)).sort((a, b) => a - b);
-const armCost = (x, slot) => { const id = SHELVES[slot], lv = armLv(x, id), [b, g] = ARM[id]; return id === 46 && lv < 3 ? 2 : id === 58 && lv < 1 ? 3 : 25 * 1.24 ** slot * (3 + 5 * slot) * b * g ** lv; };
+const armCost = (x, slot) => { const id = SHELVES[slot], lv = armLv(x, id), [b, g] = ARM[id]; return id === 46 && lv < 3 ? 2 : id === 58 && lv < 1 ? 3 : armoryCut(x, SHELVES.indexOf(slot)) * 25 * 1.24 ** slot * (3 + 5 * slot) * b * g ** lv; };
 const resName = (k) => `W${Math.floor(k / 10) + 1} resource ${(k % 10) + 1}`;
 const rankOf = (e) => { let r = 0; while (r < 500 && e >= (10 + 5 * r) * 1.3 ** r) r++; return r; };
 const postKills = (x, m) => { const w = Math.floor(m / 50); return POST_KILLS[m] ?? 3 * (25 + 5 * m + x.num(x.list(x.C.mapPortals?.[m])[0]) * (1.3 - 0.01 * w) ** (0.2 * (m - 50 * w)) * 4 ** w * (1 + 29 * Math.min(1, w))); };
@@ -462,11 +463,12 @@ const armory = {
     return { blocks: lockOr(postOpen(x), () => {
       const t = armTotal(x), n = shelfNeeds(x), open = n.filter((v) => v <= t).length;
       const all = SHELVES.map((id, slot) => { const a = x.C.armory?.[id] || {}, lv = armLv(x, id), max = x.num(a.max), kind = ARM[id][2], cost = armCost(x, slot), held = x.num(rg(x, 1)[kind]); return { id, slot, name: armName(x, id), lv, max, cost, held, kind, ok: slot < open, done: lv >= max, desc: clean(String(a.desc || '').replace(/@/g, ' ')).slice(0, 130) }; });
-      const tile = (u) => ({ id: 'armoryupgrade:ArmoryUpg' + u.id, icon: 'TalentBook' + (1 + (Math.floor(u.kind / 10) % 5)), name: u.name, top: u.max < 999 ? `${u.lv}/${u.max}` : `LV ${u.lv}`, bottom: !u.ok ? `at ${n[u.slot]}` : u.done ? 'max' : f(x, u.cost), state: !u.ok ? 'locked' : u.done ? 'done' : u.cost <= u.held ? 'ready' : 'open', note: u.ok && !u.done ? `${resName(u.kind)}: ${f(x, u.held)} held. List price ${f(x, u.cost)}` : u.desc });
+      const tile = (u) => ({ id: 'armoryupgrade:ArmoryUpg' + u.id, icon: 'TalentBook' + (1 + (Math.floor(u.kind / 10) % 5)), name: u.name, top: u.max < 999 ? `${u.lv}/${u.max}` : `LV ${u.lv}`, bottom: !u.ok ? `at ${n[u.slot]}` : u.done ? 'max' : f(x, u.cost), state: !u.ok ? 'locked' : u.done ? 'done' : u.cost <= u.held ? 'ready' : 'open', note: u.ok && !u.done ? `${resName(u.kind)}: ${f(x, u.held)} held. Next level costs ${f(x, u.cost)}` : u.desc });
       const buy = all.filter((u) => u.ok && !u.done).sort((a, b) => a.cost / Math.max(1, a.held) - b.cost / Math.max(1, b.held));
       const short = buy.filter((u) => u.cost > u.held).slice(0, 6);
       return [
-        { type: 'stats', items: [{ label: 'Total levels', value: t, tone: 'gold' }, { label: 'Shelves open', value: `${open} / ${SHELVES.length}` }, { label: 'Affordable now', value: buy.filter((u) => u.cost <= u.held).length, tone: 'good', sub: 'at list price' }] },
+        { type: 'stats', items: [{ label: 'Total levels', value: t, tone: 'gold' }, { label: 'Shelves open', value: `${open} / ${SHELVES.length}` }, { label: 'Affordable now', value: buy.filter((u) => u.cost <= u.held).length, tone: 'good', sub: 'at your price' }] },
+        { type: 'steps', title: 'Do next', items: [spreeStep(x, 'royal-armory')].filter(Boolean) },
         { type: 'track', title: 'Next shelves', cur: t, unit: 'total levels', marks: SHELVES.slice(open, open + 6).map((id, k) => ({ at: n[open + k], label: armName(x, id) })) },
         { type: 'tiles', title: 'Buy now', size: 'm', note: 'Cheapest against what you hold. Discounts make them cheaper still.', items: buy.filter((u) => u.cost <= u.held).slice(0, 18).map(tile) },
         { type: 'bars', title: 'Blocked by a resource', note: 'Point outposts at nodes of these resources.', items: short.map((u) => ({ icon: 'Marble', label: `${u.name}: ${resName(u.kind)}`, cur: Math.floor(u.held), goal: Math.ceil(u.cost) })) },
@@ -841,8 +843,8 @@ const bubba = {
 // ---- master classes
 const G = { id: 'grimoire', key: 'GrimoireUpg', lv: (x) => x.list(x.s.Grimoire), tab: GRIM, price: gPrice, held: (x, t) => x.num(x.o[330 + t]), real: 52, cur: BONE, word: 'bones' };
 const T = { id: 'tesseract', key: 'ArcaneUpg', lv: (x) => x.list(x.s.Arcane), tab: TESS, price: tPrice, held: (x, t) => x.num(x.o[388 + t]), real: 59, cur: TACH, word: 'tachyons' };
-const mcNodes = (x, k) => { const lv = k.lv(x), total = x.sum(lv); return x.list(x.C[k.id]).slice(0, k.real).map((n, i) => ({ i, n: n.name, d: String(n.desc || ''), lv: x.num(lv[i]), max: n.max, at: x.num(n.unlock), open: total >= x.num(n.unlock), type: k.tab[i][2], cost: k.price(i, x.num(lv[i])), held: k.held(x, k.tab[i][2]) })); };
-const mcGoals = (x, k) => x.list(x.ladder(k.id)?.missing).map((m) => { const n = mcNodes(x, k).find((q) => q.n === m.label); return n && { ...n, goal: m.goal, need: sumCost(k.price, n.i, n.lv, m.goal) }; }).filter(Boolean);
+const mcNodes = (x, k) => { const lv = k.lv(x), total = x.sum(lv); return x.list(x.C[k.id]).slice(0, k.real).map((n, i) => ({ i, n: n.name, d: String(n.desc || ''), lv: x.num(lv[i]), max: n.max, at: x.num(n.unlock), open: total >= x.num(n.unlock), type: k.tab[i][2], cost: treeCut(x) * k.price(i, x.num(lv[i])), held: k.held(x, k.tab[i][2]) })); };
+const mcGoals = (x, k) => x.list(x.ladder(k.id)?.missing).map((m) => { const n = mcNodes(x, k).find((q) => q.n === m.label); return n && { ...n, goal: m.goal, need: treeCut(x) * sumCost(k.price, n.i, n.lv, m.goal) }; }).filter(Boolean);
 // Game descriptions with their number placeholders turned into plain words.
 function clean(t) {
   return String(t || '').split('@')[0].replace(/\ba 1 in [{}$#~] chance/g, 'a small chance').replace(/1 in [{}$#~]/g, 'some')
@@ -883,12 +885,13 @@ const grimoire = {
       return [
         { type: 'stats', items: BONE.map((b, k) => ({ label: b, value: G.held(x, k), icon: 'ClassIcons14', tone: k === want ? 'warn' : '', sub: k === want ? 'farm this now' : '' })).concat([{ label: 'Charred Bones', value: x.own('Quest97').total, id: 'item:Quest97', icon: 'Quest97' }]) },
         { type: 'steps', title: 'Do next', items: [
-          b0 ? { title: `Farm ${BONE[want]}`, state: 'ready', text: `${need ? `${need.n} ${need.lv} to ${need.goal} lists at ${f(x, need.need)}, you hold ${f(x, need.held)}.` : 'Your scarcest bone.'} Best map reached: ${mobNm(x, b0[1])} at ${mapNm(x, b0[0])}, or a weaker one below if kills are slow.${who.length ? ` With ${who.map((c) => c.name).join(' or ')}.` : ''}` } : null,
-          ...goals.map((n) => ({ title: `${n.n}: ${n.lv} to ${n.goal}`, state: !n.open ? 'locked' : n.need <= n.held ? 'ready' : 'next', text: `${n.open ? '' : `Opens at ${f(x, n.at)} total levels. `}Lists at ${f(x, n.need)} ${BONE[n.type]}, you hold ${f(x, n.held)}.` })),
+          spreeStep(x, 'grimoire'),
+          b0 ? { title: `Farm ${BONE[want]}`, state: 'ready', text: `${need ? `${need.n} ${need.lv} to ${need.goal} costs ${f(x, need.need)}, you hold ${f(x, need.held)}.` : 'Your scarcest bone.'} Best map reached: ${mobNm(x, b0[1])} at ${mapNm(x, b0[0])}, or a weaker one below if kills are slow.${who.length ? ` With ${who.map((c) => c.name).join(' or ')}.` : ''}` } : null,
+          ...goals.map((n) => ({ title: `${n.n}: ${n.lv} to ${n.goal}`, state: !n.open ? 'locked' : n.need <= n.held ? 'ready' : 'next', text: `${n.open ? '' : `Opens at ${f(x, n.at)} total levels. `}Costs ${f(x, n.need)} ${BONE[n.type]}, you hold ${f(x, n.held)}.` })),
           x.own('Quest97').total ? { title: `Use ${f(x, x.own('Quest97').total)} Charred Bones`, state: 'open', text: 'Stand on your best bone map, run one gravestone cycle, then hold down on them.', items: ['Quest97'] } : { title: 'Collect Charred Fragments', state: 'open', text: `${f(x, x.own('Quest98').total)} of 1,000 for AFK bones, if that is still locked.`, items: ['Quest98'] }] },
         track(x, G),
         { type: 'places', title: 'Best maps you can reach, per bone', note: 'Number: base bones per kill before bonuses. Your first choice is the top one you kill fast.', items: best.flatMap((l, k) => l.map((m, n) => ({ map: m[0], id: mobId(m[1]), state: k === want && !n ? 'ready' : k === want ? 'next' : 'open', req: `${BONE[k]}, ${f(x, boneQty(m[2]))} per kill` }))) },
-        { type: 'tiles', title: 'Buy now', size: 'm', note: 'Goal nodes first, then cheapest. Bones a goal still needs are kept back. List prices.', items: buy.slice(0, 16).map(tile) },
+        { type: 'tiles', title: 'Buy now', size: 'm', note: 'Goal nodes first, then cheapest. Bones a goal still needs are kept back. Prices include your discounts.', items: buy.slice(0, 16).map(tile) },
         { type: 'tiles', title: 'Nodes that help the whole account', size: 'm', items: nodes.filter((n) => GRIM_ACC.includes(n.i)).map(tile) },
         { type: 'tiles', title: 'All nodes', size: 's', items: nodes.map(tile) },
       ];
@@ -927,14 +930,15 @@ const tesseract = {
       return [
         { type: 'stats', items: TACH.map((c, k) => ({ label: c, value: T.held(x, k), icon: 'ClassIcons40', tone: lack.includes(k) ? 'warn' : '', sub: best[k].length ? (lack.includes(k) ? 'a goal needs it' : '') : 'no map opened' })) },
         { type: 'steps', title: 'Do next', items: [
+          spreeStep(x, 'tesseract'),
           gate ? { title: `Open the portal at ${mapNm(x, gate.w.from)}`, state: 'ready', text: `${ask(gate.w.from) === 'town portal' ? 'Walk through in Arcanist Form' : `Needs ${ask(gate.w.from)}`}. It leads toward ${mapNm(x, gate.w.to)}, your nearest ${TACH[gate.t]} map, ${plural(gate.w.hops, 'portal')} away.${who.length ? ` With ${who.map((c) => c.name).join(' or ')}.` : ''}` } : null,
-          farm ? { title: `Farm ${TACH[farm.type]} for ${farm.n}`, state: gate ? 'next' : 'ready', text: `${farm.lv} to ${farm.goal} lists at ${f(x, farm.need)}, you hold ${f(x, farm.held)}. Best opened map: ${mobNm(x, best[farm.type][0][1])} at ${mapNm(x, best[farm.type][0][0])}.` } : null,
-          ...goals.filter((n) => n.open && n.need <= n.held).map((n) => ({ title: `Buy ${n.n} to ${n.goal}`, state: 'ready', text: `${f(x, n.need)} ${TACH[n.type]} at list price, you hold ${f(x, n.held)}.` })),
+          farm ? { title: `Farm ${TACH[farm.type]} for ${farm.n}`, state: gate ? 'next' : 'ready', text: `${farm.lv} to ${farm.goal} costs ${f(x, farm.need)}, you hold ${f(x, farm.held)}. Best opened map: ${mobNm(x, best[farm.type][0][1])} at ${mapNm(x, best[farm.type][0][0])}.` } : null,
+          ...goals.filter((n) => n.open && n.need <= n.held).map((n) => ({ title: `Buy ${n.n} to ${n.goal}`, state: 'ready', text: `${f(x, n.need)} ${TACH[n.type]} in all, you hold ${f(x, n.held)}.` })),
           { title: x.own('Quest101').total ? `Use ${f(x, x.own('Quest101').total)} Arcane Rocks` : 'Collect Arcane Fragments', state: 'open', text: x.own('Quest101').total ? 'Only on your best tachyon map and loadout.' : `${f(x, x.own('Quest107').total)} of 1,000 held, if AFK tachyons are still locked.`, items: [x.own('Quest101').total ? 'Quest101' : 'Quest107'] }] },
         track(x, T),
         { type: 'places', title: 'Best opened map per colour', note: 'Number: base tachyons per kill. If it is too tough, use the weaker one under it.', items: best.flatMap((l, k) => l.map((m, n) => ({ map: m[0], id: mobId(m[1]), state: lack.includes(k) && !n ? 'ready' : 'open', req: `${TACH[k]}, ${f(x, tachQty(m[2]))} per kill` }))) },
         { type: 'places', title: 'Portals you can open next', note: 'Stand on the map in Arcanist Form and finish the kills inside the timer.', items: front.map((q) => { const t = TOWN[q.to] ? TOWN[q.to][1] : q.to, m = MAP.get(t); return { map: q.m, id: mobId(MAP.get(q.m)?.[1]), name: TOWN[q.m] ? mapNm(x, q.m) : undefined, state: gate && q.m === gate.w.from ? 'ready' : 'next', req: ask(q.m), note: m ? `Leads to ${mapNm(x, t)}: ${TACH[tachType(m[2])]}, ${f(x, tachQty(m[2]))} per kill` : `Leads to ${mapNm(x, q.to)}` }; }).slice(0, 12) },
-        { type: 'tiles', title: 'Buy now', size: 'm', note: 'Goal nodes first, then cheapest. Colours a goal still needs are kept back. List prices.', items: buy.slice(0, 16).map(tile) },
+        { type: 'tiles', title: 'Buy now', size: 'm', note: 'Goal nodes first, then cheapest. Colours a goal still needs are kept back. Prices include your discounts.', items: buy.slice(0, 16).map(tile) },
         { type: 'tiles', title: 'All nodes', size: 'm', items: nodes.map(tile) },
       ];
     }, MC_LOCK.tesseract) };
@@ -946,7 +950,7 @@ const cLv = (x, i) => x.num(x.s.Compass?.[0]?.[i]);
 const cHeld = (x, k) => x.num(x.o[357 + k]);
 const cNodes = (x) => COMP_PATH.flatMap(([path, root, l]) => {
   const open = cLv(x, root);
-  return [{ path, i: root, at: 0, pos: 0, ok: true }, ...l.map((i, n) => ({ path, i, at: n + 1, pos: n, ok: n + 1 <= open }))].map((u) => { const [a, g, , max] = COMP[u.i], lv = cLv(x, u.i), type = +(CDUST[u.i] || 0); return { ...u, root: u.i === root, n: x.C.compass?.[u.i]?.name || `Node ${u.i}`, d: String(x.C.compass?.[u.i]?.desc || ''), lv, max: max || 0, type, cost: 3.1 * a * (u.i === root ? 1 : Math.max(1, (3.69 - l.length / 27) ** u.pos)) * g ** lv, held: cHeld(x, type) }; });
+  return [{ path, i: root, at: 0, pos: 0, ok: true }, ...l.map((i, n) => ({ path, i, at: n + 1, pos: n, ok: n + 1 <= open }))].map((u) => { const [a, g, , max] = COMP[u.i], lv = cLv(x, u.i), type = +(CDUST[u.i] || 0); return { ...u, root: u.i === root, n: x.C.compass?.[u.i]?.name || `Node ${u.i}`, d: String(x.C.compass?.[u.i]?.desc || ''), lv, max: max || 0, type, cost: compassPrice(x, u.i, 3.1 * a * (u.i === root ? 1 : Math.max(1, (3.69 - l.length / 27) ** u.pos)) * g ** lv, lv, u.i === root), held: cHeld(x, type) }; });
 });
 const PATH_ICON = { Elemental: 'EquipmentBowsTempest1', Fighter: 'ClassIcons6', Survival: 'FoodHealth1', Nomadic: 'ClassIcons1' };
 const compTile = (x) => (n) => ({ id: 'compassupgrade:CompassUpg' + n.i, icon: PATH_ICON[n.path], name: n.n, top: n.max ? `${n.lv}/${n.max}` : `LV ${n.lv}`, bottom: !n.ok ? `path ${n.at}` : n.max && n.lv >= n.max ? 'max' : f(x, n.cost), state: !n.ok ? 'locked' : n.max && n.lv >= n.max ? 'done' : n.cost <= n.held ? 'ready' : 'open', note: n.ok ? `${DUST[n.type]}. ${clean(n.d)}` : `Opens at ${n.path} Path LV ${n.at}` });
@@ -976,13 +980,14 @@ const compass = {
       return [
         { type: 'stats', items: DUST.map((d, k) => ({ label: d, value: cHeld(x, k), icon: 'ClassIcons29', sub: k === 4 ? (cLv(x, 33) ? '' : 'needs Novadust Discovery') : !best[k]?.length ? 'no map opened' : k === weak ? 'lowest' : '' })).concat([{ label: 'Aethermoons', value: moons, id: 'item:Quest96', icon: 'Quest96' }]) },
         { type: 'steps', title: 'Do next', items: [
+          spreeStep(x, 'compass'),
           good ? { title: `Open the portal at ${mapNm(x, good.m)}`, state: 'ready', text: `${f(x, good.cost)} ${DUST[good.k]}, you hold ${f(x, cHeld(x, good.k))}. It leads to ${mapNm(x, good.t)}: ${DUST[good.mk]} at ${f(x, good.mq)} per kill, ${best[good.mk]?.length ? `${good.gain.toFixed(1)}x your best opened map` : `your first ${DUST[good.mk]} map`}.` } : null,
           b0 ? { title: `Farm ${DUST[weak]} overnight`, state: good ? 'next' : 'ready', text: `${mobNm(x, b0[1])} at ${mapNm(x, b0[0])}, ${f(x, dustQty(b0[2]))} base per kill.${who.length ? ` With ${who.map((c) => c.name).join(' or ')}.` : ''}` } : null,
           moons ? { title: `Use ${f(x, moons)} Aethermoons`, state: 'open', text: 'Only on your best dust map and loadout: each pays one hour at the AFK Info rate.', items: ['Quest96'] } : { title: 'Collect Aether Fragments', state: 'open', text: `${f(x, x.own('Quest100').total)} of 1,000 for AFK dust, if that is still locked.`, items: ['Quest100'] },
-          buy[0] ? { title: `Buy ${buy[0].n}`, state: 'ready', text: `${plural(buy.length, 'node')} affordable at list price. The cheapest takes ${f(x, buy[0].cost)} ${DUST[buy[0].type]}.` } : null] },
+          buy[0] ? { title: `Buy ${buy[0].n}`, state: 'ready', text: `${plural(buy.length, 'node')} affordable now. The cheapest takes ${f(x, buy[0].cost)} ${DUST[buy[0].type]}.` } : null] },
         { type: 'places', title: 'Best opened map per dust', note: 'Number: base dust per kill.', items: best.flatMap((l, k) => l.map((m, n) => ({ map: m[0], id: mobId(m[1]), state: !n ? (k === weak ? 'ready' : 'next') : 'open', req: `${DUST[k]}, ${f(x, dustQty(m[2]))} per kill` }))) },
         { type: 'places', title: 'Portals you can open next', items: up.slice(0, 12).map((q) => ({ map: q.m, id: mobId(MAP.get(q.m)?.[1]), name: TOWN[q.m] ? mapNm(x, q.m) : undefined, state: q.cost <= cHeld(x, q.k) ? 'ready' : 'next', req: `${f(x, q.cost)} ${DUST[q.k]}, you hold ${f(x, cHeld(x, q.k))}`, note: q.mq ? `Leads to ${mapNm(x, q.t)}: ${DUST[q.mk]}, ${f(x, q.mq)} per kill` : `Leads to ${mapNm(x, q.to)}` })) },
-        { type: 'tiles', title: 'Buy now', size: 'm', note: 'Cheapest against the dust you hold. List prices, account discounts make them cheaper.', items: buy.slice(0, 18).map(tile) },
+        { type: 'tiles', title: 'Buy now', size: 'm', note: 'Cheapest against the dust you hold. Prices include your discounts.', items: buy.slice(0, 18).map(tile) },
         { type: 'bars', title: 'Paths', items: COMP_PATH.map(([n, root]) => ({ icon: PATH_ICON[n], label: `${n} Path`, cur: cLv(x, root), goal: COMP[root][3] || 1, state: cLv(x, root) >= (COMP[root][3] || 1) ? 'done' : 'next' })) },
         ...COMP_PATH.map(([p]) => ({ type: 'tiles', title: `${p} Path`, size: 's', items: nodes.filter((n) => n.path === p).map(tile) })),
       ];
@@ -990,6 +995,34 @@ const compass = {
   },
   sources: ['https://gameslikefinder.com/article/idleon-wind-walker-build-guide/', 'IdleOn Toolbox compass data'],
 };
+
+// The daily sale of the Legend talent spent well: goal nodes first, then nodes the whole account feels, one level at a time.
+export function spreePlan(x) {
+  const s = spree(x); if (!s.left) return { ...s, list: [], used: 0 };
+  const cand = [], add = (tree, page, n, price, held, rank, key) => cand.push({ tree, page, name: n.n || n.name, i: n.i ?? n.id, from: n.lv, to: n.lv, max: n.max || 1e9, goal: n.goal || 0, price, held, rank, key });
+  for (const [k, tree, acc] of [[G, 'Grimoire', new Set(GRIM_ACC)], [T, 'Tesseract', new Set()]]) {
+    if (!(x.sum(k.lv(x)) > 0)) continue;
+    const goals = new Map(mcGoals(x, k).map((g) => [g.i, g.goal]));
+    for (const n of mcNodes(x, k)) if (n.open && n.lv < n.max && (goals.has(n.i) || acc.has(n.i))) add(tree, k.id, { ...n, goal: goals.get(n.i) }, (lv) => treeCut(x) * k.price(n.i, lv), n.held, goals.has(n.i) ? 0 : 1, k.id + n.type);
+  }
+  if (x.sum(x.s.Compass?.[0]) > 0) {
+    const want = new Set(x.list(x.ladder('compass')?.missing).map((m) => m.label));
+    for (const n of cNodes(x)) if (n.ok && !(n.max && n.lv >= n.max) && (want.has(n.n) || (n.path === 'Nomadic' && n.cost > n.held * 0.001))) add('Compass', 'compass', n, (lv) => (n.cost * (COMP[n.i][1]) ** (lv - n.lv)), n.held, want.has(n.n) ? 0 : 1, 'compass' + n.type);
+  }
+  // Royal resources are the scarcest money, and total armory levels open the next world: the cheapest levels go first there.
+  if (postOpen(x)) {
+    const total = armTotal(x), need = shelfNeeds(x), open = need.filter((v) => v <= total).length;
+    SHELVES.slice(0, open).forEach((id, slot) => { const lv = armLv(x, id), kind = ARM[id][2], now = armCost(x, slot); if (lv < x.num(x.C.armory?.[id]?.max)) add('Royal Armory', 'royal-armory', { n: armName(x, id), i: id, lv, max: x.num(x.C.armory[id].max), goal: lv + s.left }, (l) => now * ARM[id][1] ** (l - lv), x.num(rg(x, 1)[kind]), -1, 'armory' + kind); });
+  }
+  const purse = {}, out = []; let left = s.left;
+  for (const c of cand.sort((a, b) => a.rank - b.rank || a.price(a.from) / a.held - b.price(b.from) / b.held)) {
+    purse[c.key] ??= c.held; const top = Math.min(c.max, c.goal || c.from + 8);
+    while (left > 0 && c.to < top && c.price(c.to) * s.cut <= purse[c.key] * (c.rank < 0 ? 1 : 0.5)) { purse[c.key] -= c.price(c.to) * s.cut; c.to++; left--; }
+    if (c.to > c.from) out.push(c);
+  }
+  return { ...s, list: out.map(({ tree, page, name, i, from, to }) => ({ tree, page, name, i, from, to })), used: s.left - left };
+}
+const spreeStep = (x, page) => { const p = spreePlan(x), l = p.list.filter((q) => q.page === page); return p.left ? { title: `Use today's ${plural(p.left, 'cheap upgrade')}`, state: l.length ? 'ready' : 'open', text: `Daily Shopping Spree: the first ${p.all} levels you buy each day in Grimoire, Tesseract, Compass or the Royal Armory cost 80% less.${l.length ? ` Here: ${l.map((q) => `${q.name} ${q.from} to ${q.to}`).join(', ')}.` : ` Better spent today on ${[...new Set(p.list.map((q) => q.tree))].join(' and ') || 'another tree'}.`}` } : null; };
 
 const abHp = (i) => 400 + (123 + 2 * i ** 3.5 + 50 * i * i) * 2.4 ** i;
 const abWeak = (a) => WEAK[a[1] < 50 ? 0 : a[1] < 100 ? 3 : a[1] < 150 ? 2 : a[1] < 200 ? 1 : a[2]];

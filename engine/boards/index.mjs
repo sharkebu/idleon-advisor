@@ -48,7 +48,7 @@ function enrich(bl, x) {
   if (bl.type === 'places') bl.items.forEach((it) => {
     if (it.map == null) return;
     it.place ??= world.WORLD.mapNames[it.map] || ''; it.world ??= world.node('map:' + it.map)?.w ?? (Math.floor(it.map / 50) + 1);
-    it.size = world.WORLD.atlas?.[it.map];
+    it.size = world.WORLD.atlas?.[it.map]; it.spot = world.spot(it.map);
     it.here = x.chars.filter((c) => x.num(x.s[`CurrentMap_${c.i}`], -1) === it.map).map((c) => ({ i: c.i, who: c.name }));
   });
   const n = (bl.items || bl.cells || bl.rows || bl.marks || []).length;

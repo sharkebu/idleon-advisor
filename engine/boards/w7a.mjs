@@ -140,7 +140,7 @@ function know(x) {
   SUSHI_NAMES.forEach((_, i) => { t[KNOW_CAT[i] ?? 0] += knowOne(x, i, lv, d); });
   return t;
 }
-function sushiShop(x) {
+export function sushiShop(x) {
   const lv = su(x, 2), types = sushiTypes(x);
   const off = (types > 44 ? 0.5 : types > 26 ? 0.75 : 1) / (1 + (dbl(x, 52, 36) * x.num(lv[36])) / 100) / (clears(x) > 18 ? 1.25 : 1) / (1 + know(x)[6] / 100);
   return SUSHI_ORDER.map((id, p) => {
@@ -149,7 +149,7 @@ function sushiShop(x) {
     return { id, name, max, cur, cost, req: sushiReq(p), open: true, qty: SUSHI_QTY[id] * cur * dbl(x, 52, id) };
   });
 }
-function jellyShop(x) {
+export function jellyShop(x) {
   const lv = res(x, 17), off = 1 / (1 + (dbl(x, 53, 34) * x.num(lv[34])) / 100);
   return JELLY_ORDER.map((id, p) => {
     const [name, max, exp, dn] = JELLY[id], cur = x.num(lv[id]);
@@ -158,7 +158,7 @@ function jellyShop(x) {
   });
 }
 // Later Minehead prices depend on a server value the save may lack: those have cost null.
-function mineShop(x) {
+export function mineShop(x) {
   const lv = res(x, 8), types = sushiTypes(x), server = x.num(x.s.servervars?.A_MineCost);
   const off = (types > 16 ? 0.5 : types > 1 ? 0.7 : 1) / (1 + (dbl(x, 51, 26) * x.num(lv[26])) / 100);
   return MINE.map(([name, max, exp], i) => {
@@ -229,6 +229,17 @@ const rolls = (x) => {
   const g31 = grid(x, 31), max = 100 + grid(x, 51) + (sushiTypes(x) > 30 ? 1 : 0) + (clears(x) > 12 ? 1 : 0), min = 1 + Math.min(x.num(x.o[514]) * g31, 25 * g31);
   return { max, min, odds: (t) => Math.max(0, Math.min(1, (max - Math.max(t, min) + 1) / Math.max(1, max - min + 1))) };
 };
+// The grid, its shapes and the lenses for the shape calculator. A square is worth covering when its text has a number that grows.
+export function gridData(s, C) {
+  const l = (v) => (Array.isArray(v) ? v : []), n = (v, d = 0) => (Number.isFinite(+v) ? +v : d), R = l(s.Research), lv = Math.max(0, ...Array.from({ length: s.charCount || 0 }, (_, c) => n(s[`Lv0_${c}`]?.[20])));
+  if (lv < 1 || !l(R[0]).length) return null;
+  const x = { C }, sq = {}, lens = l(R[5]), of = (t) => { const o = []; for (let i = 0; i + 3 < lens.length; i += 4) if (n(lens[i + 2], -1) >= 0 && n(lens[i + 3]) === t) o.push(n(lens[i + 2])); return o; };
+  for (const i of Object.keys(GRID_BASE)) { const d = String(C.grid?.[i]?.desc || ''); sq[i] = { n: gname(x, i), at: coord(+i), base: n(GRID_BASE[i]), lv: n(R[0][i]), max: gridMax({ C, num: n }, i), boost: /[{}$^&]/.test(d), d, icon: gpic(x, i) }; }
+  const owner = l(R[1]).map((v) => n(v, -1)), pos = l(R[6]).map((v) => n(v)), used = Math.max(-1, ...owner) + 1;
+  const own = Math.min(10, Math.max(used, [20, 30, 50, 80, 110].filter((v) => lv >= v).length + (n(s.Spelunk?.[0]?.[7]) > 0 && lv >= 20 ? 1 : 0)));
+  const found = l(R[2]).slice(0, openObs(lv)).filter((v) => n(v) >= 1).length, insight = l(R[4]).map((v) => n(v));
+  return { lv, sq, owner, own, turn: lv >= 90, pos: Array.from({ length: 10 }, (_, k) => pos.slice(4 * k, 4 * k + 3)), glass: of(0), kal: of(2), insight, found, levels: insight.slice(0, openObs(lv)).filter((v) => v >= 1).reduce((a, b) => a + b, 0) };
+}
 const START = { type: 'steps', title: 'Start Research', items: [{ title: 'Talk to Toobus Goobus in Shimmerfin Grove', text: 'World 7 opens after the Emperor in World 6. The desk next to him is the Research screen.', state: 'ready' }] };
 
 const researchBoard = {

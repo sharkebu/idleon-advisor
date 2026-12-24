@@ -1,5 +1,8 @@
 // World 1 boards: stamps, statues, vault, smithing, star signs, owl, bribes, and the armor sets made at the anvil.
 // Tables are game data from the reference parsers, never player data.
+import { mainframe } from './w4.mjs';
+import { node } from '../world.mjs';
+import COST from '../stamps.json' with { type: 'json' };
 const VAULT_COST = [[8, 1.025], [14, 1.15], [10, 1.05], [15, 1.2], [25, 1.15], [40, 1.3], [90, 1.18], [777, 1.1], [777, 1.1], [777, 1.1], [170, 7.5], [200, 1.35], [250, 1.08], [300, 1.3], [300, 4.5], [1000, 6], [500, 1.2], [650, 1.28], [700, 1.17], [800, 1.25], [900, 1.1], [400, 1.1], [1150, 1.12], [1200, 1.55], [1300, 1.15], [1500, 1.28], [1600, 1.15], [1800, 1.13], [2000, 1.06], [2100, 1.06], [2200, 1.06], [3000, 1.1], [10000, 1.65], [5000, 4], [8000, 1.35], [15000, 1.5], [3000000, 1.85], [36000, 1.7], [55000, 1.35], [85000, 1.1], [120000, 1.14], [170000, 1.5], [245000, 25], [400000, 1.35], [50000000, 1], [580000, 1.1], [700000, 1.15], [1100000, 2.5], [1500000, 1.65], [2200000, 1.08], [3500000, 1.06], [5500000, 2.1], [100000000, 1], [15000000, 1.08], [25000000, 1.2], [40000000, 1.1], [70000000, 1.15], [112000000, 1.25], [175000000, 1.13], [300000000, 1.1], [600000000, 1.14], [1500000000, 2], [10000000000, 1.33], [25000000000, 1.2], [45000000000, 1.33], [90000000000, 1.23], [150000000000, 1.33], [300000000000, 1.25], [550000000000, 1.22], [850000000000, 1.33], [1200000000000, 4], [4600000000000, 1.33], [7500000000000, 1.35], [9000000000000, 3.15], [15000000000000, 15], [25000000000000, 1.35], [45000000000000, 3.5], [100000000000000, 1.33], [220000000000000, 1.23], [450000000000000, 40], [2000000000000000, 1.5], [6500000000000000, 1.22], [15000000000000000, 1.3], [65000000000000000, 1.2], [300000000000000000, 1.3], [2500000000000000000, 2.5], [40000000000000000000, 4], [200000000000000000000, 1.2], [5e+21, 1.3], [1.5e+22, 3.25]];
 const ZENITH_COST = [[1, 1.14, 250], [2, 6, 5], [5, 1.09, 200], [8, 1.17, 100], [15, 1.5, 25], [50, 1.7, 25], [250, 1.25, 50], [1000, 1.15, 100], [5000, 1.125, 30], [10000, 1.115, 100], [25000, 1.41, 100], [10000000, 1.25, 50]];
 // Practical stamp ceilings from the reference tool.
@@ -230,7 +233,7 @@ const clean = (t) => String(t).replace(/_/g, ' ');
 // an effect line with its number slots taken out, for a tile note
 const tidy = (t) => { const s = String(t).split(/ Total| Current/)[0].replace(/[{}$^~&@]/g, '').replace(/^\s*[+-]?%?x?\s+/, '').replace(/\+ /g, '').replace(/\s+/g, ' ').trim().replace(/[.!]+$/, ''); return s ? s[0].toUpperCase() + s.slice(1) : ''; };
 
-// ---- stamps: cost data sits in the item description (stat, func, x1, x2, levels per raise, material, base, growth, coins, growth, skill, effect)
+// ---- stamps: rule, x1, x2, levels per raise, material, base, growth, coins, growth (tools/build-game.mjs reads them from the game)
 const GROUPS = [['combat', 'A', 'Combat'], ['skills', 'B', 'Skill'], ['misc', 'C', 'Misc']];
 const NOT_AVAILABLE = ['StampA43', 'StampB28', 'StampB29', 'StampB33', 'StampB35', 'StampC13', 'StampC17'];
 const FIND = {
@@ -245,20 +248,39 @@ const FIND = {
 };
 const EXALT = ['Crystallin', 'Multitool Stamp', 'Mason Jar Stamp', 'Golden Apple Stamp', 'Matty Bag Stamp', 'Card Stamp', 'Vendor Stamp', 'Kruker Stamp', 'Summoner Stone Stamp', 'Drippy Drop Stamp', 'Refinery Stamp', 'Golden Sixes Stamp', 'Cool Diggy Tool Stamp', 'Swag Swingy Tool Stamp', 'Gold Ball Stamp', 'Maxo Slappo Stamp'];
 const VIAL = [[18, (l) => (30 * l) / (l + 7)], [59, (l) => 2 * l]], SIGIL = [12, 25, 40, 65, 75];
-// Discounts are taken without their own multipliers, so a cost shown here is never too low because of them.
-const stampMath = (x) => {
-  const hyd = Math.min(90, x.num(x.s.Atoms?.[0]) * x.num(x.o[134])), vials = VIAL.reduce((t, [i, f]) => t + f(x.num(x.s.CauldronInfo?.[4]?.[i])), 0);
-  const sig = SIGIL[x.num(x.s.CauldronP2W?.[4]?.[13], -1)] || 0, base = (1 / (1 + sig / 100)) * Math.max(0.1, 1 - vials / 100);
+// The parts of the price that a save shows: vials with the Chemistry Set and Vial Mastery, the sigil with Chilled Yarn. The weekly
+// merit is not in the save, so a price can be a little lower in the game, never higher.
+export const vialMulti = (x) => { let lit = false; try { lit = mainframe(x).lit[10]; } catch { /* no lab yet */ } const v = Object.values(x.s.CauldronInfo?.[4] || {}).filter((n) => x.num(n) >= 13).length; return (lit ? 2 : 1) * (1 + ((x.num(x.s.Rift?.[0]) > 34 ? 2 * v : 0) + 0.5 * x.num(x.s.UpgVault?.[42])) / 100); };
+export const stampMath = (x) => {
+  const hyd = Math.min(90, x.num(x.s.Atoms?.[0]) * x.num(x.o[134])), vials = vialMulti(x) * VIAL.reduce((t, [i, f]) => t + f(x.num(x.s.CauldronInfo?.[4]?.[i])), 0);
+  const sig = (SIGIL[x.num(x.s.CauldronP2W?.[4]?.[13], -1)] || 0) * (1 + x.num(x.s.Sailing?.[3]?.[16])), base = (1 / (1 + sig / 100)) * Math.max(0.1, 1 - vials / 100);
   const gild = Math.max(0, Math.floor(x.num(x.o[154])));
-  return { hyd, gild, g: gild > 0 ? 0.05 : 1, cost: (r, lv, h, k = 1) => Math.max(1, Math.floor(r.base * k * Math.max(0.1, 1 - h / 100) * base * Math.pow(r.grow, Math.pow(Math.max(0, Math.round(lv / r.step) - 1), 0.8)))) };
+  const coin = Math.max(0.1, 1 - vials / 100) * (x.num(x.s.BribeStatus?.[0]) === 1 ? 0.92 : 1);
+  return { hyd, gild, g: gild > 0 ? 0.05 : 1, coins: (r, lv) => r.f[7] * coin * Math.max(1.05, r.f[8] - (lv / (lv + 5 * r.step)) * 0.25) ** (lv * (10 / r.step)), cost: (r, lv, h, k = 1) => Math.max(1, Math.floor(r.base * k * Math.max(0.1, 1 - h / 100) * base * Math.pow(r.grow, Math.pow(Math.max(0, Math.round(lv / r.step) - 1), 0.8)))) };
 };
-const stampRows = (x) => {
+// what a stamp gives at a level, before the boosts that count for all stamps
+const stampGives = ([k, a, b], lv) => (k === 'decay' ? (a * lv) / (lv + b) : k === 'add' ? (b ? (((a + b) / b + 0.5 * (lv - 1)) / (a / b)) * lv * a : a * lv) : a * lv);
+const short2 = (v) => (v >= 100 ? Math.round(v) : +v.toFixed(v >= 10 ? 1 : 2));
+const gives = (r) => { const at = Math.max(r.lv, r.max), a = stampGives(r.f, at), b = stampGives(r.f, at + r.step), n = (v) => (v >= 100 ? Math.round(v) : +v.toFixed(v >= 10 ? 1 : 2)); return r.f[0] === 'decay' && b / a < 1.01 ? `Almost maxed: ${n(a)} to ${n(b)} ${r.effect}.` : `${n(a)} to ${n(b)} ${r.effect}.`; };
+// Every raise your stock pays for without touching more than a quarter of any material: name, from, to and levels gained.
+export const cheapStamps = (x) => keep1(x, () => {
+  const m = stampMath(x), left = {}, out = [], purse = bank(x) * 0.02;
+  for (const r of stampRows(x)) {
+    if (!r.known || !(r.lv > 0) || isGear(r.mat) || beanNeed(x, r.mat) > 0 || (r.top && r.max >= r.top)) continue;
+    left[r.mat] ??= r.have * 0.25; let to = Math.max(r.lv, r.max), spent = 0;
+    while (!(r.top && to >= r.top)) { const c = m.cost(r, to, 0); if (c > left[r.mat]) break; let gold = 0; for (let k = to; k < to + r.step; k++) gold += m.coins(r, k); if (gold > purse) break; left[r.mat] -= c; spent += c; to += r.step; }
+    if (to > Math.max(r.lv, r.max)) out.push({ ...r, to, spent, gain: to - r.lv });
+  }
+  return out.sort((a, b) => (b.goal > b.lv) - (a.goal > a.lv) || EXALT.includes(b.name) - EXALT.includes(a.name) || b.gain - a.gain);
+});
+const RAISES = new WeakMap(), keep1 = (x, f) => { if (!RAISES.has(x.s)) RAISES.set(x.s, f()); return RAISES.get(x.s); };
+export const stampRows = (x) => {
   const ex = x.list(x.s.Compass?.[4]).map(String), want = new Map(missing(x, 'stamps').map((m) => [m.label, m.goal])), m = stampMath(x);
   return GROUPS.flatMap(([k, L], g) => x.list(x.C.stamps?.[k]).map((st, i) => {
-    const raw = `Stamp${L}${i + 1}`, d = String(x.w.node('item:' + raw)?.d || '').split(','), lv = x.num(x.s.StampLv?.[g]?.[i]), max = x.num(x.s.StampLvM?.[g]?.[i]);
-    const r = { raw, g, i, name: st.name, lv, max, step: x.num(d[4], 1) || 1, mat: d[5] || '', base: x.num(d[6]), grow: x.num(d[7]), top: STAMP_MAX[st.name] || 0, effect: String(st.effect || '').replace('{', '').replace(/^\+?%? ?/, ''), off: NOT_AVAILABLE.includes(raw), exalted: ex.includes('_ab'[g] + i), goal: want.get(st.name) || 0 };
-    const known = r.base > 0 && r.grow > 0 && !!x.w.node('item:' + r.mat), at = Math.max(lv, max);
-    return { ...r, known, have: known ? total(x, r.mat) : 0, cost: known ? m.cost(r, at, m.hyd, m.g) : 0, plain: known ? m.cost(r, at, 0) : 0, matName: known ? x.item(r.mat) : '' };
+    const raw = `Stamp${L}${i + 1}`, d = COST[raw] || [], lv = x.num(x.s.StampLv?.[g]?.[i]), max = x.num(x.s.StampLvM?.[g]?.[i]);
+    const r = { raw, g, i, name: st.name, lv, max, f: d, step: x.num(d[3], 1) || 1, mat: d[4] || '', base: x.num(d[5]), grow: x.num(d[6]), top: STAMP_MAX[st.name] || 0, effect: String(st.effect || '').replace('{', '').replace(/^\+?%? ?/, ''), off: NOT_AVAILABLE.includes(raw), exalted: ex.includes('_ab'[g] + i), goal: want.get(st.name) || 0 };
+    const known = r.base > 0 && r.grow > 0 && !!node('item:' + r.mat), at = Math.max(lv, max);
+    return { ...r, known, have: known ? total(x, r.mat) : 0, cost: known ? m.cost(r, at, m.hyd, m.g) : 0, plain: known ? m.cost(r, at, 0) : 0, matName: known ? node('item:' + r.mat).n : '' };
   }));
 };
 // golden food the Beanstalk still wants
@@ -314,7 +336,8 @@ const stamps = {
     if (now.length) steps.push({ title: `Raise the max of ${upTo(now.map((r) => r.name), 60)}`, state: m.gild > 0 || m.hyd >= 80 ? 'ready' : 'next', text: `You own the material: ${upTo(now.map((r) => `${r.name} ${r.lv} to ${r.goal}`), 110)}.${m.gild > 0 ? ` Each raise uses one of your ${m.gild} Gilded Stamps (95% off).` : ' The first raise resets the Hydrogen discount.'}${car ? ` Do it on ${car.name} (${car.cls}).` : ''}`, items: now.map((r) => r.mat) });
     if (heldBack.length) steps.push({ title: `Hold ${heldBack[0].matName} for the Beanstalk`, state: 'locked', text: `${heldBack[0].name} uses the same food. Deposit ${x.fmt(beanNeed(x, heldBack[0].mat))} first (you own ${x.fmt(x.own(heldBack[0].mat).total)}), then raise the stamp.`, items: [heldBack[0].mat] });
     if (m.gild > 0 && big.length) steps.push({ title: `Use the other Gilded Stamps on costly raises`, state: 'open', text: `They apply by themselves, so skip cheap raises until they are gone. Good ones: ${upTo(big.map((r) => r.name), 130)}.` });
-    if (cheap.length) steps.push({ title: `Then raise ${plural(cheap.length, 'cheap stamp')}`, state: 'open', text: `Each costs under a quarter of your stock even with no discount: ${upTo(cheap.map((r) => r.name), 120)}.` });
+    const many = m.gild > 0 ? [] : cheapStamps(x), more = many.reduce((n, r) => n + r.gain, 0);
+    if (more) steps.push({ title: `Raise ${plural(many.length, 'stamp')} for +${x.fmt(more)} levels`, state: 'ready', text: `Your stock pays for this with three quarters of every material left, no discount needed: ${upTo(many.map((r) => `${r.name} to ${r.to}`), 170)}. Total goes from ${x.fmt(lv)} to ${x.fmt(lv + more)}${lv < 1e4 && lv + more >= 1e4 ? ', which means a Gilded Stamp every day' : ''}. The full list is below.` });
     const byName = Object.fromEntries(rows.map((r) => [r.name, r]));
     return { blocks: [
       { type: 'stats', items: [
@@ -326,11 +349,11 @@ const stamps = {
         { label: 'Exalted', value: rows.filter((r) => r.exalted).length, sub: 'chosen at the Compass' },
       ] },
       { type: 'steps', title: 'Do next here', items: steps },
-      { type: 'recipes', title: 'Named stamps of the next rung', note: `Material for the next max level${m.gild > 0 ? ' with a Gilded Stamp' : ' with today\'s Hydrogen discount'}. Upper estimate: merit, vial and sigil multipliers lower it.`, items: wants.map((r) => stampRecipe(x, r, r.cost, `${r.lv} now, goal ${r.goal}, ${plural(Math.max(1, Math.ceil((r.goal - r.max) / r.step)), 'raise')} of ${r.step}.${hold(r) ? ` The Beanstalk wants ${x.fmt(beanNeed(x, r.mat))} of this food first.` : ''}`)) },
+      { type: 'recipes', title: 'Named stamps of the next rung', note: `Material for the next max level${m.gild > 0 ? ' with a Gilded Stamp' : ' with today\'s Hydrogen discount'}. The price in the game can be a little lower when the weekly merit helps.`, items: wants.map((r) => stampRecipe(x, r, r.cost, `${r.lv} now, goal ${r.goal}, ${plural(Math.max(1, Math.ceil((r.goal - r.max) / r.step)), 'raise')} of ${r.step}. Next raise: ${gives(r)}${hold(r) ? ` The Beanstalk wants ${x.fmt(beanNeed(x, r.mat))} of this food first.` : ''}`)) },
       { type: 'farm', title: 'Materials you are short of', note: `For the next max raise with ${deal}. Named stamps come first.`, items: cap(short, 12).map((r) => ({ raw: r.mat, need: r.cost, label: r.name, note: `for ${r.name} max ${r.max + r.step}` })) },
       { type: 'recipes', title: 'Stamps paid in crafted gear', note: `These take whole items, not materials. Craft them at the anvil, then raise the max${m.gild > 0 ? ' while Gilded Stamps last' : ''}. Parts are for the whole amount.`, items: cap(live.filter((r) => isGear(r.mat)).sort((a, b) => rank(a) - rank(b) || a.cost - b.cost), 10).map((r) => { const own = total(x, r.mat), n = Math.max(0, r.cost - own), parts = [{ id: 'item:' + r.mat, qty: r.cost, have: own }, ...recipe(x, r.mat).map(([q, k]) => ({ id: 'item:' + q, qty: k * n, have: total(x, q) }))].filter((q) => q.qty > 0); return { id: 'item:' + r.raw, icon: r.raw, name: `${r.name} to max ${r.max + r.step}`, state: parts.every((q) => q.have >= q.qty) ? 'ready' : 'next', note: `Level ${r.lv}. Needs ${x.fmt(r.cost)} ${x.item(r.mat)}${n ? `, ${x.fmt(n)} still to craft` : ', already in hand'}.`, parts }; }) },
-      { type: 'recipes', title: m.gild > 0 ? 'Good uses of your Gilded Stamps' : 'Other good uses of the discount', note: m.gild > 0 ? 'Your stock covers these only with a Gilded Stamp. Bags can still block one.' : 'Your stock covers these only while the discount is up. Pick one. Bags can still block it.', items: cap(big.filter((r) => !(r.goal > r.lv)), 16).map((r) => stampRecipe(x, r, r.cost, `Level ${r.lv}, next max ${r.max + r.step}. ${x.fmt(r.plain)} without the discount.`)) },
-      { type: 'recipes', title: 'Cheap raises for after', note: 'Priced with no discount, under a quarter of your stock. They add total levels and Gilded chance.', items: cap(cheap, 12).map((r) => stampRecipe(x, r, r.plain, `Level ${r.lv}, next max ${r.max + r.step}.`)) },
+      { type: 'recipes', title: m.gild > 0 ? 'Good uses of your Gilded Stamps' : 'Other good uses of the discount', note: m.gild > 0 ? 'Your stock covers these only with a Gilded Stamp. Bags can still block one.' : 'Your stock covers these only while the discount is up. Pick one. Bags can still block it.', items: cap(big.filter((r) => !(r.goal > r.lv)), 16).map((r) => stampRecipe(x, r, r.cost, `Level ${r.lv}, next max ${r.max + r.step}. ${gives(r)} ${x.fmt(r.plain)} without the discount.`)) },
+{ type: 'table', title: 'Raises your stock already pays for', note: 'At most a quarter of each material is used. Bags can block a big one: the character must carry the whole amount.', cols: ['Stamp', { label: 'Level', num: true }, { label: 'To', num: true }, 'Costs', 'Gives'], rows: many.map((r) => [{ id: 'item:' + r.raw, name: r.name, icon: r.raw }, r.lv, r.to, { id: 'item:' + r.mat, icon: r.mat, name: `${x.fmt(r.spent)} ${r.matName}` }, `${short2(stampGives(r.f, r.lv))} to ${short2(stampGives(r.f, r.to))} ${r.effect}`]) },
       { type: 'steps', title: 'World 7 stamp quests', note: 'One stamp per account, so one character is enough.', items: questSteps(x) },
       { type: 'tiles', size: 'm', title: 'Stamps you have not found', note: 'Open one for its drops and quests.', items: lost.map((r) => { const hand = r.max > 0 || total(x, r.raw) > 0; return { id: 'item:' + r.raw, icon: r.raw, name: r.name, state: hand ? 'ready' : 'next', bottom: hand ? 'hand in' : 'find', note: FIND[r.raw] || 'See the drops and quests in the panel' }; }) },
       { type: 'tiles', size: 's', title: 'Exalt order', note: 'Public priority list, best first. Green is already exalted. The Compass shows how many exalts you have left.', items: EXALT.map((n) => byName[n]).filter((r) => r && r.lv > 0).map((r, n) => ({ id: 'item:' + r.raw, icon: r.raw, name: r.name, top: `#${n + 1}`, bottom: r.exalted ? 'exalted' : `lv ${r.lv}`, state: r.exalted ? 'done' : 'open', note: r.effect })) },

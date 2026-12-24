@@ -2,16 +2,22 @@
 import { $, S, esc, fmt, glyph, pic, face } from './core.js';
 import { G, ME, img, view, saved, keep, search, picker, who } from './library.js';
 import { dropList, killsFor } from './calc.js';
+import * as K from './cogs.js';
+import * as R from './grid.js';
 import { CELLS, SHAPE, W, board, fromSave, covers, rate, search as layouts, bossHp } from './jelly.js';
 
 const big = (v) => (v >= 1e12 ? `${(v / 1e12).toFixed(2)}T` : v >= 1e9 ? `${(v / 1e9).toFixed(2)}B` : v >= 1e6 ? `${(v / 1e6).toFixed(2)}M` : fmt(Math.round(v)));
 const X = (v) => `\u00d7${v < 1000 ? v.toFixed(1) : fmt(Math.round(v))}`, P = (g) => `+${(g * 100).toFixed(g < 0.01 ? 2 : g < 0.1 ? 1 : 0)}%`;
 const STAT = { drop: ['Drop Rate', 'Every direct drop falls this many times as often as its base chance.'], exp: ['Class EXP', 'The EXP of a monster is multiplied by this for your class level.'] };
 const up = '<a class="up" href="#/tools">Calculators</a>';
+const noSave = '<p>This one works on your own save, and there is none here yet. <a href="#/">Load your save first</a>, then come back.</p>';
 const boost = () => S.R.brief?.boost;
 
 export function headline(k) {
   if (k === 'jelly') return ME?.jelly ? [`Operation ${ME.jelly.op + 1}`, `${fromSave(ME.jelly).length} cells placed`] : null;
+  if (k === 'lens') { const v = S.R.boards?.find((q) => q.id === 'research'); return v && !v.locked && v.headline ? [v.headline.replace('Research ', ''), 'Research'] : null; }
+  if (k === 'shapes') return ME?.grid?.own ? [`${ME.grid.own} shape${ME.grid.own > 1 ? 's' : ''}`, 'on your grid'] : null;
+  if (k === 'cogs') { if (!ME?.cogs) return null; const b = K.fromSave(ME.cogs); return [`${big(K.totals(b, b.at, []).build)}/HR`, 'build rate']; }
   const c = [...(boost()?.chars || [])].sort((a, b) => b[k].total - a[k].total)[0]; return c ? [X(c[k].total), who(c.i)] : null;
 }
 
@@ -78,6 +84,7 @@ function draw(b, units, start) {
 const count = (units) => Object.entries(units.reduce((a, u) => ((a[u.t] = (a[u.t] || 0) + 1), a), {})).map(([t, n]) => [+t, n]);
 export function jellyPage() {
   const j = ME?.jelly, top = `${up}<h1>Jelly layout</h1>`;
+  if (!ME) { view().innerHTML = top + noSave; return; }
   if (!j) { view().innerHTML = `${top}<p>The Jelly Operator is not open in your newest save. It comes with World 7.</p>`; return; }
   const b = board(j), start = fromSave(j), now = rate(b, start), k = JSON.stringify([j.op, j.blocks, j.cells, j.lv, j.up]), m = boost()?.jelly, hp = bossHp(b.op);
   if (found.key !== k) found = { key: k };
@@ -102,4 +109,83 @@ export function jellyPage() {
   const mine = (jellyPage.turn = (jellyPage.turn || 0) + 1);
   const run = async (goal) => { if (found[goal]?.part === 1) return; let last = 0, t = performance.now(); for (const r of layouts(b, start, { goal })) { if (jellyPage.turn !== mine || !$('#jb')) return; found[goal] = r; if (performance.now() - t > 24) { await new Promise((ok) => setTimeout(ok)); t = performance.now(); } if (showing === goal && (t - last > 300 || r.part === 1)) { last = t; drawAll(); } } };
   (async () => { await run('dmg'); if (jellyPage.turn === mine) upgrades(); await run('hits'); if (jellyPage.turn === mine) drawAll(); })();
+}
+
+/* ---------------- Construction: the best cog board ---------------- */
+const AIM = { all: ['All three', 'Build rate, construction EXP and flaggy rate count the same here.'], build: ['Build rate', 'Buildings go up as fast as this board allows.'], exp: ['Construction EXP', 'The characters on the board level as fast as they can.'], flag: ['Flaggy rate', 'Flags fill faster. Worth it only while you still have squares to open.'] };
+const AR = { up: '\u2191', down: '\u2193', left: '\u2190', right: '\u2192', row: '\u2194', column: '\u2195', diagonal: '\u00d7', adjacent: '+', corners: '\u2058', around: '\u25ce', everything: '\u2731' };
+const spot = (i) => (i < 0 ? 'your spare cogs' : `row ${Math.floor(i / 12) + 1}, column ${i % 12 + 1}`), cogTitle = (c) => (c ? (c.who != null ? who(c.who) : c.name) : 'the empty square');
+const cogGives = (c) => (c.who != null ? 'Character' : [[c.a, ' build rate'], [c.c, ' flaggy rate'], [c.d, '% construction EXP'], [c.e, '% build rate boost'], [c.f, '% character EXP boost'], [c.g, '% flaggy boost']].filter(([n]) => n > 0).map(([n, l]) => `+${fmt(n)}${l}`).join(', '));
+const mark = (c) => (c.who != null ? face(c.who) : c.h ? AR[c.h] || '\u2731' : /^CogCry/.test(c.n) ? 'J' : '');
+let laid = { key: null }, aimed = 'all', at = -1; // at: how many swaps of the list the picture shows, -1 for all of them
+export function cogPage() {
+  const s = ME?.cogs, top = `${up}<h1>Cog board</h1>`;
+  if (!ME) { view().innerHTML = top + noSave; return; }
+  if (!s) { view().innerHTML = `${top}<p>Construction is not open in your newest save. It comes with World 3.</p>`; return; }
+  const shelf = !!saved('advisor-cogs-side', false), key = JSON.stringify([s, shelf]); if (laid.key !== key) { laid = { key }; at = -1; }
+  const b = K.fromSave(s, shelf), now = K.totals(b, b.at, K.spares(b)), beside = s.list.filter((c) => c.at >= 96 && c.at < 108 && c.who != null).length;
+  view().innerHTML = `${top}<p>Tries hundreds of thousands of arrangements of the cogs you own and keeps the best. Pick what the board should be good at.</p>
+    <div class="seg" role="tablist">${[['now', ['As it is']], ...Object.entries(AIM)].map(([g, [n]]) => `<button role="tab" data-g="${g}">${n}</button>`).join('')}</div>
+    ${beside ? `<label class="tick"><input type="checkbox" id="cs" ${shelf ? 'checked' : ''}> Also use the ${beside} character${beside > 1 ? 's' : ''} who make${beside > 1 ? '' : 's'} cogs beside the board. They stop making cogs while they are on it.</label>` : ''}<div id="cb"></div>`;
+  const pct = (v, w) => { const g = w > 0 ? v / w - 1 : 0; return Math.abs(g) < 0.0005 ? 'the same' : `${g > 0 ? '+' : '\u2212'}${Math.abs(g * 100).toFixed(1)}%`; };
+  const drawAll = () => {
+    if (!$('#cb')) return; const f = aimed === 'now' ? null : laid[aimed], done = f?.steps, n = done ? (at < 0 ? done.length : Math.min(at, done.length)) : 0, cur = done && n < done.length ? (n ? done[n - 1] : { at: b.at, spare: K.spares(b) }) : done ? done.at(-1) || { at: b.at, spare: K.spares(b) } : f || { at: b.at, spare: K.spares(b) }, r = K.totals(b, cur.at, cur.spare);
+    view().querySelectorAll('[data-g]').forEach((x) => x.setAttribute('aria-selected', x.dataset.g === aimed));
+    const next = done && at >= 0 ? done[n] : null;
+    const grid = Array.from({ length: 96 }, (_, i) => { const c = cur.at[i], cls = [!b.open.has(i) && !c ? 'shut' : !c ? 'none' : c.who != null ? 'man' : c.h ? 'lift' : 'plain', c && b.at[i] !== c ? 'moved' : '', next && (next.to === i || next.from === i) ? 'next' : ''].join(' '); return `<i class="${cls}"${c ? ` data-tip="${esc(`${cogTitle(c)}: ${cogGives(c)}`)}"` : ''}>${c ? mark(c) : ''}</i>`; }).join('');
+    const rows = [['Build rate', 'build', `${big(r.build)}/HR`], ['Construction EXP', 'exp', ''], ['Flaggy rate', 'flag', `${big(r.flag)}/HR`]];
+    const all = done?.length ? K.totals(b, done.at(-1).at, done.at(-1).spare) : now, gain = AIM[aimed] ? Math.exp(K.GOALS[aimed].reduce((m, g) => m + Math.log(all[g] / (now[g] || 1)), 0) / K.GOALS[aimed].length) - 1 : 0;
+    const say = aimed === 'now' ? 'This is the board in your newest save.' : !f || f.part < 1 ? `Trying, ${Math.round((f?.part || 0) * 100)}%` : !done.length || gain < 0.002 ? 'Your board is already as good as this search can make it. Leave it as it is.' : `${done.length} swap${done.length > 1 ? 's' : ''} for ${aimed === 'all' ? `about ${(gain * 100).toFixed(1)}% on each on average` : `${(gain * 100).toFixed(1)}% more`}.${gain < 0.03 ? ' Your board is close to the best already, so there is no hurry.' : ''}${f.sure ? '' : ' Two searches ended slightly apart, so a little more may be possible.'}`;
+    $('#cb').innerHTML = `<p>${aimed === 'now' ? '' : `${AIM[aimed][1]} `}<b>${say}</b></p>
+      <div class="jgrid"><div class="cogs" role="img" aria-label="Cog board, 12 columns and 8 rows">${grid}</div>
+      <dl class="figs">${rows.map(([l, g, v]) => `<div><dt>${l}</dt><dd>${aimed === 'now' ? v || 'yours now' : `<span class="${r[g] < now[g] * 0.9995 ? 'less' : ''}">${pct(r[g], now[g])}</span>${v ? `<small>${v}</small>` : ''}`}</dd></div>`).join('')}</dl></div>
+      ${done?.length ? `<h2 class="th">The swaps, in order</h2><p class="small">Tick them as you go. The board above follows, and the two outlined squares are the next swap.</p><ol class="swaps">${done.map((q, i) => `<li><label><input type="checkbox" data-n="${i + 1}" ${at > i ? 'checked' : ''}><b class="pc ${q.cog.who != null ? 'man' : q.cog.h ? 'lift' : 'plain'}">${mark(q.cog)}</b><span><b>${esc(cogTitle(q.cog))}</b> to ${spot(q.to)}<small>From ${spot(q.from)}. Trades places with ${esc(cogTitle(q.off))}.</small></span></label></li>`).join('')}</ol>` : ''}
+      <p class="small">Arrows show which squares a cog boosts. J is a Jewel Cog. Rows count from the top, columns from the left.</p>`;
+  };
+  const mine = (cogPage.turn = (cogPage.turn || 0) + 1);
+  const run = async () => { const g = aimed; if (g === 'now' || laid[g]?.steps) return; const me = laid, my = (cogPage.job = (cogPage.job || 0) + 1); let last = 0, t = performance.now();
+    for (const r of K.search(b, { goal: g })) { if (cogPage.turn !== mine || cogPage.job !== my || !$('#cb')) return; me[g] = r; if (r.part === 1) { const end = K.tidy(b, r, g); Object.assign(r, end, { steps: K.route(b, end.at, g) }); } if (performance.now() - t > 24) { await new Promise((ok) => setTimeout(ok)); t = performance.now(); } if (t - last > 300 || r.part === 1) { last = t; drawAll(); } } };
+  view().onclick = (e) => { const g = e.target.closest('[data-g]')?.dataset.g; if (g) { aimed = g; at = -1; drawAll(); run(); } };
+  view().onchange = (e) => { if (e.target.id === 'cs') { keep('advisor-cogs-side', e.target.checked); cogPage(); return; } const n = +e.target.dataset.n; if (n) { at = e.target.checked ? n : n - 1; drawAll(); $(`[data-n="${n}"]`)?.focus({ preventScroll: true }); } };
+  drawAll(); run();
+}
+
+/* ---------------- Research grid: where the shapes go ---------------- */
+const BOOSTS = [['Class EXP', [130, 131, 132, 152]], ['Drop Rate', [168, 173]], ['Damage', [47, 127]], ['Observations', [91, 92, 93]], ['Minehead', [129, 146, 147, 148, 166, 167]], ['Jelly Operator', [185, 187]], ['Spelunking and master classes', [150, 151]], ['Farming', [67, 68, 88]], ['Sailing', [106, 109]], ['Sushi and Menagerie', [164, 165, 189]], ['Coins', [149, 169]]];
+const HUE = ['#a86bd6', '#4f8fe0', '#54b36a', '#46b9c4', '#d8a63a', '#e0793c', '#a5414f', '#c9ccd4', '#e082ac', '#6d6f86'];
+export function shapesPage() {
+  const d = ME?.grid, top = `${up}<h1>Research shapes</h1>`;
+  if (!ME) { view().innerHTML = top + noSave; return; }
+  if (!d) { view().innerHTML = `${top}<p>Research is not open in your newest save. It comes with World 7.</p>`; return; }
+  if (!d.own) { view().innerHTML = `${top}<p>You get your first shape at Research LV 20. You are at LV ${d.lv}.</p>`; return; }
+  const pick = saved('advisor-shapes', { exp: true, squares: [] }), can = (i) => d.sq[i]?.boost && d.sq[i].lv > 0, now = d.pos.slice(0, d.own).map(([x, y, r], s) => ({ s, x, y, r })), was = R.owners(d, now), groups = BOOSTS.filter(([, l]) => l.some(can));
+  let mode = 'best';
+  view().innerHTML = `${top}<p>A shape multiplies every bonus under it. Say what you want more of, or tap squares on the grid, and this finds the best place for your ${d.own === 1 ? 'shape' : `${d.own} shapes`}.</p><div class="picks" role="group" aria-label="What to boost"></div><div class="seg" role="tablist"><button role="tab" data-g="now">As it is</button><button role="tab" data-g="best">Best places</button></div><div id="gb"></div>`;
+  const text = (i, p) => String(d.sq[i].d).split(/ ?@ ?/)[0].replace(/\{/g, two(d.sq[i].base * d.sq[i].lv * (1 + p / 100))).replace(/\}/g, two(1 + d.sq[i].base * d.sq[i].lv * (1 + p / 100) / 100)).replace(/\|/g, d.sq[i].lv).replace(/ ?Total Bonus:.*$/, '');
+  const two = (v) => String(+v.toFixed(2)), val = (i, p) => { const b = d.sq[i].base * d.sq[i].lv * (1 + p / 100); return /\}/.test(d.sq[i].d) ? `${two(1 + b / 100)}x` : `${two(b)}%`; };
+  const drawAll = () => {
+    const squares = pick.squares.filter(can), want = { exp: pick.exp, squares }, any = want.exp || squares.length, l = mode === 'now' ? now : any ? R.plan(d, want) : [], on = R.owners(d, l), goal = new Set([...(pick.exp ? R.EXP.filter(can) : []), ...squares]);
+    $('.picks').innerHTML = `<button data-exp aria-pressed="${!!pick.exp}">Research EXP</button>${groups.map(([n, g], k) => `<button data-k="${k}" aria-pressed="${g.filter(can).every((i) => pick.squares.includes(i))}">${n}</button>`).join('')}`;
+    view().querySelectorAll('[data-g]').forEach((v) => v.setAttribute('aria-selected', v.dataset.g === mode));
+    const cells = Object.entries(d.sq).map(([i, q]) => { const x = 15 + 30 * (i % 20), y = 24 + 30 * Math.floor(i / 20); return `<g class="gs ${q.lv > 0 ? '' : 'zero'} ${goal.has(+i) ? 'want' : ''} ${can(+i) ? 'can' : ''}" data-q="${i}" data-tip="${esc(`${q.at} ${q.n}, level ${q.lv}/${q.max}. ${q.lv > 0 ? text(+i, on[i] || 0) : ''}${on[i] ? ` Boosted by ${on[i]}%.` : ''}`)}"><rect x="${x + 1}" y="${y + 1}" width="28" height="28" rx="2"/><image href="${globalThis.ADVISOR_WEB ? '' : '/'}icons/${esc(q.icon)}.png" x="${x + 6}" y="${y + 3}" width="18" height="18"/><text x="${x + 15}" y="${y + 27}">${q.lv}/${q.max}</text></g>`; }).join('');
+    const poly = l.map((p) => { const o = R.outline(p.s, p.x, p.y, p.r); return `<polygon points="${o.map((q) => q.join()).join(' ')}" style="--h:${HUE[p.s]}"/>`; }).join('');
+    const e0 = R.expRate(d, was), e1 = R.expRate(d, on), gain = e1 / e0 - 1, list = (p) => { const mine = R.covers(p.s, p.x, p.y, p.r).filter((i) => can(i) && on[i] === R.SHAPES[p.s].pct); return mine.sort((a, b) => goal.has(b) - goal.has(a)); }, same = l.length && l.every((p) => now[p.s].x === p.x && now[p.s].y === p.y);
+    const changed = [...goal].filter((i) => (on[i] || 0) !== (was[i] || 0)).sort((a, b) => (on[b] || 0) - (on[a] || 0));
+    const left = $('#gb .scroll')?.scrollLeft;
+    $('#gb').innerHTML = `${mode === 'best' && !any ? '<p><b>Pick something to boost first.</b></p>' : ''}<div class="jgrid"><div class="scroll"><svg class="rgrid" viewBox="132 50 334 278" role="group" aria-label="Research grid">${cells}${poly}</svg></div>
+      <div>${mode === 'best' && any ? `${pick.exp ? `<dl class="figs"><div><dt>Research EXP</dt><dd>${Math.abs(gain) < 0.002 ? 'the same' : `${gain > 0 ? '+' : '\u2212'}${Math.abs(gain * 100).toFixed(0)}%`}<small>against now</small></dd></div></dl>` : ''}
+        <ol class="puts">${l.map((p) => `<li><b style="--h:${HUE[p.s]}">${R.SHAPES[p.s].n}</b><span>(${p.x},${p.y})${p.r ? `, turned ${p.r}\u00b0` : ''}</span><small>+${R.SHAPES[p.s].pct}% on ${esc(list(p).slice(0, 4).map((i) => d.sq[i].n).join(', '))}${list(p).length > 4 ? ` and ${list(p).length - 4} more` : ''}</small></li>`).join('')}</ol>` : mode === 'now' ? `<ol class="puts">${l.map((p) => `<li><b style="--h:${HUE[p.s]}">${R.SHAPES[p.s].n}</b><span>(${p.x},${p.y})</span><small>+${R.SHAPES[p.s].pct}% on ${esc(list(p).map((i) => d.sq[i].n).join(', ') || 'nothing you have levelled')}</small></li>`).join('')}</ol>` : ''}</div></div>
+      ${mode === 'best' && any && !same ? `<p>In game press <b>Adjust Shapes</b>, bottom left of the grid. Drag all shapes to an empty corner first, then place them in this order. The game writes the numbers in brackets under the grid while you hold a shape. A few pixels off is fine.</p>` : ''}
+      ${mode === 'best' && changed.length ? `<h2 class="th">What changes</h2><div class="scroll"><table class="chg"><tbody>${changed.map((i) => `<tr><td>${esc(d.sq[i].n)}</td><td class="r">${val(i, was[i] || 0)}</td><td class="r ${(on[i] || 0) > (was[i] || 0) ? 'good' : 'off'}">${val(i, on[i] || 0)}</td></tr>`).join('')}</tbody></table></div>` : ''}
+      <p class="small">Outlined squares are what you asked for. Only squares you have levelled count.${pick.exp ? ' The Research EXP figure is worked out from your save with the formula of the game.' : ''}</p>`;
+    const sc = $('#gb .scroll'); sc.scrollLeft = left ?? (sc.scrollWidth - sc.clientWidth) * 0.7;
+  };
+  view().onclick = (e) => {
+    const g = e.target.closest('[data-g]'), k = e.target.closest('[data-k]'), q = e.target.closest('.gs.can');
+    if (g) mode = g.dataset.g; else if (e.target.closest('[data-exp]')) { pick.exp = !pick.exp; mode = 'best'; }
+    else if (k) { const l = groups[k.dataset.k][1].filter(can), all = l.every((i) => pick.squares.includes(i)); pick.squares = all ? pick.squares.filter((i) => !l.includes(i)) : [...new Set([...pick.squares, ...l])]; mode = 'best'; }
+    else if (q) { const i = +q.dataset.q; pick.squares = pick.squares.includes(i) ? pick.squares.filter((v) => v !== i) : [...pick.squares, i]; mode = 'best'; }
+    else return; keep('advisor-shapes', pick); drawAll();
+  };
+  drawAll();
 }
