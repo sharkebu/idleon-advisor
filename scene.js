@@ -14,18 +14,20 @@ let turn = 0, chosen = null, before = null;
 // who should be on stage for a job: the one it names, else someone already in that world, else whoever has waited longest
 function casting(picks) {
   const C = S.R.characters, used = {}, take = (i) => { used[i] = (used[i] || 0) + 1; return i; };
-  return picks.map((v) => { if (v.who != null && C[v.who]) return take(v.who); const rank = C.map((c, i) => [(used[i] || 0) * 3 + (c.mapId != null && worldOf(c.mapId) === v.w ? 0 : 2), i]).sort((a, b) => a[0] - b[0] || a[1] - b[1]); return take(rank[0][1]); });
+  return picks.map((v) => { const own = v.cast?.who ?? v.who; if (own != null && C[own]) return take(own); const rank = C.map((c, i) => [(used[i] || 0) * 3 + (c.mapId != null && worldOf(c.mapId) === v.w ? 0 : 2), i]).sort((a, b) => a[0] - b[0] || a[1] - b[1]); return take(rank[0][1]); });
 }
 
 export async function scene(view, { deed, jobPic, tickAttrs, spot, fallback }) {
   const C = S.R.characters || []; if (!PICS || !C.length) { fallback(); return; }
   const picks = S.R.brief.today?.picks || [], cast = casting(picks), goal = S.R.brief.goal;
   let v = null, i;
-  if (chosen != null && C[chosen]) { i = chosen; const r = (S.R.brief.team || []).find((k) => k.i === i && !k.stay), own = picks.findIndex((k) => k.who === i), mine = own >= 0 ? own : cast.indexOf(i); v = mine >= 0 ? picks[mine] : null; if (v) turn = mine; if (own < 0 && r && !S.R.brief.hiding[`team:${i}`]?.tick) v = { id: `team:${i}`, title: `Move to ${spot(r)}`, act: r.task, when: 'daily', minutes: 2, sub: 'Team plan', goal: true, own: true, w: null }; }
+  if (chosen != null && C[chosen]) { i = chosen; const r = (S.R.brief.team || []).find((k) => k.i === i && !k.stay), own = picks.findIndex((k) => (k.cast?.how === 'own' ? k.cast.who : k.who) === i), mine = own >= 0 ? own : cast.indexOf(i); v = mine >= 0 ? picks[mine] : null; if (v) turn = mine; if (own < 0 && r && !S.R.brief.hiding[`team:${i}`]?.tick) v = { id: `team:${i}`, title: `Move to ${spot(r)}`, act: r.task, when: 'daily', minutes: 2, sub: 'Team plan', goal: true, own: true, w: null }; }
   else if (picks.length) { turn %= picks.length; v = picks[turn]; i = cast[turn]; }
   else i = C.reduce((b, c, k) => ((c.gained || 0) > (C[b].gained || 0) ? k : b), 0);
   const c = C[i], here = c.mapId != null ? worldOf(c.mapId) : 1, w = v?.w >= 1 && v.w <= 7 ? v.w : here, [place, air] = placeOf(w === here ? c.mapId : null, w);
   const gain = v?.gain ? (goal?.name && / sooner$/.test(v.gain) ? `You reach ${goal.name} ${v.gain}.` : v.gain) : '', how = v?.board ? `#/board/${encodeURIComponent(v.board)}` : v?.own ? '#/team/notes' : v?.goal ? '#/goal' : '';
+  // who the job is for, unless it is this very character's own
+  const how1 = v?.cast?.how, anyone = { any: 'Any of your characters can do this', team: 'For the whole team', strong: 'Bring your hardest hitter', class: `Needs a ${v?.cast?.cls}`, best: `Your best at ${v?.cast?.skill}` }[how1];
   const doing = c.target && c.target !== 'Nothing' ? `${c.target}, ${c.map}` : c.map || '';
   let st = $('.stage', view); if (!st) before = null;
   const swap = before && before.i !== i, first = !before;
@@ -47,7 +49,7 @@ export async function scene(view, { deed, jobPic, tickAttrs, spot, fallback }) {
   const words = $('.words', st); for (const k of ['id', 'title', 'kind', 'minutes', 'system']) delete words.dataset[k];
   if (v) { const t = document.createElement('template'); t.innerHTML = `<i ${tickAttrs(v)}></i>`; Object.assign(words.dataset, t.content.firstChild.dataset); }
   words.innerHTML = `<h1 aria-label="${esc(c.name)}">${[...c.name].map((l, n) => `<span aria-hidden="true" style="--n:${n}">${esc(l)}</span>`).join('')}</h1>
-    <p class="cls"><b>Lv ${c.level}</b>${c.gained ? `<em>+${c.gained}</em>` : ''}<span>${esc(c.cls)}</span></p><p class="at1">${esc(doing)}</p>
+    <p class="cls"><b>Lv ${c.level}</b>${c.gained ? `<em>+${c.gained}</em>` : ''}<span>${esc(c.cls)}</span></p><p class="at1">${esc(anyone || (doing && w !== here ? `Now at ${doing}` : doing))}</p>
     <div class="ask">${v ? `<h2><i>${v.goal ? glyph('flag') : jobPic(v)}</i>${esc(v.title)}</h2><p>${esc((v.goal && v.who != null) || v.own ? `Now at ${c.map}.` : deed(v))}</p>${gain ? `<p class="win1">${esc(gain)}</p>` : ''}
       <footer><button class="chunk" data-tick>Done</button>${picks.length > 1 ? '<button class="chunk dim" data-other>Next</button>' : ''}${how ? `<a class="chunk dim" href="${how}">Show me</a>` : ''}</footer>`
     : `<h2>${picks.length ? 'Doing fine' : 'All quiet'}</h2><p>${picks.length ? `Nothing needs ${esc(c.name)} right now.` : 'Your team is farming on its own.'}</p><footer>${picks.length ? '<button class="chunk" data-other>Who needs me?</button>' : ''}<a class="chunk dim" href="#/team">Team</a></footer>`}</div>`;
