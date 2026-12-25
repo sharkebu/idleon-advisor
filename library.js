@@ -104,7 +104,10 @@ const keep = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } cat
 export function tools(which, id) { open('tools', () => ({ stats: statPage, jelly: jellyPage, cogs: cogPage, shapes: shapesPage, drops: dropTool, craft: craftTool, level: levelTool }[which] || toolList)(id && decodeURIComponent(id))); }
 const TOOLS = [['stats/drop', 'Drop Rate', 'What yours is made of, what raises it and by how much', 'target', () => headline('drop')], ['stats/exp', 'Class EXP', 'The same for the EXP your characters get from monsters', 'star', () => headline('exp')], ['jelly', 'Jelly layout', 'Finds the blood cell layout that hits hardest on your own slots', 'grid', () => headline('jelly')], ['cogs', 'Cog board', 'Finds the best places for the cogs you own, swap by swap', 'grid', () => headline('cogs')], ['shapes', 'Research shapes', 'Where to put your grid shapes for what you want more of', 'grid', () => headline('shapes')], ['/board/research', 'Lens board', 'Where your Research lenses bring the most EXP', 'grid', () => headline('lens')],
   ['drops', 'Drop chance', 'How many kills an item takes, and which monster is best', 'bag'], ['craft', 'Craft planner', 'The whole recipe tree, with what you already hold taken off', 'list'], ['level', 'Bonus by level', 'What any talent, bubble, stamp or statue gives at any level, and when it stops paying', 'bolt']];
-function toolList() { const row = ([h, n, d, , f]) => { const v = f?.(); return `<li><a href="#${h[0] === '/' ? h : `/tools/${h}`}"><span><b>${n}</b><small>${d}</small></span>${v ? `<em>${v[0]}<small>${v[1]}</small></em>` : ''}${glyph('arrow')}</a></li>`; };
+const TPIC = { 'stats/drop': 'LootDice', 'stats/exp': 'ClassIcons1', jelly: 'CardsJ17', cogs: 'ClassIcons49', shapes: 'ClassIcons61', '/board/research': 'CardsJ1', drops: 'InvStorage1', craft: 'SmithingHammerChisel', level: 'TalentBook1' };
+// every calculator carries the others above it, the way a system page carries its neighbours
+export const rack = (cur) => `<nav class="peers" aria-label="Calculators">${TOOLS.map(([h, n]) => `<a href="#${h[0] === '/' ? h : `/tools/${h}`}" ${h === cur ? 'aria-current="page"' : ''} aria-label="${n}" data-tip="${n}">${pic(TPIC[h], 'system').replace(' loading="lazy"', '')}</a>`).join('')}</nav>`;
+function toolList() { const row = ([h, n, d, , f]) => { const v = f?.(); return `<li><a href="#${h[0] === '/' ? h : `/tools/${h}`}"><span class="slot">${pic(TPIC[h], 'system')}</span><span><b>${n}</b><small>${d}</small></span>${v ? `<em>${v[0]}<small>${v[1]}</small></em>` : ''}</a></li>`; };
   view().innerHTML = `<h1>Calculators</h1><h2 class="th">On your own account</h2><ul class="toolrows">${TOOLS.slice(0, 6).map(row).join('')}</ul><h2 class="th">For any item or bonus</h2><ul class="toolrows">${TOOLS.slice(6).map(row).join('')}</ul>`; }
 // a search field that lists matches and calls back with the chosen one
 function picker(el, label, value, find, done) {
@@ -113,14 +116,14 @@ function picker(el, label, value, find, done) {
   inp.oninput = () => { clearTimeout(t); t = setTimeout(() => { const q = inp.value.trim(); list.innerHTML = q.length < 2 ? '' : find(q).map(([k, id, v]) => `<button class="lib" data-k="${k}" data-i="${esc(id)}">${img(k, id, v)}<span><b>${esc(v.n)}</b><small>${esc(about(k, v).slice(0, 70))}</small></span></button>`).join('') || '<p class="empty">Nothing by that name.</p>'; }, 120); };
   list.onclick = (e) => { const b = e.target.closest('[data-i]'); if (b) done(b.dataset.k, b.dataset.i); };
 }
-const head = (n) => `<a class="up" href="#/tools">Calculators</a><h1>${n}</h1><div id="pk"></div>`;
+const head = (n, k) => `<div class="board"><a class="up" href="#/tools">Calculators</a><h1>${n}</h1>${rack(k)}</div><div id="pk"></div>`;
 const named = (id) => (G.k.item[id] || G.k.stamp[id])?.n || '';
 function dropTool(id) {
   // your own Drop Rate where the game could be asked, a number you type otherwise
   const set = { rate: 1, kph: 0, who: null, ...saved('advisor-drops', {}) }, own = S.R.brief?.boost?.chars || [], dr = (i) => own.find((c) => c.i === +i)?.drop?.total;
   if (own.length && set.who == null) set.who = String([...own].sort((a, b) => b.drop.total - a.drop.total)[0].i);
   const rate = () => (own.length && set.who !== 'own' && dr(set.who)) || set.rate;
-  view().innerHTML = `${head('Drop chance')}<div class="tools">${own.length ? `<label>Drop Rate of <select id="dw">${own.map((c) => `<option value="${c.i}" ${set.who === String(c.i) ? 'selected' : ''}>${who(c.i)}, \u00d7${c.drop.total.toFixed(1)}</option>`).join('')}<option value="own" ${set.who === 'own' ? 'selected' : ''}>A number I type</option></select></label>` : ''}<label id="dl" ${own.length && set.who !== 'own' ? 'hidden' : ''}>Drop Rate multiplier <input type="number" min="1" step="any" id="dr" value="${set.rate}"></label><label>Kills an hour <input type="number" min="0" step="any" id="kph" value="${set.kph || ''}" placeholder="optional"></label></div><div id="dres"></div>`;
+  view().innerHTML = `${head('Drop chance', 'drops')}<div class="tools">${own.length ? `<label>Drop Rate of <select id="dw">${own.map((c) => `<option value="${c.i}" ${set.who === String(c.i) ? 'selected' : ''}>${who(c.i)}, \u00d7${c.drop.total.toFixed(1)}</option>`).join('')}<option value="own" ${set.who === 'own' ? 'selected' : ''}>A number I type</option></select></label>` : ''}<label id="dl" ${own.length && set.who !== 'own' ? 'hidden' : ''}>Drop Rate multiplier <input type="number" min="1" step="any" id="dr" value="${set.rate}"></label><label>Kills an hour <input type="number" min="0" step="any" id="kph" value="${set.kph || ''}" placeholder="optional"></label></div><div id="dres"></div>`;
   let ids = null; const can = () => (ids ||= new Set([...Object.values(G.k.monster).flatMap((m) => m.drops || []), ...Object.values(G.tables).flat()].map((d) => d[0])));
   picker($('#pk'), 'Which item?', named(id), (q) => [...search('item', q, 200).l, ...search('stamp', q, 60).l].filter((r) => can().has(r[2])).slice(0, 12).map((r) => r.slice(1)), (k, i) => (location.hash = `#/tools/drops/${encodeURIComponent(i)}`));
   const draw = () => {
@@ -134,7 +137,7 @@ function dropTool(id) {
 }
 function craftTool(id) {
   let qty = 1, use = !!ME;
-  view().innerHTML = `${head('Craft planner')}<div class="tools"><label>How many <input type="number" min="1" id="cq" value="1"></label>${ME ? '<label class="chk"><input type="checkbox" id="cu" checked> Use what I hold</label>' : ''}</div><div id="cres"></div>`;
+  view().innerHTML = `${head('Craft planner', 'craft')}<div class="tools"><label>How many <input type="number" min="1" id="cq" value="1"></label>${ME ? '<label class="chk"><input type="checkbox" id="cu" checked> Use what I hold</label>' : ''}</div><div id="cres"></div>`;
   picker($('#pk'), 'What do you want to craft?', named(id), (q) => [...search('item', q, 300).l, ...search('stamp', q, 60).l].filter((r) => r[3].craft).slice(0, 12).map((r) => r.slice(1)), (k, i) => (location.hash = `#/tools/craft/${encodeURIComponent(i)}`));
   const node = (n, d = 0) => `<li>${itemLink(n.id, `${fmt(n.need)} needed${use && d ? `, ${n.miss ? `${fmt(n.miss)} missing` : 'you have it'}` : ''}`)}${n.of.length ? `<ul>${n.of.map((x) => node(x, d + 1)).join('')}</ul>` : ''}</li>`;
   const draw = () => {
@@ -147,7 +150,7 @@ function craftTool(id) {
 }
 function levelTool(id) {
   const [k, i] = (id || '').split(':'), v = G.k[k]?.[i], kinds = ['talent', 'bubble', 'vial', 'stamp', 'statue', 'meal', 'arcade', 'guild', 'vault', 'box'];
-  view().innerHTML = `${head('Bonus by level')}<div id="lres">${v ? `<header class="ent">${img(k, i, v)}<div><h2><a class="lnk" href="#/wiki/${k}/${i}">${esc(v.n)}</a></h2><p>${esc(LABEL[k].n)}</p></div></header><div id="gr"></div>` : '<p class="empty">Pick a talent, bubble, stamp, statue, meal, vial, arcade or guild bonus.</p>'}</div>`;
+  view().innerHTML = `${head('Bonus by level', 'level')}<div id="lres">${v ? `<header class="ent">${img(k, i, v)}<div><h2><a class="lnk" href="#/wiki/${k}/${i}">${esc(v.n)}</a></h2><p>${esc(LABEL[k].n)}</p></div></header><div id="gr"></div>` : '<p class="empty">Pick a talent, bubble, stamp, statue, meal, vial, arcade or guild bonus.</p>'}</div>`;
   picker($('#pk'), 'Which bonus?', v?.n || '', (q) => kinds.flatMap((x) => search(x, q, 200).l).filter((r) => r[3].f || r[3].parts).sort((a, b) => a[0] - b[0]).slice(0, 14).map((r) => r.slice(1)), (a, b) => (location.hash = `#/tools/level/${encodeURIComponent(`${a}:${b}`)}`));
   if (v) growth($('#gr'), v, k === 'talent' ? Math.max(0, ...(ME?.talents || []).map((c) => +c.lv[i] || 0)) : ME?.lv?.[k]?.[i] || 0);
 }

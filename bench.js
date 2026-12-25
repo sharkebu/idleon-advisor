@@ -1,6 +1,6 @@
 // The calculators that start from your own account: where a stat comes from and what raises it, and the best Jelly layout.
 import { $, S, esc, fmt, glyph, pic, face } from './core.js';
-import { G, ME, img, view, saved, keep, search, picker, who } from './library.js';
+import { G, ME, img, view, saved, keep, search, picker, who, rack } from './library.js';
 import { dropList, killsFor } from './calc.js';
 import * as K from './cogs.js';
 import * as R from './grid.js';
@@ -34,7 +34,7 @@ function step(u) {
 const curse = (u) => (u.fam === 'prayer' && u.curse ? (G.k.prayer[u.n]?.d.match(/Curse: (.*)/) || [])[1]?.replace('{', fmt(u.curse || 0)) : '');
 export function statPage(arg) {
   const parts = location.hash.replace(/^#\/?/, '').split('/'), k = STAT[parts[2]] ? parts[2] : 'drop', b = boost(), [name, what] = STAT[k];
-  const top = `${up}<h1>${name}</h1>`;
+  const top = `<div class="board">${up}<h1>${name}</h1>${rack(`stats/${k}`)}</div>`;
   if (!b) { view().innerHTML = `${top}<p>This one asks the formula of the game itself, so it needs IdleOn from Steam on the same PC as the tracker. The web version cannot do it yet. The Jelly layout works everywhere.</p>`; return; }
   const wait = b.state === 'busy' ? 'Working on your newest save. It takes a minute or two.' : b.state === 'failed' ? `The newest save could not be worked out: ${esc(b.error || '')}` : b.old ? 'These numbers are from an earlier save. They follow within the hour.' : '';
   if (!b.chars.length) { view().innerHTML = `${top}<p>${wait || 'Starting. The first answer takes a few minutes, right after the damage page.'}</p>`; return; }
@@ -83,7 +83,7 @@ function draw(b, units, start) {
 }
 const count = (units) => Object.entries(units.reduce((a, u) => ((a[u.t] = (a[u.t] || 0) + 1), a), {})).map(([t, n]) => [+t, n]);
 export function jellyPage() {
-  const j = ME?.jelly, top = `${up}<h1>Jelly layout</h1>`;
+  const j = ME?.jelly, top = `<div class="board">${up}<h1>Jelly layout</h1>${rack('jelly')}</div>`;
   if (!ME) { view().innerHTML = top + noSave; return; }
   if (!j) { view().innerHTML = `${top}<p>The Jelly Operator is not open in your newest save. It comes with World 7.</p>`; return; }
   const b = board(j), start = fromSave(j), now = rate(b, start), k = JSON.stringify([j.op, j.blocks, j.cells, j.lv, j.up]), m = boost()?.jelly, hp = bossHp(b.op);
@@ -119,7 +119,7 @@ const cogGives = (c) => (c.who != null ? 'Character' : [[c.a, ' build rate'], [c
 const mark = (c) => (c.who != null ? face(c.who) : c.h ? AR[c.h] || '\u2731' : /^CogCry/.test(c.n) ? 'J' : '');
 let laid = { key: null }, aimed = 'all', at = -1; // at: how many swaps of the list the picture shows, -1 for all of them
 export function cogPage() {
-  const s = ME?.cogs, top = `${up}<h1>Cog board</h1>`;
+  const s = ME?.cogs, top = `<div class="board">${up}<h1>Cog board</h1>${rack('cogs')}</div>`;
   if (!ME) { view().innerHTML = top + noSave; return; }
   if (!s) { view().innerHTML = `${top}<p>Construction is not open in your newest save. It comes with World 3.</p>`; return; }
   const shelf = !!saved('advisor-cogs-side', false), key = JSON.stringify([s, shelf]); if (laid.key !== key) { laid = { key }; at = -1; }
@@ -154,7 +154,7 @@ export function cogPage() {
 const BOOSTS = [['Class EXP', [130, 131, 132, 152]], ['Drop Rate', [168, 173]], ['Damage', [47, 127]], ['Observations', [91, 92, 93]], ['Minehead', [129, 146, 147, 148, 166, 167]], ['Jelly Operator', [185, 187]], ['Spelunking and master classes', [150, 151]], ['Farming', [67, 68, 88]], ['Sailing', [106, 109]], ['Sushi and Menagerie', [164, 165, 189]], ['Coins', [149, 169]]];
 const HUE = ['#a86bd6', '#4f8fe0', '#54b36a', '#46b9c4', '#d8a63a', '#e0793c', '#a5414f', '#c9ccd4', '#e082ac', '#6d6f86'];
 export function shapesPage() {
-  const d = ME?.grid, top = `${up}<h1>Research shapes</h1>`;
+  const d = ME?.grid, top = `<div class="board">${up}<h1>Research shapes</h1>${rack('shapes')}</div>`;
   if (!ME) { view().innerHTML = top + noSave; return; }
   if (!d) { view().innerHTML = `${top}<p>Research is not open in your newest save. It comes with World 7.</p>`; return; }
   if (!d.own) { view().innerHTML = `${top}<p>You get your first shape at Research LV 20. You are at LV ${d.lv}.</p>`; return; }
