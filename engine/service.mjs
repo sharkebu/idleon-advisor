@@ -171,6 +171,7 @@ export function createService({ C, store, keep, extra = () => ({}), fight = () =
     const at = `${method} ${path}`;
     if (at === 'GET /api/report') return view();
     if (at === 'GET /api/board') return board(params.id) || Promise.reject(Object.assign(new Error('No such page.'), { status: 404 }));
+    if (at === 'GET /api/guide') return Object.fromEntries(BOARDS.map((b) => [b.id, b.how || []]));
     if (at === 'GET /api/entity') return entity(params.id || '', emptyS(), C) || Promise.reject(Object.assign(new Error('Nothing found under that name.'), { status: 404 }));
     if (at === 'GET /api/atlas') return worldMaps();
     if (at === 'GET /api/search') return search(params.q);
