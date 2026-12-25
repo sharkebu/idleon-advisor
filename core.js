@@ -15,7 +15,7 @@ export const pct = (c, g) => Math.max(0, Math.min(100, (Number(c) / Number(g || 
 // The web version has no server: the same calls go to a worker that keeps everything in this browser.
 export const WEB = !!globalThis.ADVISOR_WEB;
 // the web build carries the game's pictures only when it was made with --icons
-const PICS = !WEB || !!globalThis.ADVISOR_ICONS;
+export const PICS = !WEB || !!globalThis.ADVISOR_ICONS;
 let worker, seq = 0;
 const waiting = new Map();
 function viaWorker(u, opt) {

@@ -3,7 +3,7 @@ import { block } from './blocks.js';
 import { wiki, tools, builds, damage } from './library.js';
 import { phone, link, cloudBlock, phoneLine, pcList, pcButton, phoneAct, cloudSync, cloudTop } from './phone.js';
 
-import { scene } from './scene.js';
+import { scene, gates, wall, painted, placeUrl } from './scene.js';
 const view = $('#view');
 import { cut, strip, mapPage } from './atlas.js';
 const WORLDS = [[1, 'Blunder Hills'], [2, 'Yum-Yum Desert'], [3, 'Frostbite Tundra'], [4, 'Hyperion Nebula'], [5, "Smolderin' Plateau"], [6, 'Spirited Valley'], [7, 'Shimmerfin Deep'], [8, 'Master classes'], [9, 'Account']];
@@ -47,7 +47,7 @@ function goalsHtml() {
   return `<div class="goals">${l.map((g) => { const d = g.eta == null ? null : Math.ceil(g.eta), done = g.have >= g.target; return `<article class="goal ${done ? 'gdone' : ''}"><button class="ww-h" data-e="item:${esc(g.raw)}">${slot({ icon: g.icon, kind: 'item' })}<span><b>${esc(g.name)}</b><small>Goal ${fmt(g.target)}</small></span></button><div class="gb"><span><b>${fmt(g.have)}</b> / ${fmt(g.target)}</span>${bar(g.have, g.target, done ? 'good' : '')}<small>${done ? 'Reached' : g.rate == null ? 'Pace shows after two saves' : g.rate.perDay > 0 ? `+${fmt(g.rate.perDay)} a day, about ${d} day${d === 1 ? '' : 's'} left` : 'Not growing lately'}</small></div><button class="link" data-goal="${esc(g.raw)}" data-off="1">remove</button></article>`; }).join('')}</div>`;
 }
 
-const home = () => scene(view, { deed, jobPic, tickAttrs, fallback: today });
+const home = () => scene(view, { deed, jobPic, tickAttrs, spot: spotOf, fallback: today });
 
 /* ---------------- the whole list, for when you want it ---------------- */
 const STOP = (w) => (w === 0 ? 'Start' : w === 8 ? 'Master class' : wname(w));
@@ -94,8 +94,9 @@ function today() {
 }
 
 /* ---------------- team ---------------- */
-function team() {
-  const l = S.R.brief.team || [], mv = l.filter((r) => !r.stay), st = l.filter((r) => r.stay);
+function team(notes) {
+  const l = S.R.brief.team || []; if (painted() && !notes) { wall(view, l, spotOf, goalStrip()); return; }
+  const mv = l.filter((r) => !r.stay), st = l.filter((r) => r.stay);
   view.innerHTML = `<h1>Team</h1>${goalStrip()}<div class="flow" style="margin-top:18px"><section class="chap w2"><h2><i>${glyph('arrow')}</i>Move</h2><div>${mv.map(parkRow).join('') || '<p class="empty">Everyone is in place.</p>'}</div></section><section class="chap w1"><h2><i>${glyph('check')}</i>Stay</h2><div>${st.map(parkRow).join('')}</div></section></div>`;
 }
 
@@ -177,11 +178,11 @@ function w7() {
 
 /* ---------------- worlds and boards ---------------- */
 function more() { view.innerHTML = `<h1>More</h1><div class="sysgrid">${[['list', 'today', 'Full list', 'Everything the app would suggest, by reason'], ['map', 'pin', 'World map', 'Every map, who stands there and what is there'], ...(S.R.brief.goal ? [['goal', 'flag', 'Goal', 'Pick a World 7 map, see when it opens']] : []), ...(S.R.brief.damage ? [['damage', 'bolt', 'Damage', 'Which maps each character can farm']] : []), ['wiki', 'book', 'Wiki', 'Items, monsters, talents, quests'], ['tools', 'calc', 'Calculators', 'Drops, crafting, bonuses by level'], ['builds', 'star', 'Builds', 'Your talents as a sheet you can plan on'], ['progress', 'chart', 'Progress', 'Tome score, pace and every system'], ['characters', 'sword', 'Characters', 'Class, map, food and skills'], ['actions', 'list', 'All findings', 'Every rule that fired on your save'], ['tome', 'trophy', 'Tome', 'All 124 scored rows'], ['saves', 'sync', 'Saves and sync', 'Add a save, backups, your data'], ...(WEB ? [] : [['phone', 'phone', 'Phone', 'Follow your account without this PC']]), ['about', 'lock', 'How it works', 'Privacy, sources, credits']].map(([h, g, n, d]) => `<a class="sys w9" href="#/${h}"><span class="slot big">${glyph(g)}</span><span class="sysb"><b>${n}</b><em>${d}</em></span></a>`).join('')}</div>`; }
-function worlds() { view.innerHTML = `<div class="sh"><h1>Worlds</h1><a class="btn ghost sm" href="#/map">${glyph('map')}World map</a></div><div class="wgrid">${WORLDS.map(([w, n]) => { const l = S.R.boards.filter((b) => b.world === w); return `<a class="wcard w${w}" href="#/world/${w}">${strip(w) || `<span class="wstrip none"><span class="wi">${l.slice(0, 12).map((b) => pic(b.icon, 'system')).join('')}</span></span>`}<h2>${w < 8 ? `${w}. ` : ''}${n}</h2><small>${l.length} systems</small></a>`; }).join('')}</div>`; }
+function worlds() { if (painted()) { gates(view, WORLDS); return; } view.innerHTML = `<div class="sh"><h1>Worlds</h1><a class="btn ghost sm" href="#/map">${glyph('map')}World map</a></div><div class="wgrid">${WORLDS.map(([w, n]) => { const l = S.R.boards.filter((b) => b.world === w); return `<a class="wcard w${w}" href="#/world/${w}">${strip(w) || `<span class="wstrip none"><span class="wi">${l.slice(0, 12).map((b) => pic(b.icon, 'system')).join('')}</span></span>`}<h2>${w < 8 ? `${w}. ` : ''}${n}</h2><small>${l.length} systems</small></a>`; }).join('')}</div>`; }
 function worldPage(w) {
   if (+w === 7) setTimeout(() => $('.sysgrid', view)?.insertAdjacentHTML('afterbegin', `<a class="sys w7" href="#/w7"><span class="slot big">${glyph('target')}</span><span class="sysb"><b>Maps and portals</b><em>Who has opened which W7 map, and when the next one opens</em></span></a>`));
   const l = S.R.boards.filter((b) => b.world === +w).sort((a, b) => (a.done - b.done) || (a.stage ?? 4) - (b.stage ?? 4) || b.todo - a.todo);
-  view.innerHTML = `<header class="wh w${w}">${strip(+w)}<div class="whr"><h1>${w < 8 ? `${w}. ` : ''}${esc(wname(w))}</h1>${w < 8 ? `<a class="btn ghost sm" href="#/map/${w}">${glyph('map')}See the map</a>` : ''}</div></header><div class="sysgrid">${l.map(tileFor).join('') || '<p class="empty">Nothing here yet.</p>'}</div>`;
+  view.innerHTML = `<header class="wh w${w}">${painted() ? '' : strip(+w)}<div class="whr"><h1>${w < 8 ? `${w}. ` : ''}${esc(wname(w))}</h1>${w < 8 ? `<a class="btn ghost sm" href="#/map/${w}">${glyph('map')}See the map</a>` : ''}</div></header><div class="sysgrid">${l.map(tileFor).join('') || '<p class="empty">Nothing here yet.</p>'}</div>`;
 }
 const stepItem = (p, st) => { const done = !!S.R.brief.hiding[st.id]?.tick; return quest({ id: st.id, title: st.do, why: st.detail, minutes: st.minutes, kind: st.when, system: p.name, items: st.items || [], steps: [] }, { done, plain: true }); };
 async function boardPage(id) {
@@ -447,8 +448,10 @@ function route(quiet) {
   if (S.R.empty && !['link', 'phone', 'saves', 'about', 'wiki', 'tools', 'builds', 'map'].includes(p)) { location.hash = '#/saves'; return; }
   if (!quiet) { keep = null; closeDrawer(); delete view.dataset.b; }
   boardPage.t = null; drawNav();
-  const pages = { phone: () => (WEB ? saves() : phone()), link: () => (WEB ? link(id, async () => { await load(); location.hash = '#/'; route(); }) : phone()), wiki: () => wiki(id, sub == null ? null : decodeURIComponent(sub)), tools: () => tools(id, sub), builds: () => builds(id), damage: () => damage(id), map: () => mapPage(view, id, sub), w7, goal, team, about, '': home, list: today, more, progress, characters, bag, worlds, world: () => worldPage(id), board: () => boardPage(decodeURIComponent(id || '')), actions, tome: tomePage, saves, update: saves, plan: actions, standing: progress, systems: worlds };
-  document.body.classList.toggle('onmap', !p);
+  const pages = { phone: () => (WEB ? saves() : phone()), link: () => (WEB ? link(id, async () => { await load(); location.hash = '#/'; route(); }) : phone()), wiki: () => wiki(id, sub == null ? null : decodeURIComponent(sub)), tools: () => tools(id, sub), builds: () => builds(id), damage: () => damage(id), map: () => mapPage(view, id, sub), w7, goal, team: () => team(id === 'notes'), about, '': home, list: today, more, progress, characters, bag, worlds, world: () => worldPage(id), board: () => boardPage(decodeURIComponent(id || '')), actions, tome: tomePage, saves, update: saves, plan: actions, standing: progress, systems: worlds };
+  document.body.classList.toggle('onmap', painted() && (!p || p === 'worlds'));
+  const bw = p === 'world' ? +id : p === 'board' ? S.R.boards?.find((b) => b.id === decodeURIComponent(id || ''))?.world : p === 'w7' || p === 'goal' ? 7 : { list: 1, saves: 3, damage: 5, wiki: 6, tools: 4, tome: 8, bag: 2, builds: 8, characters: 8 }[p] || 9, back = !document.body.classList.contains('onmap') ? placeUrl(S.R.empty ? 6 : bw) : '';
+  document.body.classList.toggle('inner', !!back); document.body.style.setProperty('--place', back ? `url('${back}')` : 'none');
   (pages[p || ''] || home)(); tidy();
   if (!quiet) { scrollTo(0, 0); if (route.was != null) view.focus({ preventScroll: true }); }
   route.was = location.hash;
