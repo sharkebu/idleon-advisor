@@ -185,26 +185,45 @@ function worldPage(w) {
   view.innerHTML = `<header class="wh w${w}">${painted() ? '' : strip(+w)}<div class="whr"><h1>${w < 8 ? `${w}. ` : ''}${esc(wname(w))}</h1>${w < 8 ? `<a class="btn ghost sm" href="#/map/${w}">${glyph('map')}See the map</a>` : ''}</div></header><div class="sysgrid">${l.map(tileFor).join('') || '<p class="empty">Nothing here yet.</p>'}</div>`;
 }
 const stepItem = (p, st) => { const done = !!S.R.brief.hiding[st.id]?.tick; return quest({ id: st.id, title: st.do, why: st.detail, minutes: st.minutes, kind: st.when, system: p.name, items: st.items || [], steps: [] }, { done, plain: true }); };
+const PART = {}, DUTY = {}, slim = matchMedia('(max-width: 860px)');
+const iconOf = (v) => { for (const t of v.items || v.cells || []) { const i = t?.icon || t?.items?.[0]?.icon || (t?.i != null && S.R.characters[t.i] ? `ClassIcons${S.R.characters[t.i].ci}` : ''); if (i) return i; } for (const r of v.rows || []) for (const c of r) if (c?.icon) return c.icon; return ''; };
+// one thing to do in this system, with the rest a press away
+const duty = (st, i, nth, n) => { const it = st.items || []; return `<article class="quest duty" data-id="${esc(st.id)}" data-title="${esc(st.do)}" data-kind="${esc(st.when || '')}" data-minutes="${st.minutes || 0}" data-system="${esc(st.system || '')}" ${i === nth ? '' : 'hidden'}><i class="bang" aria-hidden="true">!</i><div><h2>${esc(st.do)}</h2>${st.detail ? `<p>${rich(st.detail)}</p>` : ''}${it.length ? `<details class="fold" data-id="d-${esc(st.id)}"><summary>Where to get it</summary>${it.map(whoWhere).join('')}</details>` : ''}</div><footer><button class="chunk" data-tick>Done</button>${n > 1 ? '<button class="chunk dim" data-duty>Next</button>' : ''}</footer></article>`; };
+// on a phone the open part sits right under its own button, on a wide screen beside the menu
+function settle() { const w = $('.gwin', view); if (!w) return; $$('.pane', w).forEach((p) => { if (slim.matches) $(`[data-part="${p.id.slice(5)}"]`, w).after(p); else $('.gpane', w).append(p); }); }
+slim.addEventListener('change', settle);
+document.addEventListener('click', (e) => {
+  const id = view.dataset.b, t = e.target.closest?.('[data-part]'), d = e.target.closest?.('[data-duty]');
+  if (d) { const l = $$('.duty', view), i = (l.findIndex((x) => !x.hidden) + 1) % l.length; l.forEach((x, k) => (x.hidden = k !== i)); DUTY[id] = i; $('[data-duty]', l[i])?.focus({ preventScroll: true }); return; }
+  if (!t) return; const w = t.closest('.gwin'), shut = slim.matches && t.getAttribute('aria-selected') === 'true';
+  $$('[data-part]', w).forEach((b) => b.setAttribute('aria-selected', b === t && !shut)); $$('.pane', w).forEach((p) => (p.hidden = shut || p.id !== `pane-${t.dataset.part}`)); PART[id] = t.dataset.part;
+  const y = (slim.matches ? t : w).getBoundingClientRect().top; if (slim.matches || y < 60) scrollBy({ top: y - 66 });
+});
+document.addEventListener('keydown', (e) => { const t = e.target.closest?.('.gmenu [data-part]'); if (!t || !/^Arrow(Up|Down)$/.test(e.key)) return; e.preventDefault(); const l = $$('[data-part]', t.closest('.gmenu')), n = l[(l.indexOf(t) + (e.key === 'ArrowDown' ? 1 : -1) + l.length) % l.length]; n.focus(); if (!slim.matches) n.click(); });
 async function boardPage(id) {
   const token = (boardPage.t = {}), old = view.dataset.b === id;
   if (!old) view.innerHTML = '<div class="load"><i></i><i></i><i></i></div>';
   let b; try { b = await api('/api/board?id=' + encodeURIComponent(id)); } catch (e) { if (boardPage.t === token) view.innerHTML = `<h1>Not available</h1><p>${esc(e.message)}</p>`; return; }
   if (boardPage.t !== token) return;
   const R = S.R, l = b.next, l0 = R.ladders.find((v) => v.id === b.ladder), peers = R.boards.filter((v) => v.world === b.world), at = peers.findIndex((v) => v.id === b.id);
-  const steps = b.play.flatMap((p) => p.steps.map((st) => stepItem(p, st)));
-  const first = b.blocks.findIndex((v) => v.type !== 'stats'); // with nothing to do, the page opens on its first part
-  const mist = b.play.flatMap((p) => p.mistakes);
+  const mist = b.play.flatMap((p) => p.mistakes), duties = b.play.flatMap((p) => p.steps.map((st) => ({ ...st, system: p.name }))).filter((st) => !R.brief.hiding[st.id]?.tick);
+  // the page is one game window: a menu of its parts on the left, the open part on the right
+  const parts = [], loose = [], add = (key, title, icon, html, mark) => html && parts.push({ key, title, icon, html, mark });
+  if (l && !l.done && l.missing.length) add('rung', 'Next rung', b.icon, `<div class="bars">${l.missing.map((m) => `<div class="barrow s-next"><span class="bl">${esc(m.label)}</span><span class="bn"><b>${fmt(m.cur)}</b> / ${fmt(m.goal)}</span>${bar(m.cur, m.goal)}</div>`).join('')}</div>`);
+  b.blocks.forEach((v, i) => { const h = block(v, i); if (!h) return; if (!v.title && v.type === 'stats' || (!v.title && v.type === 'tips')) loose.push(h); else add(`p${i}`, v.title || 'Details', iconOf(v) || h.match(/icons\/([^"?]+)\.png/)?.[1] || b.icon, h, (v.items || v.cells || []).some((t) => t?.state === 'ready')); });
+  if (b.how.length) add('how', 'How it works', b.how.find((h) => h.icon)?.icon || b.icon, `<div class="how">${b.how.map((h, i) => `<article><span class="num">${h.icon ? pic(h.icon, 'system') : i + 1}</span><div><b>${esc(h.title)}</b><p>${rich(h.text)}</p></div></article>`).join('')}</div>`);
+  if (mist.length) add('avoid', 'Avoid', '', `<div class="tips">${mist.map((m) => `<div class="tip warn">${glyph('bolt')}<p>${rich(m)}</p></div>`).join('')}</div>`);
+  const cur = parts.find((q) => q.key === PART[id]) || parts[0], nth = duties.length ? (DUTY[id] || 0) % duties.length : 0;
   view.dataset.b = id;
-  view.innerHTML = `<header class="bh w${b.world}"><a class="back" href="#/world/${b.world}">${glyph('arrow', 'flip')}${esc(wname(b.world))}</a><div class="bht"><span class="slot huge">${pic(b.icon, 'system')}</span><div><h1>${esc(b.name)}</h1><p>${esc(b.tagline)}</p></div>${b.headline ? `<div class="bhs"><b>${esc(b.headline)}</b>${b.sub ? `<small>${esc(b.sub)}</small>` : ''}${b.goal ? bar(b.cur, b.goal) : ''}</div>` : ''}</div>
-  ${l0 ? `<div class="bhl"><span><b>${esc(R.stages[l0.stage])}</b> rung ${l0.tier} of ${l0.tiers}</span>${stageTrack(l0.stage, R.stages, l0.was)}</div>` : ''}</header>
-  <nav class="peers ${peers.length > 7 ? 'icons' : ''}" aria-label="Systems in this world">${peers.map((v) => `<a href="#/board/${encodeURIComponent(v.id)}" ${v.id === id ? 'aria-current="page"' : ''} data-tip="${esc(v.name)}"><span class="slot">${pic(v.icon, 'system').replace(' loading="lazy"', '')}</span><span>${esc(v.name)}</span></a>`).join('')}</nav>
-  ${steps.length ? `<section class="blk"><h3>What to do now</h3><div class="quests">${steps.join('')}</div></section>` : ''}
-  ${l && !l.done && l.missing.length ? `<section class="blk"><h3>Next rung</h3><div class="bars">${l.missing.map((m) => `<div class="barrow s-next"><span class="bl">${esc(m.label)}</span><span class="bn"><b>${fmt(m.cur)}</b> / ${fmt(m.goal)}</span>${bar(m.cur, m.goal)}</div>`).join('')}</div></section>` : ''}
-  ${b.blocks.map((v, i) => block(v, i, v.type !== 'stats' && (steps.length > 0 || i > first))).join('')}
-  ${b.how.length ? `<details class="blk foldb" data-id="b-how"><summary><h3>How it works</h3></summary><div class="how">${b.how.map((h, i) => `<article><span class="num">${h.icon ? pic(h.icon, 'system') : i + 1}</span><div><b>${esc(h.title)}</b><p>${rich(h.text)}</p></div></article>`).join('')}</div></details>` : ''}
-  ${mist.length ? `<details class="blk foldb" data-id="b-tips"><summary><h3>Avoid</h3></summary><div class="tips">${mist.map((m) => `<div class="tip warn">${glyph('bolt')}<p>${rich(m)}</p></div>`).join('')}</div></details>` : ''}
+  view.innerHTML = `<div class="board w${b.world}"><header class="bh"><a class="back" href="#/world/${b.world}">${glyph('arrow', 'flip')}${esc(wname(b.world))}</a><div class="bht"><span class="prop">${pic(b.icon, 'system')}</span><div><h1>${esc(b.name)}</h1><p>${esc(b.tagline)}</p>${b.headline ? `<p class="bhn"><b>${esc(b.headline)}</b>${b.sub ? `<small>${esc(b.sub)}</small>` : ''}</p>` : ''}</div></div>
+    ${l0 ? `<div class="bhl"><span><b>${esc(R.stages[l0.stage])}</b> rung ${l0.tier} of ${l0.tiers}</span>${stageTrack(l0.stage, R.stages, l0.was)}</div>` : b.goal ? `<div class="bhl">${bar(b.cur, b.goal)}</div>` : ''}</header>
+  <nav class="peers" aria-label="Systems in this world">${peers.map((v) => `<a href="#/board/${encodeURIComponent(v.id)}" ${v.id === id ? 'aria-current="page"' : ''} aria-label="${esc(v.name)}" data-tip="${esc(v.name)}">${pic(v.icon, 'system').replace(' loading="lazy"', '')}${v.todo && v.id !== id ? '<i aria-hidden="true">!</i>' : ''}</a>`).join('')}</nav>
+  ${duties.map((st, i) => duty(st, i, nth, duties.length)).join('')}
+  ${loose.join('')}
+  ${parts.length ? `<div class="gwin"><div class="gmenu" role="tablist" aria-label="Parts of ${esc(b.name)}">${parts.map((q) => `<button role="tab" id="t-${q.key}" data-part="${q.key}" aria-selected="${q === cur}" aria-controls="pane-${q.key}">${pic(q.icon, 'system').replace(' loading="lazy"', '')}<span>${esc(q.title)}</span>${q.mark ? '<i aria-label="Ready">!</i>' : ''}</button>`).join('')}</div><div class="gpane">${parts.map((q) => `<div class="pane" role="tabpanel" id="pane-${q.key}" aria-labelledby="t-${q.key}" ${q === cur ? '' : 'hidden'}>${/^<section class="blk/.test(q.html) ? q.html : `<section class="blk"><h3>${esc(q.title)}</h3>${q.html}</section>`}</div>`).join('')}</div></div>` : ''}
   ${b.sources.length ? `<p class="srcs">Guides used: ${b.sources.filter((u) => /^https:\/\//.test(u)).map((u) => `<a href="${esc(u)}" target="_blank" rel="noreferrer">${esc(new URL(u).hostname.replace('www.', ''))}</a>`).join(', ')}</p>` : ''}
-  <div class="pn">${peers[at - 1] ? `<a href="#/board/${encodeURIComponent(peers[at - 1].id)}">${glyph('arrow', 'flip')}${esc(peers[at - 1].name)}</a>` : '<span></span>'}${peers[at + 1] ? `<a href="#/board/${encodeURIComponent(peers[at + 1].id)}">${esc(peers[at + 1].name)}${glyph('arrow')}</a>` : ''}</div>`;
+  <div class="pn">${peers[at - 1] ? `<a class="chunk dim" href="#/board/${encodeURIComponent(peers[at - 1].id)}">${esc(peers[at - 1].name)}</a>` : '<span></span>'}${peers[at + 1] ? `<a class="chunk dim" href="#/board/${encodeURIComponent(peers[at + 1].id)}">${esc(peers[at + 1].name)}</a>` : ''}</div></div>`;
+  settle();
   tidy();
   $('.peers [aria-current]')?.scrollIntoView({ block: 'nearest', inline: 'center' });
   restore();
@@ -449,6 +468,7 @@ function route(quiet) {
   if (!quiet) { keep = null; closeDrawer(); delete view.dataset.b; }
   boardPage.t = null; drawNav();
   const pages = { phone: () => (WEB ? saves() : phone()), link: () => (WEB ? link(id, async () => { await load(); location.hash = '#/'; route(); }) : phone()), wiki: () => wiki(id, sub == null ? null : decodeURIComponent(sub)), tools: () => tools(id, sub), builds: () => builds(id), damage: () => damage(id), map: () => mapPage(view, id, sub), w7, goal, team: () => team(id === 'notes'), about, '': home, list: today, more, progress, characters, bag, worlds, world: () => worldPage(id), board: () => boardPage(decodeURIComponent(id || '')), actions, tome: tomePage, saves, update: saves, plan: actions, standing: progress, systems: worlds };
+  if (p && !Object.hasOwn(pages, p)) { location.replace('#/'); return; } // an address nobody knows goes home
   document.body.classList.toggle('onmap', painted() && (!p || p === 'worlds'));
   const bw = p === 'world' ? +id : p === 'board' ? S.R.boards?.find((b) => b.id === decodeURIComponent(id || ''))?.world : p === 'w7' || p === 'goal' ? 7 : { list: 1, saves: 3, damage: 5, wiki: 6, tools: 4, tome: 8, bag: 2, builds: 8, characters: 8 }[p] || 9, back = !document.body.classList.contains('onmap') ? placeUrl(S.R.empty ? 6 : bw) : '';
   document.body.classList.toggle('inner', !!back); document.body.style.setProperty('--place', back ? `url('${back}')` : 'none');
