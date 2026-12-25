@@ -34,7 +34,7 @@ const DRAW = {
     return `<div class="scroll"><table><thead><tr>${cols.map((c) => `<th class="${c.num ? 'r' : ''}">${esc(c.label)}</th>`).join('')}</tr></thead><tbody>${b.rows.map((r) => `<tr>${r.map((c, i) => `<td class="${cols[i]?.num ? 'r' : ''}">${cell(c)}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`;
   },
 
-  steps: (b) => `<ol class="route">${b.items.map((s) => `<li class="s-${s.state || 'open'}"><span class="dotn">${s.state === 'done' ? glyph('check') : ''}</span><div><b>${rich(s.title)}</b>${s.minutes ? `<em class="mn">${glyph('clock')}${dur(s.minutes)}</em>` : ''}${s.text ? `<p>${rich(s.text)}</p>` : ''}${s.items?.length ? s.items.map(whoWhere).join('') : ''}</div></li>`).join('')}</ol>`,
+  steps: (b) => `<ol class="route">${b.items.map((s) => `<li class="s-${s.state || 'open'}"><span class="dotn">${s.state === 'done' ? glyph('check') : ''}</span><div><b>${rich(s.title)}</b>${s.minutes ? `<em class="mn">${glyph('clock')}${dur(s.minutes)}</em>` : ''}${s.text ? `<p>${rich(s.text)}</p>` : ''}${s.items?.length > 1 ? `<details class="fold"><summary>Who holds it and where to get it (${s.items.length})</summary>${s.items.map(whoWhere).join('')}</details>` : s.items?.length ? whoWhere(s.items[0]) : ''}</div></li>`).join('')}</ol>`,
 
   bars: (b) => `<div class="bars">${b.items.map((r) => `<${tag(r.id)} class="barrow s-${r.state || 'open'}"${open(r.id)}>${r.icon || r.id ? pic(r.icon, kindOf(r.id)) : ''}<span class="bl">${esc(r.label ?? r.name)}</span><span class="bn"><b>${fmt(r.cur)}</b> / ${fmt(r.goal)}</span>${bar(r.cur, r.goal, r.cur >= r.goal ? 'good' : '')}${r.note ? `<small>${esc(r.note)}</small>` : ''}</${tag(r.id)}>`).join('')}</div>`,
 
@@ -56,5 +56,12 @@ function mini(p) {
   return `<svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="xMidYMid meet" aria-hidden="true"><rect class="land" width="${W}" height="${H}" rx="${W / 24}"/><path class="hill" d="M0 ${H * 0.78} C ${W * 0.2} ${H * 0.62}, ${W * 0.32} ${H * 0.9}, ${W * 0.52} ${H * 0.72} S ${W * 0.84} ${H * 0.6}, ${W} ${H * 0.76} V ${H} H 0 Z"/>${(a?.exits || []).map((e) => `<rect class="exit" x="${e[0]}" y="${e[1]}" width="${W / 26}" height="${H / 7}" rx="${W / 120}"/>`).join('')}${px != null && py != null ? `<circle class="halo" cx="${px}" cy="${py}" r="${W / 14}"/><circle class="pin" cx="${px}" cy="${py}" r="${W / 34}"/>` : ''}</svg>`;
 }
 
-export const block = (b, i) => (DRAW[b.type] ? `<section class="blk t-${b.type}" data-i="${i}">${b.title ? `<h3>${esc(b.title)}</h3>` : ''}${b.note ? `<p class="note">${rich(b.note)}</p>` : ''}${DRAW[b.type](b)}</section>` : '');
+// A long list shows its start and a button for the rest.
+const HEAD = { tiles: 24, table: 10, farm: 4, recipes: 4, steps: 5, bars: 12, chars: 12, places: 12, tips: 6 }, PART = { tiles: /<(?:button|div) class="tile /g, table: /<tr>(?=<td)/g, farm: /<article class="fitem"/g, recipes: /<article class="recipe /g, steps: /<li class="s-/g, bars: /<(?:button|div) class="barrow /g, chars: /<article class="cmini /g, places: /<article class="place /g, tips: /<div class="tip /g };
+function shorten(b, html) {
+  const n = (b.items || b.rows || []).length, top = HEAD[b.type]; if (!top || n <= top + 3) return [html, ''];
+  let k = 0; return [html.replace(PART[b.type], (m) => (k++ < top ? m : `${m.replace(/^<\w+/, '$& data-x')}`)), `<button class="btn ghost sm all" data-all>Show all ${n}</button>`];
+}
+const draw = (b, i, shut) => { const [html, more] = shorten(b, DRAW[b.type](b)); const [tag, head] = shut && b.title ? ['details', `<summary><h3>${esc(b.title)}</h3></summary>`] : ['section', b.title ? `<h3>${esc(b.title)}</h3>` : '']; return `<${tag} class="blk t-${b.type} ${more ? 'cut' : ''} ${tag === 'details' ? 'part2' : ''}" data-i="${i}" ${tag === 'details' ? `data-id="b-${i}"` : ''}>${head}${b.note ? `<p class="note">${rich(b.note)}</p>` : ''}${html}${more}</${tag}>`; };
+export const block = (b, i, shut = false) => (DRAW[b.type] ? draw(b, i, shut) : '');
 export { STATE };

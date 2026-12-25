@@ -14,8 +14,12 @@ export function cut(p, h = 132) {
 /** the same cut without a link, small enough for a place card */
 export const mapThumb = (p) => (p && PICS ? `<span class="mthumb" style="--x:${p.x}px;--y:${p.y}px;--img:url('${url(p.w)}')"><i></i></span>` : '');
 
+/** the whole map as a wide strip, the picture of a world */
+export const strip = (w) => (PICS && NAMES[w] ? `<span class="wstrip" style="--img:url('${url(w)}')" aria-hidden="true"></span>` : '');
+
 let got = null, names = null;
 const load = async () => { const key = S.R?.key || ''; if (got?.key !== key) got = { key, v: await api('/api/atlas') }; return got.v; };
+export const atlas = load, SIZE = [W, H], mapUrl = (w) => (PICS && NAMES[w] ? url(w) : '');
 // what your plan says about each map: jobs from Flow, and the road to the goal
 function plans(A) {
   const jobs = {}, by = Object.fromEntries(A.maps.map((v) => [v.m, v])), brief = S.R?.brief, loose = {}, seat = {};
