@@ -53,5 +53,5 @@ test('the installed game: a stat is taken apart and every level it tried is back
 });
 test('every module the pages import is part of the web build', () => {
   const list = fs.readFileSync(new URL('../tools/build-web.mjs', import.meta.url), 'utf8'), app = new URL('../app/', import.meta.url);
-  for (const f of ['app.js', 'library.js', 'bench.js', 'jelly.js', 'cogs.js', 'grid.js', 'atlas.js', 'scene.js', 'blocks.js', 'calc.js']) for (const [, m] of fs.readFileSync(new URL(f, app), 'utf8').matchAll(/from '\.\/([\w-]+\.js)'/g)) assert.ok(list.includes(`'${m}'`), `${m} is missing from the web build`);
+  for (const f of ['app.js', 'library.js', 'bench.js', 'jelly.js', 'cogs.js', 'grid.js', 'atlas.js', 'scene.js', 'guide.js', 'blocks.js', 'calc.js']) for (const [, m] of fs.readFileSync(new URL(f, app), 'utf8').matchAll(/from '\.\/([\w-]+\.js)'/g)) assert.ok(list.includes(`'${m}'`), `${m} is missing from the web build`);
 });
