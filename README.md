@@ -3,10 +3,12 @@
 Paste your Legends of IdleOn save and follow one route: what to do next, world by world, then where to park everyone. For
 any item it also shows who holds it and where it drops.
 
-**Use it:** open **https://sharkebu.github.io/idleon-advisor/**, press **Paste save**, done. Free, no install, no login.
+**Use it:** open **https://www.astrocom.space/idleon/index.html**, press **Paste save**, done. Free, no install, no login.
 
 **Private:** there is no server. Everything runs in your browser and your save stays in your browser's own storage on
 your device. You can download a backup or delete everything from the Saves page.
+The public site counts visits, opened pages, ticked jobs and answers to one question about time saved with [GoatCounter](https://www.goatcounter.com), without cookies and
+without anything from your save. You can switch that off on the Saves page, and copies on other addresses count nothing.
 
 ## Getting your save JSON
 

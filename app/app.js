@@ -3,6 +3,7 @@ import { block } from './blocks.js';
 import { wiki, tools, builds, damage } from './library.js';
 import { phone, link, cloudBlock, phoneLine, pcList, pcButton, phoneAct, cloudSync, cloudTop } from './phone.js';
 
+import { count, SAVED } from './count.js';
 import { scene, gates, wall, painted, placeUrl } from './scene.js';
 const view = $('#view');
 import { cut, strip, mapPage } from './atlas.js';
@@ -332,10 +333,10 @@ const out = (url, name) => `<a href="${url}" target="_blank" rel="noreferrer">${
 const HOWTO = `<ol class="steps"><li>Open ${out('https://idleontoolbox.com', 'Idleon Toolbox')} and sign in. In the account menu, press <em>Copy raw data</em>.</li><li>Come back here and press <b>Paste save</b>.</li></ol><p class="alt">Using ${out('https://www.idleonefficiency.com', 'Idleon Efficiency')}? Open <em>Raw Data</em>, then <em>Copy Raw JSON</em>.</p>`;
 function webSaves() {
   const R = S.R;
-  const parts = [{ key: 'paste', title: 'Add a save', icon: 'Quest1', html: `${HOWTO}${DROP}<p class="note">Add a new save whenever you like. Each one is kept, so the app can show what moved.</p>` },
+  const parts = [{ key: 'paste', title: 'Add a save', icon: 'Quest1', html: `${HOWTO}${DROP}<p class="note">Add a new save whenever you like. Each one is kept, so the app can show what moved.</p>${count.site === 'github' ? `<p class="note">The advisor now lives at <a class="link" href="https://www.astrocom.space/idleon/index.html">astrocom.space</a>. This address keeps working. To move, download a backup under Your data and restore it there.</p>` : ''}` },
     { key: 'account', title: 'Your game account', icon: 'DeliveryBox', html: `<div>${cloudBlock()}</div>` },
     ...(R.empty ? [] : [{ key: 'stored', title: 'Stored in this browser', icon: 'Quest84', html: storedRows(R) }]),
-    { key: 'data', title: 'Your data', icon: 'InvStorage1', html: `<p class="note">Saves, ticks and settings are kept in this browser's storage on this device only. Clearing site data removes them.</p><p class="acts"><button class="chunk dim" data-a="export">Download a backup</button> <button class="chunk dim" data-a="import">Restore a backup</button> <button class="chunk dim danger" data-a="wipe">Delete everything</button><input type="file" accept=".json" hidden data-restore="1"></p>` }];
+    { key: 'data', title: 'Your data', icon: 'InvStorage1', html: `<p class="note">Saves, ticks and settings are kept in this browser's storage on this device only. Clearing site data removes them.</p>${count.counted ? `<label class="tally"><input type="checkbox" data-count ${count.off ? '' : 'checked'}> Count my visits, without anything from my save</label>` : ''}<p class="acts"><button class="chunk dim" data-a="export">Download a backup</button> <button class="chunk dim" data-a="import">Restore a backup</button> <button class="chunk dim danger" data-a="wipe">Delete everything</button><input type="file" accept=".json" hidden data-restore="1"></p>` }];
   view.innerHTML = `<div class="board">${R.empty ? `<section class="hero welcome"><div class="hl"><h1>Paste your IdleOn save to start</h1><p class="lead">See what to do next, world by world, and where to park everyone. Free, no account. Your save stays in this browser.</p><p class="acts"><button class="chunk" data-a="clip">Paste save from clipboard</button> <a class="chunk dim" href="#/about">How it works</a></p></div></section>` : `<header class="bh"><div class="bht"><span class="prop">${pic('InvStorage1', 'system')}</span><div><h1>Saves</h1><p class="bhn"><b>${(R.history || []).length} saves</b><small>newest ${day(R.time)}</small></p></div></div></header>`}${win('Saves', parts, 'saves')}</div>`; settle();
   const go = async (fn, b) => { if (b) b.disabled = true; try { const r = await fn(); toast(r.changed === false ? 'That save was already stored.' : `Saved. ${r.characters.length} characters, ${day(r.time)}.`); await load(); location.hash = '#/'; route(); } catch (e) { toast(e.message); } finally { if (b) b.disabled = false; } };
   const post = (text) => api('api/import', { method: 'POST', body: text });
@@ -349,6 +350,7 @@ function webSaves() {
     if (a === 'wipe' && confirm('Delete every save, tick and setting this site keeps in this browser? This cannot be undone.')) { await api('api/wipe', { method: 'POST' }); S.lex = null; S.lexRe = null; await load(); toast('Everything is deleted.'); route(); }
   };
   view.onchange = async (e) => {
+    if (e.target.hasAttribute('data-count')) { count.off = !e.target.checked; return; }
     const f = e.target.files?.[0]; if (!f) return; const t = await f.text(); e.target.value = '';
     if (e.target.hasAttribute('data-restore')) { try { const d = JSON.parse(t); if (d.app !== 'idleon-advisor') throw new Error('not a backup'); for (const s of d.saves || []) await post(s.json); if (d.user) await saveUser(d.user); await load(); toast(`Restored ${(d.saves || []).length} saves.`); route(); } catch (x) { toast('That is not a backup from this app.'); } return; }
     go(() => post(t));
@@ -359,7 +361,8 @@ function webSaves() {
 }
 function about() {
   view.innerHTML = `<h1>How it works</h1><div class="how">${[
-    ['Private by design', 'There is no server. The page runs in your browser and keeps your saves in its own storage on this device. If you connect your game account, this device reads your save straight from the game\'s server. Nothing goes to us, and there are no ads or trackers.'],
+    ['Private by design', 'There is no server. The page runs in your browser and keeps your saves in its own storage on this device. If you connect your game account, this device reads your save straight from the game\'s server. Your save never comes to us, and there are no ads.'],
+    ...(count.counted ? [['What we count', 'How many people come, which site sent them, which pages they open, how many jobs get ticked and your answer if we ask how much time it saved. It runs on GoatCounter, without cookies. Never your save, your names or which job it was. You can switch it off on the Saves page.']] : []),
     ['What it reads', 'The raw save JSON that IdleOn tools export. It reads it the way the community tools do, and never changes anything in your game.'],
     ['What it tells you', 'Where your account is behind, three systems to focus on, one route to follow world by world, and for any item who holds it and where it drops.'],
     ['Where the knowledge comes from', 'Game data from IdleonToolbox (GPL-3.0), tier ideas from IdleOn AutoReview, and the community wiki and guides. Each page lists the guides it used.'],
@@ -391,6 +394,15 @@ async function drawer(id, push = true) {
   el.hidden = false; document.body.classList.add('hasdrawer'); $('.db', el).scrollTop = 0; $('[data-d=close]', el).focus({ preventScroll: true });
 }
 function closeDrawer() { drawer.tok = null; const el = $('#drawer'); if (el.hidden) return; el.hidden = true; back.length = 0; drawer.id = null; document.body.classList.remove('hasdrawer'); opener?.isConnected && opener.focus({ preventScroll: true }); }
+
+// Asked once, after a few jobs: only what people say themselves goes into the "time saved" number.
+function askSaved() {
+  if (!count.asks() || $('#saved')) return;
+  const el = document.createElement('section'); el.id = 'saved'; el.setAttribute('aria-label', 'One question');
+  el.innerHTML = `<p>How much time did the advisor save you today?</p><div>${SAVED.map((m) => `<button data-min="${m}">${m ? `${m}${m === SAVED.at(-1) ? '+' : ''} min` : 'None'}</button>`).join('')}<button class="no" data-min="">Skip</button></div>`;
+  el.onclick = (e) => { const b = e.target.closest('button'); if (!b) return; count.answer(b.dataset.min === '' ? null : Number(b.dataset.min)); el.remove(); if (b.dataset.min !== '') toast('Thank you.'); };
+  document.body.append(el);
+}
 
 /* ---------------- data, events ---------------- */
 let edits = 0, events, pending = false;
@@ -431,7 +443,9 @@ function listen() {
 async function play(b) { b.disabled = true; try { const r = await api('/api/play', { method: 'POST' }); toast(r.note || 'Starting IdleOn. Your save syncs once you are signed in.'); } catch (e) { toast(e.message); } finally { b.disabled = false; } }
 $('#sync').onclick = async (e) => { const b = e.target.closest('[data-s]'); if (!b) return; if (b.dataset.s === 'cloud') return cloudSync(true, refresh, drawSync); if (b.dataset.s === 'play') return play(b); b.disabled = true; try { const r = await api('/api/live', { method: 'POST' }); toast(r.changed ? 'New save read.' : 'Nothing new since the last read.'); } catch (x) { toast(x.message); } b.disabled = false; };
 // Sends only what changed. Returns false, and says so, when it could not be stored.
-const saveUser = async (patch) => { edits++; try { await api('/api/user', { method: 'POST', body: JSON.stringify(patch) }); return true; } catch (x) { toast('Could not save that: ' + x.message); return false; } };
+// One tick is one job done; a restored backup brings many at once and is not counted.
+const tally = (patch) => { const l = Object.entries(patch.done || {}); if (l.length === 1 && l[0][1] && Object.keys(patch).length === 1) { count.job(l[0][0]); askSaved(); } };
+const saveUser = async (patch) => { edits++; try { await api('/api/user', { method: 'POST', body: JSON.stringify(patch) }); tally(patch); return true; } catch (x) { toast('Could not save that: ' + x.message); return false; } };
 
 document.addEventListener('click', async (e) => {
   const t = e.target;
@@ -497,7 +511,7 @@ function route(quiet) {
   document.body.classList.toggle('inner', !!back); document.body.style.setProperty('--place', back ? `url('${back}')` : 'none');
   (pages[p || ''] || home)(); tidy(); sheet();
   if (!quiet) { scrollTo(0, 0); if (route.was != null) view.focus({ preventScroll: true }); }
-  route.was = location.hash;
+  route.was = location.hash; count.page(p, !S.R.empty);
 }
 addEventListener('hashchange', () => route());
 // One click: whatever save is on the clipboard goes in.

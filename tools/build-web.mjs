@@ -8,7 +8,7 @@ import { createHash } from 'node:crypto';
 const root = path.join(import.meta.dirname, '..'), out = path.join(root, 'dist/web');
 fs.rmSync(out, { recursive: true, force: true });
 const copy = (from, to = from) => fs.cpSync(path.join(root, from), path.join(out, to), { recursive: true, filter: (f) => !/README\.md$/.test(f) });
-for (const f of ['app.js', 'core.js', 'blocks.js', 'library.js', 'phone.js', 'qr.js', 'icon-192.png', 'icon-512.png', 'calc.js', 'bench.js', 'jelly.js', 'cogs.js', 'grid.js', 'atlas.js', 'scene.js', 'game.json', 'style.css', 'app.webmanifest', 'catalog.json']) copy('app/' + f, f);
+for (const f of ['app.js', 'core.js', 'count.js', 'blocks.js', 'library.js', 'phone.js', 'qr.js', 'icon-192.png', 'icon-512.png', 'calc.js', 'bench.js', 'jelly.js', 'cogs.js', 'grid.js', 'atlas.js', 'scene.js', 'game.json', 'style.css', 'app.webmanifest', 'catalog.json']) copy('app/' + f, f);
 copy('engine', 'engine');
 copy('web/worker.js', 'worker.js');
 copy('LICENSE', 'LICENSE');
@@ -18,10 +18,12 @@ copy('licenses', 'licenses');
 const args = process.argv.slice(2), icons = args.includes('--icons') && fs.existsSync(path.join(root, 'data/icons'));
 if (icons) copy('data/icons', 'icons');
 const repo = args.find((a) => !a.startsWith('--')) || process.env.ADVISOR_REPO || '';
+// the address people should find; the GitHub one keeps working for those who have their saves there
+const HOME = 'https://www.astrocom.space/idleon/index.html';
 const ABOUT = 'What to do next in Legends of IdleOn, world by world. Paste your save; it stays in your browser.';
 const html = fs.readFileSync(path.join(root, 'app/index.html'), 'utf8')
   .replace('<script type="module"', `<script>globalThis.ADVISOR_WEB = true;${icons ? ' globalThis.ADVISOR_ICONS = true;' : ''}${repo ? ` globalThis.ADVISOR_REPO = ${JSON.stringify(repo)};` : ''}</script>\n<script type="module"`)
-  .replace('<meta name="theme-color"', `<meta name="description" content="${ABOUT}">\n<meta property="og:title" content="IdleOn Advisor">\n<meta property="og:description" content="${ABOUT}">\n<meta property="og:type" content="website">\n<meta name="theme-color"`);
+  .replace('<meta name="theme-color"', `<meta name="description" content="${ABOUT}">\n<meta property="og:title" content="IdleOn Advisor">\n<meta property="og:description" content="${ABOUT}">\n<meta property="og:type" content="website">\n<meta property="og:url" content="${HOME}">\n<link rel="canonical" href="${HOME}">\n<meta name="theme-color"`);
 fs.writeFileSync(path.join(out, 'index.html'), html);
 fs.writeFileSync(path.join(out, '.nojekyll'), '');
 // the list of files the page keeps for use without a connection; its version is the content itself
