@@ -3,6 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<script>/* a folder address without its last slash looks for every file one level too high */ (() => { const p = location.pathname, l = p.split('/').pop(); if (l && l !== 'index' && !l.includes('.')) location.replace(p + '/index.html' + location.search + location.hash); })()</script>
 <title>IdleOn Advisor</title>
 <link rel="manifest" href="app.webmanifest">
 <meta name="theme-color" content="#110f0c">
