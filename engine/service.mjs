@@ -4,6 +4,7 @@ import { analyse, summarise, pick, STAGES, ENGINE_VERSION } from './index.mjs';
 import { quantityForPoints } from './tome.mjs';
 import { advise, HIDE } from './advisor.mjs';
 import { BOOKS } from './playbooks/index.mjs';
+import { actor } from './cast.mjs';
 import { BOARDS, boardContext, boardSummary, buildBoard } from './boards/index.mjs';
 import { entity, lexicon, itemsIn, brief as itemBrief, WORLD, ref } from './world.mjs';
 import { teamPlan } from './team.mjs';
@@ -105,6 +106,7 @@ export function createService({ C, store, keep, extra = () => ({}), fight = () =
     const boards = BOARDS.map((b) => boardSummary(b, x, brief));
     try { brief.flow = flow({ s, x, brief, boards, rep, books: BOOKS, now: t, aside }).map((c) => ({ ...c, items: c.items.map((v) => ({ ...v, items: v.items.map((r) => itemBrief(s, r)) })) })); } catch (e) { brief.flow = []; brief.failed.push(`flow: ${e.message}`); }
     try { brief.today = today({ flow: brief.flow, goal: brief.goal, focus: brief.focus, done: brief.session.done, hiding: brief.hiding, aside, budget: user.day, name: (i) => rep.characters[i]?.name || `Character ${i + 1}` }); } catch (e) { brief.today = { picks: [], done: 0, minutes: 0, rest: 0 }; brief.failed.push(`today: ${e.message}`); }
+    for (const v of brief.today.picks) v.cast = actor(v, rep.characters, brief.team);
     brief.pc = [...pc.values()].sort((a, b) => b.value - a.value);
     return { ...pub, boards, key: `${BOOT}:${rev}`, brief, books: BOOKS.map(({ id, name, kind, why, mistakes, sources }) => ({ id, name, kind, why, mistakes, sources })), user: { done: user.done, skip: user.skip, minutes: user.minutes, goals: user.goals, phone: user.phone }, ...extra() };
   }
