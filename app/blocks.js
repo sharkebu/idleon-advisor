@@ -1,12 +1,14 @@
 // Draws the blocks a board returns. One function per block type.
 import { mapThumb } from './atlas.js';
-import { esc, fmt, pct, pic, slot, chip, rich, bar, glyph, face, kindOf, whoWhere, dur } from './core.js';
+import { esc, fmt, pct, pic, slot, chip, rich, bar, glyph, face, portrait, kindOf, whoWhere, dur } from './core.js';
 
 const STATE = { done: 'Done', ready: 'Do it now', next: 'Next', open: 'Open', locked: 'Locked' };
 const open = (id) => (id ? ` data-e="${esc(id)}"` : '');
 const tag = (id) => (id ? 'button' : 'div');
 const val = (v) => (typeof v === 'number' ? fmt(v) : esc(v));
 
+// rows with nothing in them above the first real one are left out
+const trim = (b) => { const c = b.cols || 10, k = b.cells.findIndex(Boolean); return k > 0 ? b.cells.slice(k - (k % c)) : b.cells; };
 const DRAW = {
   stats: (b) => `<div class="stats">${b.items.map((s) => `<${tag(s.id)} class="stat ${s.tone || ''}"${open(s.id)}>${s.icon ? pic(s.icon, kindOf(s.id)) : ''}<span><b>${val(s.value)}</b><em>${esc(s.label)}</em>${s.sub ? `<small>${esc(s.sub)}</small>` : ''}</span></${tag(s.id)}>`).join('')}</div>`,
 
@@ -14,7 +16,7 @@ const DRAW = {
     const counts = {}; b.items.forEach((t) => (counts[t.state || 'open'] = (counts[t.state || 'open'] || 0) + 1));
     const keys = Object.keys(STATE).filter((k) => counts[k]);
     return `${keys.length > 1 && b.items.length > 10 ? `<div class="filter" role="group" aria-label="Filter">${[['all', 'All', b.items.length], ...keys.map((k) => [k, STATE[k], counts[k]])].map(([k, n, c], i) => `<button data-f="${k}" aria-pressed="${i === 0}">${n} <b>${c}</b></button>`).join('')}</div>` : ''}
-    <div class="tiles sz-${b.size || 'm'}">${b.items.map((t) => `<${tag(t.id)} class="tile s-${t.state || 'open'} ${t.icon ? '' : 'noicon'}"${open(t.id)} data-s="${t.state || 'open'}" data-tip="${esc([t.name, t.note].filter(Boolean).join('. '))}">${t.top != null && t.top !== '' ? `<i class="tb">${val(t.top)}</i>` : ''}<span class="slot">${pic(t.icon, kindOf(t.id))}</span><b class="tn">${esc(t.name)}</b>${t.bottom != null && t.bottom !== '' ? `<small>${val(t.bottom)}</small>` : t.goal ? `<small>${fmt(t.cur)} / ${fmt(t.goal)}</small>` : ''}${t.goal ? bar(t.cur, t.goal) : ''}</${tag(t.id)}>`).join('')}</div>`;
+    <div class="tiles sz-${b.size || 'm'}">${b.items.map((t) => `<${tag(t.id)} class="tile s-${t.state || 'open'} ${t.icon ? '' : 'noicon'}"${open(t.id)} data-s="${t.state || 'open'}" data-tip="${esc([t.name, t.note].filter(Boolean).join('. '))}">${t.top != null && t.top !== '' ? `<i class="tb">${val(t.top)}</i>` : ''}<span class="slot">${pic(t.icon, kindOf(t.id))}</span>${t.goal ? bar(t.cur, t.goal) : ''}<b class="tn">${esc(t.name)}</b>${t.bottom != null && t.bottom !== '' ? `<small>${val(t.bottom)}</small>` : t.goal ? `<small>${fmt(t.cur)} / ${fmt(t.goal)}</small>` : ''}</${tag(t.id)}>`).join('')}</div>`;
   },
 
   farm: (b) => `<div class="farm">${b.items.map((it) => `<article class="fitem"><header><button class="ww-h" data-e="${esc(it.id)}">${slot({ ...it, qty: undefined })}<span><b>${esc(it.name)}</b>${it.label ? `<em>${esc(it.label)}</em>` : ''}</span></button>${it.need ? `<span class="need"><b class="${it.total >= it.need ? 'good' : ''}">${fmt(it.total)}</b> / ${fmt(it.need)}</span>` : `<span class="need"><b>${fmt(it.total)}</b></span>`}</header>${it.need ? bar(it.total, it.need, it.total >= it.need ? 'good' : '') : ''}${whoWhere(it).replace(/<button class="ww-h"[\s\S]*?<\/button>/, '')}${it.note ? `<p class="small">${rich(it.note)}</p>` : ''}</article>`).join('')}</div>`,
@@ -23,10 +25,10 @@ const DRAW = {
 
   places(b) {
     const by = {}; b.items.forEach((p) => (by[p.world || 0] ||= []).push(p));
-    return Object.keys(by).sort((a, c) => a - c).map((w) => `<div class="plw w${w}"><h4>${+w ? `World ${w}` : 'Elsewhere'}</h4><div class="places">${by[w].map((p) => `<article class="place s-${p.state || 'open'}"><button class="mini" data-e="${p.map != null ? `map:${p.map}` : esc(p.id)}" aria-label="${esc(p.place || p.name)}">${p.spot && !Number.isFinite(p.x) && mapThumb(p.spot) || mini(p)}</button><div><b>${p.icon ? pic(p.icon, kindOf(p.id)) : ''}${p.id ? `<button class="lnk" data-e="${esc(p.id)}">${esc(p.name || p.place)}</button>` : esc(p.name || p.place)}</b>${p.place && p.name && p.place !== p.name ? `<span class="plc">${glyph('pin')}${esc(p.place)}</span>` : ''}${p.req ? `<small class="req">${esc(p.req)}</small>` : ''}${p.note ? `<small>${rich(p.note)}</small>` : ''}${p.here?.length ? `<span class="here">${p.here.map((h) => `<span data-tip="${esc(h.who)} is here">${face(h.i)}</span>`).join('')}</span>` : ''}</div>${p.state ? `<em class="st">${STATE[p.state]}</em>` : ''}</article>`).join('')}</div></div>`).join('');
+    return Object.keys(by).sort((a, c) => a - c).map((w) => `<div class="plw w${w}"><h4>${+w ? `World ${w}` : 'Elsewhere'}</h4><div class="places">${by[w].map((p) => `<article class="place s-${p.state || 'open'}"><button class="mini" data-e="${p.map != null ? `map:${p.map}` : esc(p.id)}" aria-label="${esc(p.place || p.name)}">${p.spot && !Number.isFinite(p.x) && mapThumb(p.spot) || mini(p)}</button><div><b>${p.icon ? pic(p.icon, kindOf(p.id)) : ''}${p.id ? `<button class="lnk" data-e="${esc(p.id)}">${esc(p.name || p.place)}</button>` : esc(p.name || p.place)}</b>${p.place && p.name && p.place !== p.name ? `<span class="plc">${glyph('pin')}${esc(p.place)}</span>` : ''}${p.req ? `<small class="req">${esc(p.req)}</small>` : ''}${p.note ? `<small>${rich(p.note)}</small>` : ''}${p.here?.length ? `<span class="here">${p.here.map((h) => `<span data-tip="${esc(h.who)} is here">${face(h.i)}</span>`).join('')}</span>` : ''}</div>${p.state && p.state !== 'open' ? `<em class="st">${STATE[p.state]}</em>` : ''}</article>`).join('')}</div></div>`).join('');
   },
 
-  grid: (b) => `<div class="scroll"><div class="bgrid" style="--c:${b.cols || 10}">${b.cells.map((c) => (c ? `<${tag(c.id)} class="cell s-${c.state || 'open'}"${open(c.id)} data-tip="${esc([c.name, c.note].filter(Boolean).join('. '))}" ${c.id ? '' : 'tabindex="0"'}>${c.icon ? pic(c.icon, kindOf(c.id)) : ''}<span>${esc(c.text ?? (c.goal ? `${c.cur}/${c.goal}` : ''))}</span></${tag(c.id)}>` : '<span class="cell empty"></span>')).join('')}</div></div>`,
+  grid: (b) => `<div class="scroll"><div class="bgrid" style="--c:${b.cols || 10}">${trim(b).map((c) => (c ? `<${tag(c.id)} class="cell s-${c.state || 'open'}"${open(c.id)} data-tip="${esc([c.name, c.note].filter(Boolean).join('. '))}" ${c.id ? '' : 'tabindex="0"'}>${c.icon ? pic(c.icon, kindOf(c.id)) : ''}<span>${esc(c.text ?? (c.goal ? `${c.cur}/${c.goal}` : ''))}</span></${tag(c.id)}>` : '<span class="cell empty"></span>')).join('')}</div></div>`,
 
   table(b) {
     const cols = (b.cols || []).map((c) => (typeof c === 'string' ? { label: c } : c));
@@ -44,7 +46,7 @@ const DRAW = {
     return `<div class="track"><p><b class="big">${fmt(b.cur)}</b> ${esc(b.unit || '')}</p><ol>${ms.map((m, i) => `<li class="${b.cur >= m.at ? 'on' : i === nextI ? 'nx' : ''}"><b>${fmt(m.at)}</b><span>${esc(m.label)}</span>${m.note ? `<small>${esc(m.note)}</small>` : ''}${i === nextI ? bar(b.cur - (ms[i - 1]?.at || 0), m.at - (ms[i - 1]?.at || 0)) : ''}</li>`).join('')}</ol></div>`;
   },
 
-  chars: (b) => `<div class="clist">${b.items.map((c) => `<article class="cmini s-${c.state || 'open'}">${face(c.i)}<div><b>${esc(c.who || window.__name?.(c.i) || c.name || '')}</b><p>${rich(c.text)}</p>${c.note ? `<small>${rich(c.note)}</small>` : ''}</div>${c.id ? `<button class="slotbtn" data-e="${esc(c.id)}" aria-label="${esc(c.name || 'Details')}">${slot({ icon: c.icon, id: c.id })}</button>` : ''}</article>`).join('')}</div>`,
+  chars: (b) => `<div class="clist">${b.items.map((c) => `<article class="cmini s-${c.state || 'open'}">${portrait(c.i)}<div><b>${esc(c.who || window.__name?.(c.i) || c.name || '')}</b><p>${rich(c.text)}</p>${c.note ? `<small>${rich(c.note)}</small>` : ''}</div>${c.id ? `<button class="slotbtn" data-e="${esc(c.id)}" aria-label="${esc(c.name || 'Details')}">${slot({ icon: c.icon, id: c.id })}</button>` : ''}</article>`).join('')}</div>`,
 
   tips: (b) => `<div class="tips">${b.items.map((t) => `<div class="tip ${t.tone || ''}">${glyph(t.tone === 'warn' ? 'bolt' : 'star')}<div>${t.title ? `<b>${esc(t.title)}</b>` : ''}<p>${rich(t.text)}</p></div></div>`).join('')}</div>`,
 };
@@ -57,10 +59,10 @@ function mini(p) {
 }
 
 // A long list shows its start and a button for the rest.
-const HEAD = { tiles: 24, table: 10, farm: 4, recipes: 4, steps: 5, bars: 12, chars: 12, places: 12, tips: 6 }, PART = { tiles: /<(?:button|div) class="tile /g, table: /<tr>(?=<td)/g, farm: /<article class="fitem"/g, recipes: /<article class="recipe /g, steps: /<li class="s-/g, bars: /<(?:button|div) class="barrow /g, chars: /<article class="cmini /g, places: /<article class="place /g, tips: /<div class="tip /g };
+const HEAD = { tiles: 40, table: 12, farm: 4, recipes: 6, steps: 6, bars: 12, chars: 12, places: 12, tips: 6 }, PART = { tiles: /<(?:button|div) class="tile /g, table: /<tr>(?=<td)/g, farm: /<article class="fitem"/g, recipes: /<article class="recipe /g, steps: /<li class="s-/g, bars: /<(?:button|div) class="barrow /g, chars: /<article class="cmini /g, places: /<article class="place /g, tips: /<div class="tip /g };
 function shorten(b, html) {
   const n = (b.items || b.rows || []).length, top = HEAD[b.type]; if (!top || n <= top + 3) return [html, ''];
-  let k = 0; return [html.replace(PART[b.type], (m) => (k++ < top ? m : `${m.replace(/^<\w+/, '$& data-x')}`)), `<button class="btn ghost sm all" data-all>Show all ${n}</button>`];
+  let k = 0; return [html.replace(PART[b.type], (m) => (k++ < top ? m : `${m.replace(/^<\w+/, '$& data-x')}`)), `<button class="chunk dim all" data-all>Show all ${n}</button>`];
 }
 const draw = (b, i, shut) => { const [html, more] = shorten(b, DRAW[b.type](b)); const [tag, head] = shut && b.title ? ['details', `<summary><h3>${esc(b.title)}</h3></summary>`] : ['section', b.title ? `<h3>${esc(b.title)}</h3>` : '']; return `<${tag} class="blk t-${b.type} ${more ? 'cut' : ''} ${tag === 'details' ? 'part2' : ''}" data-i="${i}" ${tag === 'details' ? `data-id="b-${i}"` : ''}>${head}${b.note ? `<p class="note">${rich(b.note)}</p>` : ''}${html}${more}</${tag}>`; };
 export const block = (b, i, shut = false) => (DRAW[b.type] ? draw(b, i, shut) : '');

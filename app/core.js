@@ -51,6 +51,8 @@ const EMPTY = { W6item0: 'W6item0_x1', Motherlode: 'EquipmentStatues3' };
 export const pic = (icon, kind = 'item', cls = '') => (icon && PICS ? `<img class="px ${cls}" src="${WEB ? '' : '/'}icons/${esc(EMPTY[icon] || icon)}.png" alt="" loading="lazy" data-k="${kind}">` : `<span class="px nopic ${cls}">${glyph(KIND[kind] || 'star')}</span>`);
 document.addEventListener('error', (e) => { const t = e.target; if (t.tagName === 'IMG' && t.classList.contains('px')) { const s = document.createElement('span'); s.className = t.className + ' nopic'; s.innerHTML = glyph(KIND[t.dataset.k] || 'star'); t.replaceWith(s); } }, true);
 export const kindOf = (id) => (id || '').split(':')[0];
+// the big drawing of a character's class, cropped to the head
+export const portrait = (i) => { const c = S.R?.characters?.[i]; return c && PICS ? `<span class="portrait"><img src="${WEB ? '' : '/'}icons/Hero${esc(c.ci)}.png" alt="" loading="lazy"></span>` : face(i); };
 export const face = (i) => { const c = S.R?.characters?.[i]; return c ? pic('ClassIcons' + c.ci, 'char', 'face') : pic('', 'char', 'face'); };
 export const slot = (o, cls = '') => `<span class="slot ${cls}">${pic(o.icon, o.kind || kindOf(o.id))}${o.qty != null && o.qty !== '' ? `<b>${typeof o.qty === 'number' ? fmt(o.qty) : esc(o.qty)}</b>` : ''}</span>`;
 
