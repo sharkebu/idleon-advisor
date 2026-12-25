@@ -124,10 +124,10 @@ export const server = http.createServer(async (req, res) => {
         return r === undefined ? send(404, { error: 'unknown endpoint' }) : send(200, r);
       } catch (e) { if (e.status) return send(e.status, { error: e.message }); throw e; }
     }
-    const pic = /^\/icons\/([\w-]{1,60})\.png$/.exec(url.pathname);
+    const pic = /^\/icons\/([\w-]{1,60}\.(?:png|woff))$/.exec(url.pathname);
     if (pic) {
-      const buf = await fs.promises.readFile(path.join(ICONS, pic[1] + '.png')).catch(() => null);
-      res.writeHead(buf ? 200 : 404, buf ? { 'content-type': 'image/png', 'cache-control': 'max-age=86400' } : { 'cache-control': 'no-store' });
+      const buf = await fs.promises.readFile(path.join(ICONS, pic[1])).catch(() => null);
+      res.writeHead(buf ? 200 : 404, buf ? { 'content-type': pic[1].endsWith('f') ? 'font/woff' : 'image/png', 'cache-control': 'max-age=86400' } : { 'cache-control': 'no-store' });
       return res.end(buf || undefined);
     }
     const app = path.join(ROOT, 'app'), file = path.join(app, url.pathname === '/' ? 'index.html' : path.normalize(decodeURIComponent(url.pathname)));
