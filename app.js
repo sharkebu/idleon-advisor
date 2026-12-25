@@ -3,28 +3,24 @@ import { block } from './blocks.js';
 import { wiki, tools, builds, damage } from './library.js';
 import { phone, link, cloudBlock, phoneLine, pcList, pcButton, phoneAct, cloudSync, cloudTop } from './phone.js';
 
+import { scene } from './scene.js';
 const view = $('#view');
-import { cut, mapPage } from './atlas.js';
+import { cut, strip, mapPage } from './atlas.js';
 const WORLDS = [[1, 'Blunder Hills'], [2, 'Yum-Yum Desert'], [3, 'Frostbite Tundra'], [4, 'Hyperion Nebula'], [5, "Smolderin' Plateau"], [6, 'Spirited Valley'], [7, 'Shimmerfin Deep'], [8, 'Master classes'], [9, 'Account']];
 const wname = (w) => WORLDS.find((v) => v[0] === +w)?.[1] || '';
 window.__name = (i) => S.R?.characters?.[i]?.name;
 
 /* ---------------- shell ---------------- */
 function drawNav() {
-  const p = location.hash.replace(/^#\/?/, '').split('/'), cur = p[0] || '', boards = S.R?.boards || [];
-  const item = (href, ic, label, on, extra = '') => `<a href="#/${href}" ${on ? 'aria-current="page"' : ''}>${ic}<span>${label}</span>${extra}</a>`;
-  const curB = cur === 'board' ? boards.find((b) => b.id === decodeURIComponent(p[1] || ''))?.world : cur === 'world' ? +p[1] : null;
-  const html = `${item('', glyph('target'), 'Flow', !cur)}${S.R?.brief?.goal ? item('goal', glyph('map'), 'Goal', cur === 'goal') : ''}${S.R?.brief?.damage ? item('damage', glyph('bolt'), 'Damage', cur === 'damage') : ''}${item('progress', glyph('trophy'), 'Progress', cur === 'progress')}${item('map', glyph('pin'), 'World map', cur === 'map')}${item('team', glyph('people'), 'Team', cur === 'team')}${item('characters', glyph('sword'), 'Characters', cur === 'characters')}${item('bag', glyph('bag'), 'Item finder', cur === 'bag')}
-  <p class="navh">Library</p>${item('wiki', glyph('book'), 'Wiki', cur === 'wiki')}${item('tools', glyph('target'), 'Calculators', cur === 'tools')}${item('builds', glyph('star'), 'Builds', cur === 'builds')}
-  <p class="navh">Worlds</p>${WORLDS.map(([w, n]) => { const todo = S.R?.brief?.flow?.find((c) => c.w === w)?.items.length || 0; return item('world/' + w, `<i class="wdot w${w}"></i>`, w < 8 ? `<b>W${w}</b> ${n}` : n, curB === w, todo ? `<em>${todo}</em>` : ''); }).join('')}
-  <p class="navh">More</p>${item('actions', glyph('list'), 'All findings', cur === 'actions')}${item('tome', glyph('book'), 'Tome', cur === 'tome')}${item('saves', glyph('sync'), 'Saves and sync', cur === 'saves')}${WEB ? '' : item('phone', glyph('phone'), 'Phone', cur === 'phone')}`;
-  if (drawNav.last !== html) { $('#nav').innerHTML = html; drawNav.last = html; }
-  $('#tabs').innerHTML = [['', 'target', 'Flow'], ['team', 'people', 'Team'], ['worlds', 'map', 'Worlds'], ['bag', 'bag', 'Items'], ['more', 'list', 'More']].map(([h, g, n]) => `<a href="#/${h}" ${(h === cur || (h === 'worlds' && ['world', 'board', 'map'].includes(cur)) || (h === 'more' && ['more', 'progress', 'actions', 'tome', 'saves', 'characters', 'about', 'goal', 'damage', 'wiki', 'tools', 'builds'].includes(cur))) ? 'aria-current="page"' : ''}>${glyph(g)}<span>${n}</span></a>`).join('');
+  const cur = location.hash.replace(/^#\/?/, '').split('/')[0];
+  const MAIN = [['', 'home', 'Home', []], ['team', 'people', 'Team', ['characters']], ['worlds', 'map', 'Worlds', ['world', 'board', 'map', 'w7']], ['bag', 'bag', 'Items', []], ['more', 'list', 'More', ['list', 'progress', 'actions', 'tome', 'saves', 'about', 'goal', 'damage', 'wiki', 'tools', 'builds', 'phone']]];
+  const html = MAIN.map(([h, g, n, own]) => `<a href="#/${h}" ${h === cur || own.includes(cur) ? 'aria-current="page"' : ''}>${glyph(g)}<span>${n}</span></a>`).join('');
+  if (drawNav.last !== html) { $('#nav').innerHTML = $('#tabs').innerHTML = html; drawNav.last = html; }
 }
 function drawSync() {
   if (WEB) { const html = cloudTop() || `<span class="sst">${S.R && !S.R.empty ? `Save from ${ago(S.R.time)}` : 'No save yet'}<small>${esc(S.SY.message || 'Kept in this browser only')}</small></span>`; if (drawSync.last !== html) { $('#sync').innerHTML = html; drawSync.last = html; } return; }
   const { R, SY } = S, st = SY.state, can = st === 'offline' || st === 'noaccess';
-  const html = `<span class="dot ${st === 'live' ? 'ok' : st === 'error' || st === 'gone' ? 'bad' : ''}"></span><span class="sst" data-tip="${esc([SY.message, SY.error].filter(Boolean).join(' '))}">${esc({ live: 'Live with the game', waiting: 'Waiting for sign-in', offline: 'Game closed', noaccess: 'Game open, not connected', paused: 'Auto-sync paused', error: 'Sync failed', gone: 'Tracker stopped' }[st] || '')}${R && !R.empty ? `<small>save ${ago(R.time)}</small>` : ''}</span>${st === 'live' || st === 'error' ? `<button class="btn ghost sm" data-s="live">${glyph('sync')}Sync</button>` : can ? `<button class="btn sm" data-s="play">${st === 'noaccess' ? 'Connect' : 'Play IdleOn'}</button>` : ''}`;
+  const html = `<span class="dot ${st === 'live' ? 'ok' : st === 'error' || st === 'gone' ? 'bad' : ''}"></span><span class="sst" data-tip="${esc([SY.message, SY.error].filter(Boolean).join(' '))}"><span class="${R && !R.empty && can ? 'st1' : ''}">${esc({ live: 'Live with the game', waiting: 'Waiting for sign-in', offline: 'Game closed', noaccess: 'Game open, not connected', paused: 'Auto-sync paused', error: 'Sync failed', gone: 'Tracker stopped' }[st] || '')}</span>${R && !R.empty ? `<small>save ${ago(R.time)}</small>` : ''}</span>${st === 'live' || st === 'error' ? `<button class="btn ghost sm" data-s="live">${glyph('sync')}Sync</button>` : can ? `<button class="btn ghost sm" data-s="play">${st === 'noaccess' ? 'Connect' : 'Play IdleOn'}</button>` : ''}`;
   if (drawSync.last !== html) { $('#sync').innerHTML = html; drawSync.last = html; }
 }
 
@@ -39,11 +35,11 @@ const sysBoard = (t) => {
 const KINDL = { now: 'Quick', once: 'Once', daily: 'Daily', week: 'This week', weekly: 'Weekly', active: 'Active play', overnight: 'Overnight', project: 'Long project' };
 function quest(t, opt = {}) {
   const b = sysBoard(t), it = t.items || [], lead = it[0];
-  return `<details class="quest ${t.focus ? 'foc' : ''} ${opt.done ? 'done' : ''} ${opt.aside ? 'aside' : ''}" data-id="${esc(t.id)}" data-title="${esc(t.title)}" data-kind="${esc(t.kind || t.when)}" data-minutes="${t.minutes || 0}" data-system="${esc(t.system)}">
-  <summary><span class="ck"><input type="checkbox" aria-label="Done: ${esc(t.title)}" ${opt.done ? 'checked' : ''}></span>${lead ? slot({ ...lead, qty: undefined }, 'q') : `<span class="slot q">${pic(b?.icon || '', 'system')}</span>`}<span class="qb"><b class="qt">${esc(t.title)}</b>${t.note ? `<span class="qn">${esc(t.note)}</span>` : ''}</span><span class="qm">${t.minutes ? `<em>${glyph('clock')}${dur(t.minutes)}</em>` : ''}<small>${esc(KINDL[t.kind || t.when] || '')}</small></span>${glyph('chevron', 'chev')}</summary>
+  return `<details class="quest ${opt.plain ? 'plain' : ''} ${opt.done ? 'done' : ''} ${opt.aside ? 'aside' : ''}" data-id="${esc(t.id)}" data-title="${esc(t.title)}" data-kind="${esc(t.kind || t.when)}" data-minutes="${t.minutes || 0}" data-system="${esc(t.system)}">
+  <summary><span class="ck"><input type="checkbox" aria-label="Done: ${esc(t.title)}" ${opt.done ? 'checked' : ''}></span>${opt.plain ? '' : lead ? slot({ ...lead, qty: undefined }, 'q') : `<span class="slot q">${pic(b?.icon || '', 'system')}</span>`}<span class="qb"><b class="qt">${esc(t.title)}</b>${t.note ? `<span class="qn">${esc(t.note)}</span>` : ''}</span>${opt.plain ? '' : `<span class="qm">${t.minutes ? `<em>${glyph('clock')}${dur(t.minutes)}</em>` : ''}<small>${esc(KINDL[t.kind || t.when] || '')}</small></span>`}${glyph('chevron', 'chev')}</summary>
   <div class="qx">${t.why ? `<p>${rich(t.why)}</p>` : ''}${it.length ? `<div class="wws">${it.map(whoWhere).join('')}</div>` : ''}${t.steps?.length ? `<ul class="ticks">${t.steps.map((s) => `<li>${rich(s)}</li>`).join('')}</ul>` : ''}<footer>${b ? `<a class="btn ghost sm" href="#/board/${encodeURIComponent(b.id)}">${pic(b.icon, 'system')}Open ${esc(b.name)}</a>` : ''}<button class="link" data-skip="${esc(t.id)}" data-name="${esc(t.title)}">${opt.aside ? '' : 'Hide for two weeks'}</button>${opt.aside ? `<button class="link" data-unskip="${esc(t.id)}">Bring back</button>` : ''}</footer></div></details>`;
 }
-const tileFor = (b) => `<a class="sys w${b.world} ${b.done ? 'isdone' : ''} ${b.locked ? 'islocked' : ''}" href="#/board/${encodeURIComponent(b.id)}"><span class="slot big">${pic(b.icon, 'system')}</span><span class="sysb"><b>${esc(b.name)}</b><em>${esc(b.headline || (b.done ? 'Finished' : b.tagline))}</em>${b.sub ? `<small>${esc(b.sub)}</small>` : ''}${b.stage != null ? stageTrack(b.stage, S.R.stages, S.R.ladders.find((l) => l.id === b.ladder)?.was) : b.goal ? bar(b.cur, b.goal) : ''}</span>${b.todo ? `<i class="todo" data-tip="${b.todo} step${b.todo === 1 ? '' : 's'} open">${b.todo}</i>` : ''}</a>`;
+const tileFor = (b) => `<a class="sys w${b.world} ${b.done ? 'isdone' : ''} ${b.locked ? 'islocked' : ''}" href="#/board/${encodeURIComponent(b.id)}"><span class="slot big">${pic(b.icon, 'system')}</span><span class="sysb"><b>${esc(b.name)}${b.todo ? `<i class="todo" role="img" aria-label="Something to do">!</i>` : ''}</b><em>${esc(b.headline || (b.done ? 'Finished' : b.tagline))}</em>${b.sub ? `<small>${esc(b.sub)}</small>` : ''}${b.stage != null ? stageTrack(b.stage, S.R.stages, S.R.ladders.find((l) => l.id === b.ladder)?.was) : b.goal ? bar(b.cur, b.goal) : ''}</span></a>`;
 
 /* ---------------- item goals ---------------- */
 function goalsHtml() {
@@ -51,7 +47,9 @@ function goalsHtml() {
   return `<div class="goals">${l.map((g) => { const d = g.eta == null ? null : Math.ceil(g.eta), done = g.have >= g.target; return `<article class="goal ${done ? 'gdone' : ''}"><button class="ww-h" data-e="item:${esc(g.raw)}">${slot({ icon: g.icon, kind: 'item' })}<span><b>${esc(g.name)}</b><small>Goal ${fmt(g.target)}</small></span></button><div class="gb"><span><b>${fmt(g.have)}</b> / ${fmt(g.target)}</span>${bar(g.have, g.target, done ? 'good' : '')}<small>${done ? 'Reached' : g.rate == null ? 'Pace shows after two saves' : g.rate.perDay > 0 ? `+${fmt(g.rate.perDay)} a day, about ${d} day${d === 1 ? '' : 's'} left` : 'Not growing lately'}</small></div><button class="link" data-goal="${esc(g.raw)}" data-off="1">remove</button></article>`; }).join('')}</div>`;
 }
 
-/* ---------------- Flow: one route, one step at a time ---------------- */
+const home = () => scene(view, { deed, jobPic, tickAttrs, fallback: today });
+
+/* ---------------- the whole list, for when you want it ---------------- */
 const STOP = (w) => (w === 0 ? 'Start' : w === 8 ? 'Master class' : wname(w));
 const VERB = { quest: 'people', boss: 'sword', fight: 'sword', system: 'bolt', new: 'star' };
 const who = (i) => (i == null ? '' : `<span class="who1">${face(i)}<b>${esc(S.R.characters[i]?.name || '')}</b></span>`);
@@ -62,14 +60,17 @@ function stepMore(v) {
   const bd = S.R.boards.find((b) => b.id === v.board);
   return `${v.why ? `<p>${rich(v.why)}</p>` : ''}${v.list?.length ? `<ul class="ticks">${v.list.map((x) => `<li>${rich(x)}</li>`).join('')}</ul>` : ''}${v.gives?.length ? `<div class="nds"><em>Gives</em>${v.gives.map(giveRow).join('')}</div>` : ''}${v.items?.length ? `<div class="wws">${v.items.map(whoWhere).join('')}</div>` : ''}<footer>${bd ? `<a class="btn ghost sm" href="#/board/${encodeURIComponent(bd.id)}">${pic(bd.icon, 'system')}${esc(bd.name)}</a>` : ''}<button class="link" data-skip="${esc(v.id)}" data-name="${esc(v.title)}">Hide for two weeks</button>${pcButton(v)}</footer>`;
 }
+// what to press, in one line: the job's own instruction, else the first things on its list
+const deed = (v) => { const l = v.list || [], one = String(v.act || v.why || '').split(/(?<=[a-z\d)%][.!?]) (?=[A-Z])/)[0]; return v.goal || (l.length && v.kind === 'ready') ? v.goal && v.who != null && l.length === 1 ? l[0].replace(/^[^:]*: /, 'From ') : `${l.slice(0, 2).join(', ')}${l.length > 2 ? `, and ${l.length - 2} more` : ''}` : one; };
+const jobPic = (v) => (v.goal ? (v.who == null ? glyph('flag') : face(v.who)) : pic(v.icon, v.kind === 'boss' ? 'monster' : 'system'));
 const nowCard = (v) => `<section class="now quest w${v.w || 9}" ${tickAttrs(v)}>
-  <span class="slot giant">${v.goal ? (v.who == null ? glyph('map') : face(v.who)) : pic(v.icon, v.kind === 'boss' ? 'monster' : 'system')}</span>
-  <div class="nowb"><p class="eye">${v.fresh ? '<i class="fresh">New</i>' : ''}${v.goal ? 'Goal' : v.w ? (v.w < 8 ? `World ${v.w}` : 'Master class') : 'Start'}${v.sub ? `<span>${esc(v.sub)}</span>` : ''}</p><h1>${esc(v.title)}</h1>${v.gain ? `<p class="gain g-${v.slot}">${esc(v.gain)}</p>` : ''}
-    <div class="facts">${who(v.who)}${v.place ? `<button class="chip" data-e="${esc(v.place.id)}">${glyph('pin')}<span>${esc(v.place.name)}</span></button>` : ''}<span class="t">${glyph('clock')}${dur(v.minutes || 5)}</span></div>
+  <span class="slot giant">${jobPic(v)}</span>
+  <div class="nowb"><h1>${esc(v.title)}</h1><p class="did">${rich(deed(v))}</p>${v.gain ? `<p class="gain g-${v.slot}">${esc(v.gain)}</p>` : ''}
+    <div class="facts">${v.goal ? '' : who(v.who)}${v.place ? `<button class="chip" data-e="${esc(v.place.id)}">${glyph('pin')}<span>${esc(v.place.name)}</span></button>` : ''}<span class="t">${glyph('clock')}${dur(v.minutes || 5)}</span></div>
     ${v.needs?.length ? `<div class="nds">${v.needs.map(needRow).join('')}</div>` : ''}</div>
   <div class="nowa"><button class="btn go" data-tick>${glyph('check')}Done</button><button class="btn ghost" data-later="${esc(v.id)}" data-name="${esc(v.title)}">Later</button></div>
   <details class="more" data-id="now:${esc(v.id)}"><summary>Details</summary><div class="qx">${stepMore(v)}</div></details></section>`;
-const flowRow = (v) => `<details class="quest fr" ${tickAttrs(v)}><summary><span class="ck"><input type="checkbox" aria-label="Done: ${esc(v.title)}"></span><span class="slot q">${v.goal ? (v.who == null ? glyph('map') : face(v.who)) : pic(v.icon, v.kind === 'boss' ? 'monster' : 'system')}</span><b class="qt">${esc(v.title)}${v.fresh ? '<i class="fresh">New</i>' : ''}${v.gain ? `<small class="gain g-${v.slot}">${esc(v.gain)}</small>` : ['ready', 'boss'].includes(v.kind) && v.sub ? `<small>${esc(v.sub)}</small>` : ''}</b><span class="fw">${v.gain ? `<small>${dur(v.minutes || 5)}</small>` : ''}${v.who == null ? '' : `<span data-tip="${esc(S.R.characters[v.who].name)}">${face(v.who)}</span>`}</span></summary><div class="qx">${v.needs?.length ? `<div class="nds"><em>Needs</em>${v.needs.map(needRow).join('')}</div>` : ''}${v.place ? `<div class="nds"><em>Where</em><button class="chip" data-e="${esc(v.place.id)}">${glyph('pin')}<span>${esc(v.place.name)}</span></button></div>` : ''}${stepMore(v)}</div></details>`;
+const flowRow = (v) => `<details class="quest fr" ${tickAttrs(v)}><summary><span class="ck"><input type="checkbox" aria-label="Done: ${esc(v.title)}"></span><span class="slot q">${jobPic(v)}</span><span class="qb"><b class="qt">${esc(v.title)}${v.fresh ? '<i class="fresh">New</i>' : ''}${v.gain ? `<small class="gain g-${v.slot}">${esc(v.gain)}</small>` : ''}</b><span class="did">${esc(deed(v))}</span></span><span class="fw"><small>${dur(v.minutes || 5)}</small>${v.who == null ? '' : `<span data-tip="${esc(S.R.characters[v.who].name)}">${face(v.who)}</span>`}</span></summary><div class="qx">${v.needs?.length ? `<div class="nds"><em>Needs</em>${v.needs.map(needRow).join('')}</div>` : ''}${v.place ? `<div class="nds"><em>Where</em><button class="chip" data-e="${esc(v.place.id)}">${glyph('pin')}<span>${esc(v.place.name)}</span></button></div>` : ''}${stepMore(v)}</div></details>`;
 const spotOf = (r) => (r.stay ? r.now.map : r.place ? r.place.name : r.role === 'Fighting' ? 'Any fight' : r.role.replace(/ leader$/, ''));
 const parkRow = (r) => { const id = `team:${r.i}`, done = !!S.R.brief.hiding[id]?.tick, bd = S.R.boards.find((b) => b.id === r.board || b.ladder === r.board || b.books?.includes(r.board)); return `<details class="quest fr pk ${done ? 'done' : ''}" data-id="${id}" data-title="${esc(`${r.name}: ${r.role}`)}" data-kind="daily" data-minutes="2" data-system="Team plan"><summary><span class="ck"><input type="checkbox" aria-label="Done: ${esc(r.name)}" ${done ? 'checked' : ''}></span>${face(r.i)}<b class="qt">${esc(r.name)}<small>${esc(r.role)}</small></b><span class="dest ${r.stay ? 'stays' : ''}">${glyph(r.stay ? 'check' : 'arrow')}<span>${esc(spotOf(r))}${!r.stay && r.place?.w ? `<i>W${r.place.w}</i>` : ''}</span></span></summary><div class="qx"><p><em class="role ${KIND[r.kind]?.[1] || ''}">${esc(r.role)}</em></p><p>${rich(r.task)}</p><p>${rich(r.why)}</p>${r.detail ? `<p>${rich(r.detail)}</p>` : ''}${r.todo.length ? `<ul class="todo2">${r.todo.map((x) => `<li>${rich(x)}</li>`).join('')}</ul>` : ''}${bd ? `<footer><a class="btn ghost sm" href="#/board/${encodeURIComponent(bd.id)}">${pic(bd.icon, 'system')}${esc(bd.name)}</a></footer>` : ''}</div></details>`; };
 const KIND = { push: ['Portal', 'good'], unique: ['Only this class', 'gold'], named: ['Named in advice', 'info'], move: ['Move', 'warn'], focus: ['For your focus', 'info'], skill: ['Skill job', 'good'], keep: ['Keep', ''] };
@@ -77,11 +78,11 @@ function today() {
   const b = S.R.brief, F = b.flow || [], team = b.team || [], moves = team.filter((r) => !r.stay), open = moves.filter((r) => !b.hiding[`team:${r.i}`]?.tick);
   const T = b.today || { picks: [], done: 0, minutes: 0 }, P = T.picks, mine = new Set(P.map((v) => v.id)), all = F.flatMap((c) => c.items), cur = P[0], done = F.reduce((t, c) => t + c.done, 0) + (moves.length - open.length), total = done + all.length + open.length;
   const stops = [...F.map((c) => ({ id: `s${c.w}`, w: c.w || 9, label: c.w === 0 ? 'Start' : c.w === 8 ? 'Class' : `W${c.w}`, left: c.items.filter((v) => !mine.has(v.id)).length })), { id: 'park', w: 9, label: 'Park', left: open.length }];
-  const at = stops.findIndex((s) => s.left);
-  view.innerHTML = `${goalStrip()}
-  <header class="dayh"><h1>${P.length ? 'Today' : T.done ? 'Done for today' : 'Nothing waits today'}</h1><p>${P.length ? `${P.length} job${P.length === 1 ? '' : 's'} left, about ${dur(T.minutes)}` : `${T.done} job${T.done === 1 ? '' : 's'} finished. Leave the team on its AFK and come back tomorrow.`}</p>${phoneLine()}<div class="seg" role="group" aria-label="Time for today">${[30, 60, 90, 120].map((m) => `<button data-day="${m}" aria-pressed="${m === T.budget}">${dur(m)}</button>`).join('')}</div></header>
+  const at = stops.findIndex((s) => s.left), groups = [...P.slice(1).reduce((m, v) => m.set(v.group, [...(m.get(v.group) || []), v]), new Map())];
+  view.innerHTML = `<header class="dayh"><div><h1>${P.length ? 'Today' : T.done ? 'Done for today' : 'Nothing waits today'}</h1><p>${P.length ? `${P.length} job${P.length === 1 ? '' : 's'} left, about ${dur(T.minutes)}` : `${T.done} job${T.done === 1 ? '' : 's'} finished. Leave the team on its AFK and come back tomorrow.`}</p>${phoneLine()}</div><div class="seg" role="group" aria-label="Time for today">${[30, 60, 90, 120].map((m) => `<button data-day="${m}" aria-pressed="${m === T.budget}">${dur(m)}</button>`).join('')}</div></header>
+  ${goalStrip()}
   ${cur ? nowCard(cur) : ''}
-  ${P.length > 1 ? `<div class="day">${P.slice(1).map(flowRow).join('')}</div>` : ''}
+  ${groups.map(([n, l]) => `<section class="grp"><h2>${esc(n)}</h2><div>${l.map(flowRow).join('')}</div></section>`).join('')}
   ${pcList()}
   ${goalsHtml()}
   <details class="fold rest" data-id="rest"><summary>Everything else (${all.filter((v) => !mine.has(v.id)).length + open.length})</summary>
@@ -136,7 +137,7 @@ function goal() {
   view.innerHTML = `<header class="gh"><label for="gt">World 7 goal</label><select id="gt">${g.options.map((o) => `<option value="${o.m}" ${o.m === g.target ? 'selected' : ''}>${esc(o.name)}${o.there ? ` (${o.there} of ${R.characters.length} there)` : ''}</option>`).join('')}</select>
     <h1>${stuck ? 'No date yet' : g.best < 1 ? 'Under a day' : `About ${DAYS(g.best)}`}</h1><p class="lead">${why}</p>
     <a class="btn ghost sm" href="#/map/7/${g.target}">${glyph('map')}Show it on the map</a>
-    ${g.chosen ? '<p class="small">Flow and Team follow this goal. <button class="link" data-gclear>Stop planning for it</button></p>' : g.off ? '<button class="btn" data-gset>Make this my goal</button>' : ''}</header>
+    ${g.chosen ? '<p class="small">Home and Team follow this goal. <button class="link" data-gclear>Stop planning for it</button></p>' : g.off ? '<button class="btn" data-gset>Make this my goal</button>' : ''}</header>
   <div class="gcols"><section>${stuck ? '' : `<h2>What changes the date</h2>${g.moves.length ? `<ol class="mvs">${g.moves.slice(0, 4).map((v, k) => moveRow(v, k + 1)).join('')}</ol>` : '<p class="empty">Everyone who matters is in place. Keep claiming their AFK.</p>'}`}
     ${lessonsHtml(g.lessons)}${stuck ? '' : `<h2 class="gt2">Can you trust it?</h2><p>${trust}</p>`}
     ${rv.typical != null ? `<p class="small">On your past saves the plan was typically off by ${Math.round(rv.typical * 100)}%, on maps the character had already farmed. New maps can be off by far more.</p><details><summary>What it would have said, and what happened</summary><div class="scroll"><table><thead><tr><th>Character</th><th>Map</th><th class="r">Plan</th><th class="r">Real</th></tr></thead><tbody>${rv.rows.slice(0, 12).map((r) => `<tr><td>${nm(r.c)}</td><td>${esc(r.name)}</td><td class="r">${(r.said / 1e6).toFixed(1)}M</td><td class="r">${(r.was / 1e6).toFixed(1)}M</td></tr>`).join('')}</tbody></table></div></details>` : '<p class="small">More saves are needed before past plans can be checked.</p>'}</section>
@@ -175,14 +176,14 @@ function w7() {
 }
 
 /* ---------------- worlds and boards ---------------- */
-function more() { view.innerHTML = `<h1>More</h1><div class="sysgrid">${[...(S.R.brief.goal ? [['goal', 'map', 'Goal', 'Pick a World 7 map, see when it opens']] : []), ...(S.R.brief.damage ? [['damage', 'bolt', 'Damage', 'Which maps each character can farm']] : []), ['wiki', 'book', 'Wiki', 'Items, monsters, talents, quests'], ['tools', 'target', 'Calculators', 'Drops, crafting, bonuses by level'], ['builds', 'star', 'Builds', 'Your talents as a sheet you can plan on'], ['progress', 'trophy', 'Progress', 'Tome score, pace and every system'], ['characters', 'sword', 'Characters', 'Class, map, food and skills'], ['actions', 'list', 'All findings', 'Every rule that fired on your save'], ['tome', 'book', 'Tome', 'All 124 scored rows'], ['saves', 'sync', 'Saves and sync', 'Add a save, backups, your data'], ...(WEB ? [] : [['phone', 'phone', 'Phone', 'Follow your account without this PC']]), ['about', 'lock', 'How it works', 'Privacy, sources, credits']].map(([h, g, n, d]) => `<a class="sys w9" href="#/${h}"><span class="slot big">${glyph(g)}</span><span class="sysb"><b>${n}</b><em>${d}</em></span></a>`).join('')}</div>`; }
-function worlds() { view.innerHTML = `<div class="sh"><h1>Worlds</h1><a class="btn ghost sm" href="#/map">${glyph('map')}World map</a></div><div class="wgrid">${WORLDS.map(([w, n]) => { const l = S.R.boards.filter((b) => b.world === w); return `<a class="wcard w${w}" href="#/world/${w}"><b>${w < 8 ? `World ${w}` : ''}</b><h2>${n}</h2><span class="wi">${l.slice(0, 9).map((b) => `<span class="slot">${pic(b.icon, 'system')}</span>`).join('')}</span><small>${l.length} systems, ${l.reduce((t, b) => t + b.todo, 0)} open steps</small></a>`; }).join('')}</div>`; }
+function more() { view.innerHTML = `<h1>More</h1><div class="sysgrid">${[['list', 'today', 'Full list', 'Everything the app would suggest, by reason'], ['map', 'pin', 'World map', 'Every map, who stands there and what is there'], ...(S.R.brief.goal ? [['goal', 'flag', 'Goal', 'Pick a World 7 map, see when it opens']] : []), ...(S.R.brief.damage ? [['damage', 'bolt', 'Damage', 'Which maps each character can farm']] : []), ['wiki', 'book', 'Wiki', 'Items, monsters, talents, quests'], ['tools', 'calc', 'Calculators', 'Drops, crafting, bonuses by level'], ['builds', 'star', 'Builds', 'Your talents as a sheet you can plan on'], ['progress', 'chart', 'Progress', 'Tome score, pace and every system'], ['characters', 'sword', 'Characters', 'Class, map, food and skills'], ['actions', 'list', 'All findings', 'Every rule that fired on your save'], ['tome', 'trophy', 'Tome', 'All 124 scored rows'], ['saves', 'sync', 'Saves and sync', 'Add a save, backups, your data'], ...(WEB ? [] : [['phone', 'phone', 'Phone', 'Follow your account without this PC']]), ['about', 'lock', 'How it works', 'Privacy, sources, credits']].map(([h, g, n, d]) => `<a class="sys w9" href="#/${h}"><span class="slot big">${glyph(g)}</span><span class="sysb"><b>${n}</b><em>${d}</em></span></a>`).join('')}</div>`; }
+function worlds() { view.innerHTML = `<div class="sh"><h1>Worlds</h1><a class="btn ghost sm" href="#/map">${glyph('map')}World map</a></div><div class="wgrid">${WORLDS.map(([w, n]) => { const l = S.R.boards.filter((b) => b.world === w); return `<a class="wcard w${w}" href="#/world/${w}">${strip(w) || `<span class="wstrip none"><span class="wi">${l.slice(0, 12).map((b) => pic(b.icon, 'system')).join('')}</span></span>`}<h2>${w < 8 ? `${w}. ` : ''}${n}</h2><small>${l.length} systems</small></a>`; }).join('')}</div>`; }
 function worldPage(w) {
   if (+w === 7) setTimeout(() => $('.sysgrid', view)?.insertAdjacentHTML('afterbegin', `<a class="sys w7" href="#/w7"><span class="slot big">${glyph('target')}</span><span class="sysb"><b>Maps and portals</b><em>Who has opened which W7 map, and when the next one opens</em></span></a>`));
   const l = S.R.boards.filter((b) => b.world === +w).sort((a, b) => (a.done - b.done) || (a.stage ?? 4) - (b.stage ?? 4) || b.todo - a.todo);
-  view.innerHTML = `<header class="wh w${w}"><p class="eye">${w < 8 ? `World ${w}` : ''}</p><h1>${esc(wname(w))}</h1>${w < 8 ? `<a class="btn ghost sm" href="#/map/${w}">${glyph('map')}See the map</a>` : ''}</header><div class="sysgrid">${l.map(tileFor).join('') || '<p class="empty">Nothing here yet.</p>'}</div>`;
+  view.innerHTML = `<header class="wh w${w}">${strip(+w)}<div class="whr"><h1>${w < 8 ? `${w}. ` : ''}${esc(wname(w))}</h1>${w < 8 ? `<a class="btn ghost sm" href="#/map/${w}">${glyph('map')}See the map</a>` : ''}</div></header><div class="sysgrid">${l.map(tileFor).join('') || '<p class="empty">Nothing here yet.</p>'}</div>`;
 }
-const stepItem = (p, st) => { const done = !!S.R.brief.hiding[st.id]?.tick; return quest({ id: st.id, title: st.do, why: st.detail, minutes: st.minutes, kind: st.when, system: p.name, items: st.items || [], steps: [] }, { done }); };
+const stepItem = (p, st) => { const done = !!S.R.brief.hiding[st.id]?.tick; return quest({ id: st.id, title: st.do, why: st.detail, minutes: st.minutes, kind: st.when, system: p.name, items: st.items || [], steps: [] }, { done, plain: true }); };
 async function boardPage(id) {
   const token = (boardPage.t = {}), old = view.dataset.b === id;
   if (!old) view.innerHTML = '<div class="load"><i></i><i></i><i></i></div>';
@@ -190,14 +191,15 @@ async function boardPage(id) {
   if (boardPage.t !== token) return;
   const R = S.R, l = b.next, l0 = R.ladders.find((v) => v.id === b.ladder), peers = R.boards.filter((v) => v.world === b.world), at = peers.findIndex((v) => v.id === b.id);
   const steps = b.play.flatMap((p) => p.steps.map((st) => stepItem(p, st)));
+  const first = b.blocks.findIndex((v) => v.type !== 'stats'); // with nothing to do, the page opens on its first part
   const mist = b.play.flatMap((p) => p.mistakes);
   view.dataset.b = id;
   view.innerHTML = `<header class="bh w${b.world}"><a class="back" href="#/world/${b.world}">${glyph('arrow', 'flip')}${esc(wname(b.world))}</a><div class="bht"><span class="slot huge">${pic(b.icon, 'system')}</span><div><h1>${esc(b.name)}</h1><p>${esc(b.tagline)}</p></div>${b.headline ? `<div class="bhs"><b>${esc(b.headline)}</b>${b.sub ? `<small>${esc(b.sub)}</small>` : ''}${b.goal ? bar(b.cur, b.goal) : ''}</div>` : ''}</div>
   ${l0 ? `<div class="bhl"><span><b>${esc(R.stages[l0.stage])}</b> rung ${l0.tier} of ${l0.tiers}</span>${stageTrack(l0.stage, R.stages, l0.was)}</div>` : ''}</header>
-  <nav class="peers" aria-label="Systems in this world">${peers.map((v) => `<a href="#/board/${encodeURIComponent(v.id)}" ${v.id === id ? 'aria-current="page"' : ''} data-tip="${esc(v.name)}"><span class="slot">${pic(v.icon, 'system')}</span><span>${esc(v.name)}</span></a>`).join('')}</nav>
+  <nav class="peers ${peers.length > 7 ? 'icons' : ''}" aria-label="Systems in this world">${peers.map((v) => `<a href="#/board/${encodeURIComponent(v.id)}" ${v.id === id ? 'aria-current="page"' : ''} data-tip="${esc(v.name)}"><span class="slot">${pic(v.icon, 'system').replace(' loading="lazy"', '')}</span><span>${esc(v.name)}</span></a>`).join('')}</nav>
+  ${steps.length ? `<section class="blk"><h3>What to do now</h3><div class="quests">${steps.join('')}</div></section>` : ''}
   ${l && !l.done && l.missing.length ? `<section class="blk"><h3>Next rung</h3><div class="bars">${l.missing.map((m) => `<div class="barrow s-next"><span class="bl">${esc(m.label)}</span><span class="bn"><b>${fmt(m.cur)}</b> / ${fmt(m.goal)}</span>${bar(m.cur, m.goal)}</div>`).join('')}</div></section>` : ''}
-  ${steps.length ? `<section class="blk"><h3>What to do now</h3><div class="quests ${steps.length > 3 ? 'two' : ''}">${steps.join('')}</div></section>` : ''}
-  ${b.blocks.map(block).join('')}
+  ${b.blocks.map((v, i) => block(v, i, v.type !== 'stats' && (steps.length > 0 || i > first))).join('')}
   ${b.how.length ? `<details class="blk foldb" data-id="b-how"><summary><h3>How it works</h3></summary><div class="how">${b.how.map((h, i) => `<article><span class="num">${h.icon ? pic(h.icon, 'system') : i + 1}</span><div><b>${esc(h.title)}</b><p>${rich(h.text)}</p></div></article>`).join('')}</div></details>` : ''}
   ${mist.length ? `<details class="blk foldb" data-id="b-tips"><summary><h3>Avoid</h3></summary><div class="tips">${mist.map((m) => `<div class="tip warn">${glyph('bolt')}<p>${rich(m)}</p></div>`).join('')}</div></details>` : ''}
   ${b.sources.length ? `<p class="srcs">Guides used: ${b.sources.filter((u) => /^https:\/\//.test(u)).map((u) => `<a href="${esc(u)}" target="_blank" rel="noreferrer">${esc(new URL(u).hostname.replace('www.', ''))}</a>`).join(', ')}</p>` : ''}
@@ -231,14 +233,14 @@ function bag() {
 /* ---------------- progress ---------------- */
 function lineChart(h) {
   const n = S.R.tome.next; if (h.length < 2) return '<p class="empty">Your score curve appears after the second save.</p>';
-  const W = 760, H = 220, L = 46, B = 24, T = 16, Q = 62, xs = h.map((p) => p.time), vals = h.map((p) => p.total), lo = Math.floor(Math.min(...vals) / 5000) * 5000, hi = Math.ceil(Math.max(...vals, n?.score || 0) / 5000) * 5000;
+  const W = Math.max(300, Math.min(900, view.clientWidth - 2 * parseFloat(getComputedStyle(view).paddingLeft))), H = 220, L = 42, B = 24, T = 16, Q = 58, xs = h.map((p) => p.time), vals = h.map((p) => p.total), lo = Math.floor(Math.min(...vals) / 5000) * 5000, hi = Math.ceil(Math.max(...vals, n?.score || 0) / 5000) * 5000;
   const X = (t) => L + ((t - xs[0]) / (xs.at(-1) - xs[0] || 1)) * (W - L - Q), Y = (v) => T + (1 - (v - lo) / (hi - lo || 1)) * (H - T - B), ticks = []; for (let v = lo; v <= hi; v += Math.max(5000, Math.round((hi - lo) / 20000) * 5000)) ticks.push(v);
   return `<svg class="line" viewBox="0 0 ${W} ${H}" role="img" aria-label="Tome score over time">${ticks.map((v) => `<line x1="${L}" x2="${W - Q}" y1="${Y(v)}" y2="${Y(v)}"/><text x="${L - 8}" y="${Y(v) + 4}" text-anchor="end">${v / 1000}K</text>`).join('')}${n ? `<line class="goal" x1="${L}" x2="${W - Q}" y1="${Y(n.score)}" y2="${Y(n.score)}"/><text x="${W - Q + 6}" y="${Y(n.score) + 4}">Top ${n.label}</text>` : ''}<path d="M${h.map((p) => `${X(p.time)},${Y(p.total)}`).join('L')}"/>${h.map((p) => `<circle cx="${X(p.time)}" cy="${Y(p.total)}" r="4.5"/><circle class="hit" cx="${X(p.time)}" cy="${Y(p.total)}" r="14" data-tip="${day(p.time)}: ${p.total.toLocaleString('en-US')}"/>`).join('')}<text x="${L}" y="${H - 5}">${day(xs[0])}</text><text x="${W - Q}" y="${H - 5}" text-anchor="end">${day(xs.at(-1))}</text></svg>`;
 }
 function progress() {
   const R = S.R, b = R.brief, c = b.changes, t = R.tome, top = t.tops[0] * 1.04;
-  view.innerHTML = `<h1>Progress</h1><details class="info"><summary>Summary</summary><div class="verdict">${b.verdict.map((v) => `<p>${esc(v)}</p>`).join('')}</div></details>
-  <section class="blk"><div class="ruler"><span class="fill" style="width:${pct(t.total, top)}%"></span>${[[0, '0.1%'], [4, '10%'], [5, '25%'], [6, '50%']].filter(([i]) => t.tops[i]).map(([i, l]) => `<i style="left:${pct(t.tops[i], top)}%"><em>Top ${l}</em></i>`).join('')}<b style="left:clamp(3em, ${pct(t.total, top)}%, calc(100% - 3em))">You ${fmt(t.total)}</b></div>${lineChart(R.history)}</section>
+  view.innerHTML = `<h1>Progress</h1><div class="verdict">${b.verdict.map((v) => `<p>${esc(v)}</p>`).join('')}</div>
+  <section class="blk"><div class="ruler"><span class="fill" style="width:${pct(t.total, top)}%"></span>${[[0, '0.1%'], [4, '10%'], [5, '25%'], [6, '50%']].filter(([i]) => t.tops[i]).map(([i, l]) => `<i style="left:${pct(t.tops[i], top)}%"><em><span>Top </span>${l}</em></i>`).join('')}<b style="left:clamp(3em, ${pct(t.total, top)}%, calc(100% - 3em))">You ${fmt(t.total)}</b></div>${lineChart(R.history)}</section>
   ${c ? `<div class="sh"><h2>Since ${day(c.since)}</h2><span class="pill ${c.points > 0 ? 'good' : ''}">${c.points >= 0 ? '+' : ''}${c.points.toLocaleString('en-US')} points</span></div><div class="cols even"><section class="blk"><h3>Biggest gains</h3><div class="bars">${c.rows.map((r) => `<div class="barrow"><span class="bl">${esc(r.name)}</span><span class="bn good">+${r.d}</span>${bar(r.d, c.rows[0].d, 'good')}</div>`).join('')}</div></section><section class="blk"><h3>Moved up</h3><ul class="plain">${c.ladders.map((l) => `<li>${esc(l.name)} <small>rung ${l.from} to ${l.to}${l.stage ? `, now ${esc(l.stage)}` : ''}</small></li>`).join('') || '<li>Nothing yet</li>'}</ul></section></div>` : ''}
   ${b.points.length ? `<section class="blk"><h3>Closest Tome points</h3><p class="note">Rows that pay 25 points soonest at your current speed.</p><div class="stats">${b.points.map((r) => `<div class="stat"><span><b>${r.days < 1 ? 'under a day' : `${Math.round(r.days)} day${Math.round(r.days) === 1 ? '' : 's'}`}</b><em>${esc(r.name)}</em><small>${fmt(r.q)} to ${fmt(r.need)}</small></span></div>`).join('')}</div></section>` : ''}
   <div class="sh"><h2>Focus</h2></div><div class="focs">${b.focus.map((f) => { const bd = R.boards.find((v) => v.ladder === f.id), avg = f.goals.reduce((a, v) => a + pct(v.cur, v.goal), 0) / (f.goals.length || 1); return `<article class="foc w${bd?.world || 9}"><a href="#/board/${encodeURIComponent(bd?.id || f.id)}" class="foch">${ring(avg, `<span class="slot">${pic(bd?.icon || '', 'system')}</span>`, 74)}<span><b>${esc(f.name)}</b><small>${f.tier} / ${f.tiers}</small></span></a><button class="link" data-skip="focus:${f.id}" data-name="${esc(f.name)}">Set aside</button></article>`; }).join('')}</div>
@@ -402,7 +404,8 @@ document.addEventListener('click', async (e) => {
   const go = t.closest?.('[data-tick]'); if (go) { const q = go.closest('.quest').dataset; go.disabled = true; if (await saveUser({ done: { [q.id]: { t: Date.now(), title: q.title, kind: q.kind, minutes: Number(q.minutes) || 0, system: q.system } } })) refresh(null, true); else go.disabled = false; return; }
   const la = t.closest?.('[data-later]'); if (la) { const d = new Date(); if (d.getHours() >= 4) d.setDate(d.getDate() + 1); d.setHours(4, 0, 0, 0); if (await saveUser({ skip: { [la.dataset.later]: { until: d.getTime(), title: la.dataset.name } } })) refresh(null, true); return; }
   const sk = t.closest?.('[data-skip]'); if (sk) { e.preventDefault(); if (await saveUser({ skip: { [sk.dataset.skip]: { until: Date.now() + 14 * 864e5, title: sk.dataset.name } } })) refresh(`${sk.dataset.name} is set aside for two weeks.`, true); return; }
-  const f = t.closest?.('.filter [data-f]'); if (f) { const box = f.closest('.blk'); $$('.filter button', box).forEach((b) => b.setAttribute('aria-pressed', String(b === f))); $$('.tile', box).forEach((x) => (x.hidden = f.dataset.f !== 'all' && x.dataset.s !== f.dataset.f)); return; }
+  const al = t.closest?.('[data-all]'); if (al) { al.closest('.blk').classList.remove('cut'); al.remove(); return; }
+  const f = t.closest?.('.filter [data-f]'); if (f) { const box = f.closest('.blk'); box.classList.remove('cut'); $('[data-all]', box)?.remove(); $$('.filter button', box).forEach((b) => b.setAttribute('aria-pressed', String(b === f))); $$('.tile', box).forEach((x) => (x.hidden = f.dataset.f !== 'all' && x.dataset.s !== f.dataset.f)); return; }
   if (!$('#drawer').hidden && !t.closest?.('#drawer')) closeDrawer();
 });
 document.addEventListener('change', async (e) => {
@@ -416,7 +419,7 @@ document.addEventListener('change', async (e) => {
 document.addEventListener('submit', async (e) => {
   const f = e.target.closest?.('.setgoal'); if (!f) return; e.preventDefault();
   const v = Number($('input', f).value); if (!(v > 0)) { toast('Enter an amount above 0.'); return; }
-  if (await saveUser({ goals: { [f.dataset.raw]: v } })) { toast('Goal set. It shows on Flow.'); await refresh(null, true); drawer('item:' + f.dataset.raw, false); }
+  if (await saveUser({ goals: { [f.dataset.raw]: v } })) { toast('Goal set. You find it in the full list.'); await refresh(null, true); drawer('item:' + f.dataset.raw, false); }
 });
 document.addEventListener('click', async (e) => {
   const b = e.target.closest?.('[data-off]'); if (!b) return;
@@ -431,11 +434,11 @@ const tipAt = (t, x, y) => { const el = $('#tip'); if (!t || !t.dataset.tip) { e
 document.addEventListener('pointermove', (e) => tipAt(e.target.closest?.('[data-tip]'), e.clientX, e.clientY));
 document.addEventListener('focusin', (e) => { const t = e.target.closest?.('[data-tip]'); if (t && e.target.matches(':focus-visible')) { const r = t.getBoundingClientRect(); tipAt(t, r.left, r.bottom); } else tipAt(null); });
 
-// Explanations wait behind an "i": the page itself stays names, pictures and numbers.
+// A long explanation folds away, a short one is simply there.
 const KEEPTEXT = new Set(['map', 'wiki', 'tools', 'builds', 'damage', 'goal', 'saves', 'update', 'about', 'phone', 'link']);
 function tidy() {
   if (KEEPTEXT.has(location.hash.replace(/^#\/?/, '').split('/')[0])) return;
-  $$('.note, .lead', view).forEach((p) => { if (p.closest('details.info')) return; const d = document.createElement('details'); d.className = 'info'; d.innerHTML = '<summary aria-label="Explain">i</summary>'; p.replaceWith(d); d.append(p); });
+  $$('.note', view).forEach((p) => { if (p.closest('details.info') || p.textContent.length < 130) return; const d = document.createElement('details'); d.className = 'info'; d.innerHTML = '<summary>What this means</summary>'; p.replaceWith(d); d.append(p); });
 }
 function route(quiet) {
   if (!S.R) return;
@@ -444,8 +447,9 @@ function route(quiet) {
   if (S.R.empty && !['link', 'phone', 'saves', 'about', 'wiki', 'tools', 'builds', 'map'].includes(p)) { location.hash = '#/saves'; return; }
   if (!quiet) { keep = null; closeDrawer(); delete view.dataset.b; }
   boardPage.t = null; drawNav();
-  const pages = { phone: () => (WEB ? saves() : phone()), link: () => (WEB ? link(id, async () => { await load(); location.hash = '#/'; route(); }) : phone()), wiki: () => wiki(id, sub == null ? null : decodeURIComponent(sub)), tools: () => tools(id, sub), builds: () => builds(id), damage: () => damage(id), map: () => mapPage(view, id, sub), w7, goal, team, about, '': today, more, progress, characters, bag, worlds, world: () => worldPage(id), board: () => boardPage(decodeURIComponent(id || '')), actions, tome: tomePage, saves, update: saves, plan: actions, standing: progress, systems: worlds };
-  (pages[p || ''] || today)(); tidy();
+  const pages = { phone: () => (WEB ? saves() : phone()), link: () => (WEB ? link(id, async () => { await load(); location.hash = '#/'; route(); }) : phone()), wiki: () => wiki(id, sub == null ? null : decodeURIComponent(sub)), tools: () => tools(id, sub), builds: () => builds(id), damage: () => damage(id), map: () => mapPage(view, id, sub), w7, goal, team, about, '': home, list: today, more, progress, characters, bag, worlds, world: () => worldPage(id), board: () => boardPage(decodeURIComponent(id || '')), actions, tome: tomePage, saves, update: saves, plan: actions, standing: progress, systems: worlds };
+  document.body.classList.toggle('onmap', !p);
+  (pages[p || ''] || home)(); tidy();
   if (!quiet) { scrollTo(0, 0); if (route.was != null) view.focus({ preventScroll: true }); }
   route.was = location.hash;
 }

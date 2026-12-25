@@ -83,7 +83,7 @@ export function flow({ s, x, brief, boards, rep, books, now, aside = () => false
     const w = bd.world === 9 ? 0 : bd.world;
     if (far < (OPENS[b.id] || 0) || /^(Save|Keep) /.test(st.do)) continue; // saving up is not something to tick off
     const who = named.find((c) => st.do.includes(c.name) && c.re.test(st.do));
-    add({ id: st.id, kind: st.when === 'active' ? 'fight' : 'system', when: st.when, w, title: TITLES[st.id] || short(st.do, 40), sub: bd.name, why: [st.do, st.detail].filter(Boolean).join(' '), icon: bd.icon, who: who?.i ?? null, board: bd.id, minutes: st.minutes, value: ORDER[st.when] + (PRIME.has(st.id) ? 45 : 0) + (focus.has(b.id) ? 30 : 0) + b.leverage * 5 - b.effort * 2 });
+    add({ id: st.id, kind: st.when === 'active' ? 'fight' : 'system', when: st.when, w, title: TITLES[st.id] || short(st.do, 40), sub: bd.name, act: st.do, why: [st.do, st.detail].filter(Boolean).map((v) => (/[.!?:]$/.test(v.trim()) ? v.trim() : `${v.trim()}.`)).join(' '), icon: bd.icon, who: who?.i ?? null, board: bd.id, minutes: st.minutes, value: ORDER[st.when] + (PRIME.has(st.id) ? 45 : 0) + (focus.has(b.id) ? 30 : 0) + b.leverage * 5 - b.effort * 2 });
   }
 
   // A fair share per stop, so no system fills the route. What you finish today uses up its share, so a stop empties and

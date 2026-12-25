@@ -152,7 +152,7 @@ function verdict({ rep, tome, ladders, med, sums, now }) {
   const rate = base && rep.time - base.time >= 2 * D ? (tome.total - base.total) / ((rep.time - base.time) / D) : 0;
   const pos = tome.rank ? `You are in the Top ${tome.rank} bracket with ${tome.total.toLocaleString('en-US')} Tome points` : `You have ${tome.total.toLocaleString('en-US')} Tome points`;
   out.push(`${pos}${tome.next ? `, ${tome.next.need.toLocaleString('en-US')} short of Top ${tome.next.label}` : ''}.${rate > 0 ? ` At your recent ${Math.round(rate)} points a day${tome.next ? ` that is about ${plural(Math.ceil(tome.next.need / rate), 'day')} away` : ''}.` : ''}`);
-  if (tome.rank && rep.cutTime && rep.time - rep.cutTime > 14 * D) out.push(`Those cutoffs are from ${new Date(rep.cutTime).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' })}. Paste a fresh IdleonToolbox export on the Update page to refresh them.`);
+  if (tome.rank && rep.cutTime && rep.time - rep.cutTime > 14 * D) out.push(`Those cutoffs are from ${new Date(rep.cutTime).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' })}. Paste a fresh IdleonToolbox export on the Saves page to refresh them.`);
   const h = (now - rep.time) / H;
   if (h > 36) out.push(`Your newest save is ${h > 72 ? plural(Math.round(h / 24), 'day') : plural(Math.round(h), 'hour')} old, so some of this may already be done.`);
   return out;
