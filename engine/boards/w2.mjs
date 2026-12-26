@@ -184,7 +184,7 @@ const poOrders = (x) => {
 
 // ---- weekly battle
 const WEEK = 604800;
-const weekOf = (x, add = 0) => {
+export const weekOf = (x, add = 0) => {
   const gt = x.num(x.s.TimeAway?.GlobalTime);
   if (!gt) return null;
   const seed = Math.round(Math.floor(gt / WEEK)) + add, R = Math.floor(rand(seed) * 1e3), at = (k, n) => Math.max(0, Math.min(n - 1, Math.floor(rand(Math.round(R + k)) * n)));
@@ -211,10 +211,11 @@ const ACT = ['Strike', 'Next attack hits harder', 'All later attacks hit harder'
 const KIND = ['Attack', 'Buff', 'Misc'];
 const TASK_LV = { 0: 1, 1: 4, 2: 3, 3: 9, 4: 5, 5: 6, 6: 7, 7: 10, 8: 12, 9: 14, 24: 8, 18: 0 }, TASK_MAP = { 17: 53, 19: 1, 20: 116, 21: 205, 23: 158 };
 const taskQty = (x, i, t) => (t in TASK_LV ? x.num(x.s[`Lv0_${i}`]?.[TASK_LV[t]]) : t in TASK_MAP ? Math.ceil(x.lavaLog(kills(x, i, TASK_MAP[t]))) : null);
-const weekPows = (x, w) => { const p = x.chars.slice(0, 15).map((c, t) => { const q = taskQty(x, c.i, w.tasks[t]); return q == null ? null : Math.max(0, q / Math.max(1, q + WT[w.tasks[t]][1])); }); return p.length && p.every((v) => v != null) ? p : null; };
+export const weekPows = (x, w) => { const p = x.chars.slice(0, 15).map((c, t) => { const q = taskQty(x, c.i, w.tasks[t]); return q == null ? null : Math.max(0, q / Math.max(1, q + WT[w.tasks[t]][1])); }); return p.length && p.every((v) => v != null) ? p : null; };
 const cloud = (x) => (x.num(x.s.WeeklyBoss?.d_1) === -1 ? 1 : 0) + (x.num(x.s.WeeklyBoss?.d_11) === -1 ? 1 : 0);
-// Plays the fight click by click like the game and keeps the best few hundred states after each click.
-const solve = (x, w, pows, goal) => {
+// Plays the fight click by click like the game. After each click it keeps the states that are ahead and also those that
+// are set up for one huge hit, because the best routes often do nothing but prepare until the last character.
+export const solve = (x, w, pows, goal, { keep = 2400, route = null } = {}) => {
   const n = (v) => Number(v) || 0, N = pows.length, hp = (s) => w.hp * Math.pow(w.mul, s.skull), cb = cloud(x);
   const locked = (k, a) => (WA[a][3] === 0 && n(k.f) >= 1) || (WA[a][3] === 1 && n(k.h) >= 1);
   const qty = (k, a, p) => { const b = Math.pow(p, WA[a][0]) * WA[a][1], t = WA[a][3]; return Math.floor(t === 0 ? (1 + (n(k.a) + n(k.b)) / 100) * (1 + n(k.e) / 100) * Math.pow(2, n(k.j)) * b : t === 1 ? Math.pow(2, Math.min(1, n(k.i))) * b : b); };
@@ -245,6 +246,8 @@ const solve = (x, w, pows, goal) => {
   const prog = (s) => s.skull + (s.skull < 5 ? s.dealt / hp(s) : 1), buff = (s) => Math.min(150, n(s.w.c)) + 2 * Math.min(150, n(s.w.g));
   const score = goal === 'trophies' ? (s) => s.trophies * 1e4 + prog(s) * 100 + buff(s) / 100 : (s) => prog(s) * 1e6 + buff(s) + 5 * s.trophies;
   const key = (s) => `${s.turn}|${s.dealt}|${s.skull}|${s.trophies}|${'abcdefghijklmnopq'.split('').map((c) => s.w[c] ?? '').join(',')}`;
+  const ready = (s) => { const k = s.w, m = (1 + (n(k.a) + n(k.b)) / 100) * (1 + n(k.e) / 100) * Math.pow(2, n(k.j) + 0.6 * Math.min(1, n(k.i)) - n(k.f)); return s.skull * 4 + Math.log(1 + s.dealt / w.hp) + 3 * Math.log(m) + Math.log(1 + (n(k.d) + n(k.k)) / w.hp) + 0.4 * n(k.o) + (goal === 'trophies' ? 0.25 * s.trophies : 0); };
+  if (route) { const s = { turn: 0, dealt: 0, skull: 0, trophies: 0, w: {} }; for (const op of route) { while (s.turn < N && w.turns[s.turn].every((q) => locked(s.w, q))) s.turn++; if (s.turn >= N) break; const a = w.turns[s.turn][op]; if (locked(s.w, a)) return null; click(s, op); } return { skull: s.skull, trophies: s.trophies, dealt: s.dealt }; }
   let front = [{ turn: 0, dealt: 0, skull: 0, trophies: 0, w: {}, trail: null }], best = null; const seen = new Set();
   for (let lvl = 0; front.length && lvl < 60; lvl++) {
     const nx = new Map();
@@ -254,13 +257,19 @@ const solve = (x, w, pows, goal) => {
       while (s.turn < N && w.turns[s.turn].every((q) => locked(s.w, q))) s.turn++;
       if (s.turn >= N) { if (!best || score(s) > score(best)) best = s; } else { const id = key(s); if (!nx.has(id) && !seen.has(id)) nx.set(id, s); }
     }
-    front = [...nx.values()].map((s) => [score(s), s]).sort((p, q) => q[0] - p[0]).slice(0, 300).map((v) => v[1]);
+    let l = [...nx.values()];
+    if (l.length > keep) { const top = (f, m) => l.map((s) => [f(s), s]).sort((p, q) => q[0] - p[0]).slice(0, m).map((v) => v[1]); l = [...new Set([...top(score, keep >> 2), ...top(ready, keep - (keep >> 2))])]; }
+    front = l;
     for (const s of front) seen.add(key(s));
   }
   if (!best) return null;
   const steps = []; for (let l = best.trail; l; l = l.prev) steps.unshift(l.r);
   return { skull: best.skull, trophies: best.trophies, exp: Math.min(150, n(best.w.c)), steps };
 };
+
+// the same week, levels and buffs always give the same route
+const PLANS = new Map();
+const planned = (x, w, p, goal) => { const k = [w.at, goal, cloud(x), ...p].join('|'); if (!PLANS.has(k)) { if (PLANS.size > 12) PLANS.clear(); PLANS.set(k, solve(x, w, p, goal)); } return PLANS.get(k); };
 
 // ---- killroy
 const KCLASS = ['Beginner', 'Warrior', 'Archer', 'Mage'], KICON = ['ClassIcons1', 'ClassIcons6', 'ClassIcons18', 'ClassIcons30'];
@@ -568,12 +577,13 @@ export default [
     build(x) {
       const w = weekOf(x);
       if (!w || !x.chars.length) return OFF('No fight data', 'Open the weekly battle in YumYum Grotto. The schedule needs the game clock from a save.');
-      const p = weekPows(x, w), best = p && solve(x, w, p, 'skulls'), daily = p && solve(x, w, p, 'trophies'), k = x.num(x.o[189]), tr = x.num(x.o[188]);
+      const p = weekPows(x, w), best = p && planned(x, w, p, 'skulls'), daily = p && planned(x, w, p, 'trophies'), k = x.num(x.o[189]), tr = x.num(x.o[188]);
       const route = (r) => r.steps.map((s, i) => ({ title: `${x.chars[s.turn]?.name || `Character ${s.turn + 1}`}: ${['top', 'middle', 'bottom'][s.op]}`, text: `${KIND[WA[s.a][3]]}: ${ACT[s.a]}${s.rw === 'acts again' ? '. Last character acts again' : s.rw ? `. Rewinds ${s.rw}` : ''}${s.skull > (i ? r.steps[i - 1].skull : 0) ? `. Skull ${s.skull}` : ''}`, state: s.rw ? 'next' : 'open' }));
       const same = daily && best && JSON.stringify(daily.steps) === JSON.stringify(best.steps);
       const SI = { Quest69: 'Quest69', TalentBook1: 'TalentBook1', FoodG: 'FoodG1', EquipmentStatues: 'EquipmentStatues1' }, skin = (z) => /^UI/.test(z[1]);
       const shop = (z, top, now) => ({ icon: SI[z[1]] || (skin(z) ? 'EquipmentNametag1' : z[1]), id: /^(Quest7|EquipmentHats)/.test(z[1]) ? 'item:' + z[1] : undefined, name: z[0], top, bottom: String(z[2]), state: skin(z) && x.num(x.s.WeeklyBoss?.['UI_' + z[1].slice(-1)]) === 1 ? 'done' : skin(z) || /Hats/.test(z[1]) ? 'open' : now && z[2] <= tr ? 'ready' : now ? 'next' : 'open', note: `${z[3]}. ${z[2]} trophies${now && z[2] <= tr ? ', you can pay' : ''}` });
       const up = [1, 2, 3, 4, 5].map((n) => weekOf(x, n)).filter(Boolean);
+      const ahead = up[0], ap = ahead && weekPows(x, ahead), soon = ap && planned(x, ahead, ap, 'skulls');
       return { blocks: [
         { type: 'stats', items: [
           { label: 'This week', value: w.name, sub: `week of ${w.at}`, icon: 'Trophy2' }, { label: 'Best skulls this week', value: `${k} / 5`, tone: k >= 5 ? 'good' : 'warn', icon: 'Quest69' },
@@ -581,6 +591,7 @@ export default [
         ] },
         ...(best ? [{ type: 'steps', title: k >= best.skull ? `Best route, ${best.skull} skulls, already reached this week` : `Do this for ${best.skull} skulls`, note: `Worked out from your levels: ${best.skull} skulls and ${pl(best.trophies, 'trophy').replace('trophys', 'trophies')} on a first clear. Press the top, middle or bottom action.`, items: route(best) }] : [{ type: 'tips', items: [{ title: 'Route not computed', text: `${w.name} uses a stat the save does not hold for some turns. Use the option table below, buffs before big attacks.`, tone: 'warn' }] }]),
         ...(daily && best && !same && daily.trophies > best.trophies ? [{ type: 'steps', title: 'Daily repeat for trophies', note: `${daily.skull} skulls and ${daily.trophies} trophies on a first clear.`, items: route(daily) }] : []),
+        ...(soon ? [{ type: 'steps', title: `Next week: ${ahead.name}, ${soon.skull} skulls`, note: `From ${ahead.at}, with the levels you have now. It may get better if you level the skills it uses: ${WB[ahead.boss][1].map((t) => WT[t][0]).join(', ')}.`, items: route(soon) }] : []),
         { type: 'tiles', title: 'Shop this week', note: 'Price in trophies under each item.', size: 'l', items: w.shop.map((z) => shop(z, 'now', true)) },
         { type: 'tiles', title: 'Useful stock in coming weeks', size: 'l', items: up.flatMap((q, n) => q.shop.filter((z) => !skin(z) && !/Hats/.test(z[1])).map((z) => shop(z, `+${n + 1}wk`, false))) },
         { type: 'table', title: 'Every option this week', cols: ['Turn', 'Strength from', { label: 'Power', num: true }, 'Top', 'Middle', 'Bottom'], rows: x.chars.slice(0, 15).map((c, t) => { const q = taskQty(x, c.i, w.tasks[t]); return [c.name, `${WT[w.tasks[t]][0]}${q != null ? ` ${x.fmt(q)}` : ''}`, p ? `${Math.round(100 * p[t])}%` : '?', ...w.turns[t].map((a) => `${KIND[WA[a][3]]}: ${ACT[a]}`)]; }) },

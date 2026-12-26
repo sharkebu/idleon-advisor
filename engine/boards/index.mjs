@@ -14,8 +14,9 @@ import w6 from './w6.mjs';
 import w7a from './w7a.mjs';
 import w7b from './w7b.mjs';
 import patch from './patch.mjs';
+import live from './live.mjs';
 
-export const BOARDS = [acct, w1, w2, w3, w4, w5, w6, w7a, w7b, patch].flat();
+export const BOARDS = [acct, w1, w2, w3, w4, w5, w6, w7a, w7b, patch, live].flat();
 
 export const boardContext = (s, C, tome, ladders, now) => ({ ...context(s, C, tome, ladders, now), w: world });
 
