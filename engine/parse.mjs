@@ -46,8 +46,9 @@ export function loadSave(json, names) {
   let n = 0;
   while (s[`Lv0_${n}`]) n++;
   s.charCount = n;
-  const pn = s.playerNames && list(s.playerNames);
-  s.names = pn && pn.length >= n ? pn : names && names.length >= n ? names : Array.from({ length: n }, (_, i) => `Character ${i + 1}`);
+  // a list with a gap arrives as numbered keys, so each name is read by its own number
+  const p = s.playerNames, pn = p && typeof p === 'object' && !Array.isArray(p) && Object.keys(p).some((k) => !/^\d+$/.test(k)) ? Object.values(p) : p || [];
+  s.names = Array.from({ length: n }, (_, i) => String(pn[i] || names?.[i] || `Character ${i + 1}`));
   s.time = num(s.TimeAway.GlobalTime) * 1000;
   s.opt = s.OptLacc;
   return s;

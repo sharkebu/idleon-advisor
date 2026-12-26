@@ -12,6 +12,7 @@ import { flow } from './flow.mjs';
 import { today, DAYS, DAY } from './today.mjs';
 import { waitsForPc } from './phone.mjs';
 import { mine } from './mine.mjs';
+import { nameGuess, cleanNames } from './names.mjs';
 import { clock } from './clock.mjs';
 import { round } from './round.mjs';
 import { atlas } from './atlas.mjs';
@@ -29,7 +30,7 @@ export function tidyUser(u = {}, now = Date.now()) {
   for (const k in done) if (done[k].t < now - 60 * 864e5) delete done[k];
   for (const k in skip) if (skip[k].until < now) delete skip[k];
   const focus = Object.fromEntries(Object.entries(isObj(u.focus) ? u.focus : {}).filter(([, v]) => isObj(v) && Number.isFinite(v.since)));
-  return { done, skip, minutes: [15, 30, 60, 120].includes(u.minutes) ? u.minutes : 30, day: DAYS.includes(u.day) ? u.day : DAY, target: u.target === 0 || (Number.isInteger(u.target) && u.target > 300 && u.target < 327) ? u.target : null, auto: u.auto !== false, phone: typeof u.phone === 'boolean' ? u.phone : null, pc: Object.fromEntries(Object.entries(isObj(u.pc) ? u.pc : {}).filter(([k, v]) => /^[\w:.-]{1,80}$/.test(k) && typeof v === 'boolean')), focus, wins: Array.isArray(u.wins) ? u.wins.filter((w) => isObj(w) && w.key) : [], goals: Object.fromEntries(Object.entries(isObj(u.goals) ? u.goals : {}).filter(([k, v]) => /^[\w-]{1,60}$/.test(k) && Number.isFinite(v) && v > 0).slice(0, 30)) };
+  return { done, skip, minutes: [15, 30, 60, 120].includes(u.minutes) ? u.minutes : 30, day: DAYS.includes(u.day) ? u.day : DAY, target: u.target === 0 || (Number.isInteger(u.target) && u.target > 300 && u.target < 327) ? u.target : null, auto: u.auto !== false, phone: typeof u.phone === 'boolean' ? u.phone : null, names: cleanNames(u.names), pc: Object.fromEntries(Object.entries(isObj(u.pc) ? u.pc : {}).filter(([k, v]) => /^[\w:.-]{1,80}$/.test(k) && typeof v === 'boolean')), focus, wins: Array.isArray(u.wins) ? u.wins.filter((w) => isObj(w) && w.key) : [], goals: Object.fromEntries(Object.entries(isObj(u.goals) ? u.goals : {}).filter(([k, v]) => /^[\w-]{1,60}$/.test(k) && Number.isFinite(v) && v > 0).slice(0, 30)) };
 }
 // counts come in whole steps: round a target up (or down for lower-is-better rows)
 const whole = (r, v) => (v == null || !Number.isInteger(r.q) ? v : r.curve === 3 ? Math.floor(v + 1e-9) : Math.ceil(v - 1e-9));
@@ -65,8 +66,10 @@ export function createService({ C, store, keep, extra = () => ({}), fight = () =
     if (!n0) return { empty: true, bad };
     const find = (k) => [...sums].reverse().find((x) => x[k])?.[k];
     const ids = [...new Set([n0, base, last, old].filter(Boolean).map((x) => x.id))];
-    const r = analyse(ids.map((id) => ({ id, json: store.read(id) })), C, { names: find('names'), cut: find('cut'), companions: find('companions') });
+    const r = analyse(ids.map((id) => ({ id, json: store.read(id) })), C, { names: find('names') || user.names, cut: find('cut'), companions: find('companions') });
     const n = r.now;
+    // no save says what the characters are called: what the player set, or a guess to check
+    const own = find('names') ? null : nameGuess(n.s), who = own && { set: !!user.names, found: own.found, names: user.names ? own.guess.map((_, i) => user.names[i] || '') : own.guess };
     // a baseline under two days old is too short to call a pace
     const span = r.prev ? (n.time - r.prev.time) / 864e5 : 0, days = span >= 2 ? span : null;
     cache = {
@@ -74,7 +77,7 @@ export function createService({ C, store, keep, extra = () => ({}), fight = () =
       tome: { ...n.tome, rows: n.tome.rows.map((x) => ({ ...x, prevQ: r.prev?.tome.rows[x.i].q ?? null, prevPts: r.prev?.tome.rows[x.i].points ?? null, plus25: x.locked ? null : whole(x, quantityForPoints(C.tome[x.i], x.q, 25)) })) },
       history: sums.map((x) => ({ id: x.id, time: x.time, total: x.total, stages: x.stages })),
       ladders: n.ladders.map((l) => ({ ...l, was: r.prev?.ladders.find((p) => p.id === l.id)?.stage ?? null })),
-      actions: r.actions, characters: r.characters, slab: r.slab,
+      actions: r.actions, characters: r.characters, slab: r.slab, who,
     };
     return cache;
   }
@@ -164,6 +167,7 @@ export function createService({ C, store, keep, extra = () => ({}), fight = () =
     if (DAYS.includes(u?.day)) user.day = u.day;
     if (typeof u?.auto === 'boolean') user.auto = u.auto;
     if (typeof u?.phone === 'boolean') user.phone = u.phone;
+    if (cleanNames(u?.names)) { user.names = cleanNames(u.names); cache = null; rev++; }
     // { id: true } leaves a job for the PC, { id: false } keeps it on the phone
     if (isObj(u?.pc)) for (const [k, v] of Object.entries(u.pc)) { if (v === null) delete user.pc[k]; else user.pc[k] = v; }
     // the World 7 map to plan for; null leaves the choice to the planner, 0 turns the goal off
