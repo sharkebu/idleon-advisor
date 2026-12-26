@@ -2,8 +2,43 @@
 // opened as a plain file, and a small reader understands only the literal part of its script (texts, numbers, lists and
 // maps). Anything with real logic in it is skipped.
 import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
 
-export const PACKAGE = 'C:/Program Files (x86)/Steam/steamapps/common/Legends of Idleon/resources/app.asar';
+function findPackage() {
+  if (process.env.IDLEON_PACKAGE) {
+    try { return fs.realpathSync(process.env.IDLEON_PACKAGE); } catch { return process.env.IDLEON_PACKAGE; }
+  }
+  if (process.platform === 'win32') return 'C:/Program Files (x86)/Steam/steamapps/common/Legends of Idleon/resources/app.asar';
+  try {
+    const home = os.homedir();
+    const rel = path.join('steamapps', 'common', 'Legends of Idleon', 'resources', 'app.asar');
+    const roots = [
+      path.join(home, '.local', 'share', 'Steam'),
+      path.join(home, '.steam', 'steam'),
+      path.join(home, '.var', 'app', 'com.valvesoftware.Steam', '.local', 'share', 'Steam'),
+    ];
+    const libs = new Set();
+    for (const root of roots) {
+      libs.add(root);
+      try {
+        const vdf = fs.readFileSync(path.join(root, 'steamapps', 'libraryfolders.vdf'), 'utf8');
+        for (const m of vdf.matchAll(/"path"\s+"([^"]+)"/g)) if (m[1]) libs.add(m[1].replace(/\\\\/g, '/'));
+      } catch { /* steam root not present */ }
+    }
+    for (const lib of libs) {
+      const candidate = path.join(lib, rel);
+      try {
+        if (fs.existsSync(candidate)) return fs.realpathSync(candidate);
+      } catch { /* inaccessible under --permission */ }
+    }
+    return path.join(roots[0], rel);
+  } catch {
+    return '';
+  }
+}
+
+export const PACKAGE = findPackage();
 
 // one file out of an Electron package
 export function fromPackage(file, inner) {
