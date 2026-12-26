@@ -35,11 +35,12 @@ each one is kept, so the app can show what moved and how fast.
 
 Tick what you did. Daily things come back at 04:00, others after a few days if your next save still shows them.
 
-## Desktop version (optional, Windows)
+## Desktop version (optional, Windows & Linux)
 
 The same app can run on your PC and read your cloud save while the game runs, every five minutes, read only. It needs
-[Node.js](https://nodejs.org) 22 or newer: download this repository, double-click `Open Tracker.cmd`, and start the game
-with the **Play IdleOn** button in the app. That opens a debug port on 127.0.0.1 while the game runs.
+[Node.js](https://nodejs.org) 22 or newer: download this repository, double-click `Open Tracker.cmd` on Windows (or run
+`npm start` and open `http://127.0.0.1:3100` on Linux), and start the game with the **Play IdleOn** button in the app.
+That opens a debug port on 127.0.0.1 while the game runs.
 
 ## Not official
 

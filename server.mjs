@@ -79,14 +79,39 @@ export const sync = createSync({
 const link = createLink({ site: process.env.ADVISOR_SITE || 'https://sharkebu.github.io/idleon-advisor/' });
 
 // Starts the game with the loopback-only debug port. The launcher never closes a game that is already open.
-const play = () => new Promise((ok, no) => {
-  const p = spawn('powershell.exe', ['-NoLogo', '-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', path.join(ROOT, 'launcher.ps1'), '-LaunchIdleon', '-NoBrowser'], { windowsHide: true });
-  let out = '';
-  p.stdout.on('data', (d) => (out += d)); p.stderr.on('data', (d) => (out += d));
-  p.on('error', no);
-  // 'exit', not 'close': the game inherits the pipes and would keep them open
-  p.on('exit', (code) => (code ? no(new Error(out.trim().split(/\r?\n/)[0] || 'The game could not be started.')) : ok({ ok: true, note: /already open/i.test(out) ? 'IdleOn is already open. Close it, then press Play here so it can be read.' : null })));
-});
+const play = async () => {
+  if (process.platform === 'linux') {
+    try {
+      if ((await fetch(`http://127.0.0.1:${CDP_PORT}/json/version`, { signal: AbortSignal.timeout(1500) })).ok) return { ok: true };
+    } catch { /* not listening yet */ }
+    if ((await need('./collector/game-process.js').detectIdleonProcess()).running === true) {
+      return { ok: true, note: 'IdleOn is already open. Close it, then press Play here so it can be read.' };
+    }
+    const args = ['-applaunch', '1476970', `--remote-debugging-port=${CDP_PORT}`, '--remote-debugging-address=127.0.0.1'];
+    const launch = (cmd, argv) => new Promise((ok, no) => {
+      const p = spawn(cmd, argv, { detached: true, stdio: 'ignore' });
+      p.once('error', no);
+      p.once('spawn', () => { p.unref(); ok({ ok: true, note: null }); });
+    });
+    try {
+      return await launch('steam', args);
+    } catch (e) {
+      const hasFlatpakSteam = ['/var/lib/flatpak/app/com.valvesoftware.Steam', path.join(os.homedir(), '.local/share/flatpak/app/com.valvesoftware.Steam')].some((d) => fs.existsSync(d));
+      if (e.code === 'ENOENT' && hasFlatpakSteam) {
+        try { return await launch('flatpak', ['run', 'com.valvesoftware.Steam', ...args]); } catch { /* fall through */ }
+      }
+      throw new Error(`Could not start Steam. Launch IdleOn with --remote-debugging-port=${CDP_PORT} --remote-debugging-address=127.0.0.1.`);
+    }
+  }
+  return new Promise((ok, no) => {
+    const p = spawn('powershell.exe', ['-NoLogo', '-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', path.join(ROOT, 'launcher.ps1'), '-LaunchIdleon', '-NoBrowser'], { windowsHide: true });
+    let out = '';
+    p.stdout.on('data', (d) => (out += d)); p.stderr.on('data', (d) => (out += d));
+    p.on('error', no);
+    // 'exit', not 'close': the game inherits the pipes and would keep them open
+    p.on('exit', (code) => (code ? no(new Error(out.trim().split(/\r?\n/)[0] || 'The game could not be started.')) : ok({ ok: true, note: /already open/i.test(out) ? 'IdleOn is already open. Close it, then press Play here so it can be read.' : null })));
+  });
+};
 
 const body = (req) => new Promise((ok, no) => {
   const parts = []; let n = 0;
@@ -150,6 +175,6 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
     sync.start();
     setTimeout(count, 1500).unref();
     // a save saved into Downloads or the inbox folder is read by itself
-    watchFolders([path.join(os.homedir(), 'Downloads'), path.join(ROOT, 'inbox')], add, (r) => console.log(`Imported ${r.file}${r.changed ? '' : ' (already stored)'}`));
+    watchFolders([path.join(os.homedir(), 'Downloads'), path.join(process.env.TRACKER_DATA ? DATA : ROOT, 'inbox')], add, (r) => console.log(`Imported ${r.file}${r.changed ? '' : ' (already stored)'}`));
   });
 }
