@@ -12,6 +12,8 @@ import { flow } from './flow.mjs';
 import { today, DAYS, DAY } from './today.mjs';
 import { waitsForPc } from './phone.mjs';
 import { mine } from './mine.mjs';
+import { clock } from './clock.mjs';
+import { round } from './round.mjs';
 import { atlas } from './atlas.mjs';
 import { goalView } from './goal.mjs';
 import { damageView } from './damage.mjs';
@@ -99,8 +101,9 @@ export function createService({ C, store, keep, extra = () => ({}), fight = () =
     let dmg = null;
     try { dmg = fight(); brief.damage = damageView(dmg, sums, rep.characters.map((c) => c.mapId)); } catch (e) { brief.damage = null; brief.failed.push(`damage: ${e.message}`); }
     try { brief.boost = boostView(boost()); } catch (e) { brief.boost = null; brief.failed.push(`boost: ${e.message}`); }
-    try { brief.goal = goalView(s, C, sums, user.target, dmg?.chars || null); if (brief.goal) brief.goal.chosen = user.target !== 0 && Number.isFinite(brief.goal.best); if (brief.goal) brief.goal.off = user.target === 0; } catch (e) { brief.goal = null; brief.failed.push(`goal: ${e.message}`); }
+    try { brief.goal = brief.far < 7 ? null : goalView(s, C, sums, user.target, dmg?.chars || null); if (brief.goal) brief.goal.chosen = user.target !== 0 && Number.isFinite(brief.goal.best); if (brief.goal) brief.goal.off = user.target === 0; } catch (e) { brief.goal = null; brief.failed.push(`goal: ${e.message}`); }
     try { brief.team = teamPlan({ s, C, rep, brief, x }); } catch (e) { brief.team = []; brief.failed.push(`team: ${e.message}`); }
+    try { brief.clock = clock(x, t, [raw.last, raw.prev].filter(Boolean).map((r) => boardContext(r.s, C, r.tome, r.ladders, r.time))); } catch (e) { brief.clock = { time: s.time, ready: [], next: [] }; brief.failed.push(`clock: ${e.message}`); }
     // on the phone, jobs for the PC leave the day and gather on their own list
     const pc = new Map(), aside = (v) => { const w = user.phone === true && waitsForPc(v, user.pc); if (w) pc.set(v.id, { id: v.id, title: v.title, sub: v.sub || '', icon: v.icon || '', w: v.w, minutes: v.minutes || 5, value: v.value || 0 }); return w; };
     const boards = BOARDS.map((b) => boardSummary(b, x, brief));
@@ -118,15 +121,26 @@ export function createService({ C, store, keep, extra = () => ({}), fight = () =
     return buildBoard(b, boardContext(rep.raw.now.s, C, rep.raw.now.tome, rep.raw.now.ladders, now()), lastBrief, BOOKS);
   }
 
-  // The world maps. Building every page for the places on it takes a moment, so it is kept until the next save.
+  // Every page built once. That takes a moment, so it is kept until the next save.
+  let all = null;
+  function pages(l) {
+    const rep = report(); if (!lastBrief) view();
+    if (all?.at !== rev) all = { at: rev, by: new Map(), x: boardContext(rep.raw.now.s, C, rep.raw.now.tome, rep.raw.now.ladders, now()) };
+    return l.map((b) => { if (!all.by.has(b.id)) all.by.set(b.id, buildBoard(b, all.x, lastBrief, BOOKS)); return all.by.get(b.id); });
+  }
+  // the weekly boss is solved turn by turn, which takes longer than all other pages together, and it is on Home anyway
+  const QUICK = BOARDS.filter((b) => b.id !== 'weekly-battle'), MAPPED = QUICK.map((b) => (b.spots ? { ...b, id: `${b.id}:spots`, build: b.spots } : b)), PARTS = 10; // a page that searches gives the map its places alone
+  const rounds = () => { if (report().empty) return []; const l = pages(QUICK); return round(all.x, l); };
+  // the same pages a tenth at a time, so a page the player opens meanwhile does not wait for all of them
+  const warm = (n, map) => { if (report().empty) return { parts: 0 }; pages((map ? MAPPED : QUICK).filter((b, i) => i % PARTS === n)); return { parts: PARTS }; };
+
+  // The world maps, with the places every page knows.
   let maps = null;
   function worldMaps() {
     const rep = report(), at = rep.empty ? 'none' : String(rev);
     if (maps?.at === at) return maps.v;
     if (rep.empty) { maps = { at, v: atlas(null, C) }; return maps.v; }
-    if (!lastBrief) view();
-    const x = boardContext(rep.raw.now.s, C, rep.raw.now.tome, rep.raw.now.ladders, now());
-    const l = BOARDS.map((b) => { const r = buildBoard(b, x, lastBrief, BOOKS); return { id: b.id, name: b.name, icon: b.icon, places: r.blocks.filter((v) => v.type === 'places').flatMap((v) => v.items) }; });
+    const l = pages(MAPPED).map((r) => ({ id: r.id.replace(':spots', ''), name: r.name, icon: r.icon, places: r.blocks.filter((v) => v.type === 'places').flatMap((v) => v.items) }));
     maps = { at, v: atlas(rep.raw.now.s, C, l) };
     return maps.v;
   }
@@ -176,6 +190,7 @@ export function createService({ C, store, keep, extra = () => ({}), fight = () =
     if (at === 'GET /api/guide') return Object.fromEntries(BOARDS.map((b) => [b.id, b.how || []]));
     if (at === 'GET /api/entity') return entity(params.id || '', emptyS(), C) || Promise.reject(Object.assign(new Error('Nothing found under that name.'), { status: 404 }));
     if (at === 'GET /api/atlas') return worldMaps();
+    if (at === 'GET /api/round') return params.part != null ? warm(+params.part, params.map) : rounds();
     if (at === 'GET /api/search') return search(params.q);
     if (at === 'GET /api/lexicon') { const s = emptyS(); return lexicon(s ? s.names : []); }
     if (at === 'GET /api/mine') { const s = emptyS(); return s ? mine(s, C) : { empty: true }; }

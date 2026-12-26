@@ -52,7 +52,7 @@ export async function scene(view, { deed, jobPic, tickAttrs, spot, fallback }) {
     <p class="cls"><b>Lv ${c.level}</b>${c.gained ? `<em>+${c.gained}</em>` : ''}<span>${esc(c.cls)}</span></p><p class="at1">${esc(anyone || (doing && w !== here ? `Now at ${doing}` : doing))}</p>
     <div class="ask">${v ? `<h2><i>${v.goal ? glyph('flag') : jobPic(v)}</i>${esc(v.title)}</h2><p>${esc((v.goal && v.who != null) || v.own ? `Now at ${c.map}.` : deed(v))}</p>${gain ? `<p class="win1">${esc(gain)}</p>` : ''}
       <footer><button class="chunk" data-tick>Done</button>${picks.length > 1 ? '<button class="chunk dim" data-other>Next</button>' : ''}${how ? `<a class="chunk dim" href="${how}">Show me</a>` : ''}</footer>`
-    : `<h2>${picks.length ? 'Doing fine' : 'All quiet'}</h2><p>${picks.length ? `Nothing needs ${esc(c.name)} right now.` : 'Your team is farming on its own.'}</p><footer>${picks.length ? '<button class="chunk" data-other>Who needs me?</button>' : ''}<a class="chunk dim" href="#/team">Team</a></footer>`}</div>`;
+    : `<h2>${picks.length ? 'Doing fine' : 'All quiet'}</h2><p>${picks.length ? `Nothing needs ${esc(c.name)} right now.` : `Your team is farming on its own.${soon()}`}</p><footer>${picks.length ? '<button class="chunk" data-other>Who needs me?</button>' : '<a class="chunk" href="#/clock">Clock</a>'}<a class="chunk dim" href="#/team">Team</a></footer>`}</div>`;
   before = { i }; fit(st);
 
   const again = () => scene(view, { deed, jobPic, tickAttrs, spot, fallback }), pick = (n) => { chosen = (n + C.length) % C.length; again(); };
@@ -105,6 +105,8 @@ export const placeUrl = (w) => (PICS && FACE[w] ? art('Place' + FACE[w]) : '');
 const stands = (k) => `<img src="${art('Stand' + k.ci)}" alt="" title="${esc(k.name)}">`;
 
 // Worlds: seven painted gates side by side, with whoever is there standing in front
+// with every job done, the one thing that fills up next
+const soon = () => { const c = S.R.brief.clock, now = Date.now(), v = c && [...c.ready, ...c.next].filter((q) => !/^(event|happy|reset|dry|books)/.test(q.id)).sort((a, b) => a.at - b.at)[0]; return v ? ` ${v.at <= now ? 'Waiting for you' : 'Next to fill up'}: ${esc(v.name)}.` : ''; };
 export function gates(view, WORLDS) {
   const at = {}; for (const k of S.R.characters) if (k.mapId != null) (at[worldOf(k.mapId)] ||= []).push(k);
   view.innerHTML = `<div class="gates"><h1 class="sr">Worlds</h1>${WORLDS.filter(([w]) => w < 8).map(([w, n]) => `<a href="#/world/${w}" aria-label="${esc(`World ${w}, ${n}${at[w] ? `, ${at[w].map((k) => k.name).join(', ')} here` : ''}`)}"><span class="gp" style="background-image:url('${placeUrl(w)}')"></span><span class="gn"><i>${w}</i><b>${esc(n)}</b></span><span class="gs">${(at[w] || []).map(stands).join('')}</span></a>`).join('')}</div>

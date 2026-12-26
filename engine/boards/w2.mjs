@@ -174,6 +174,8 @@ const poChar = (x, c) => {
   const rank = (p) => (p.i === 20 ? 99 : (PO_FIRST.indexOf(p.i) + 1) || 50);
   return { c, b, free: b.length ? Math.max(0, Math.round(poTotal(x) - x.sum(b))) : 0, todo: todo.sort((p, q) => rank(p) - rank(q)), read: b.length > 0 };
 };
+// box points a character could still use
+export const poFree = (x, c) => { const p = poChar(x, c); return p.todo.length ? p.free : 0; };
 
 // orders as saved; fresh = every saved order was filled and the daily refresh has passed since, so new orders wait
 const poOrders = (x) => {
@@ -211,60 +213,73 @@ const ACT = ['Strike', 'Next attack hits harder', 'All later attacks hit harder'
 const KIND = ['Attack', 'Buff', 'Misc'];
 const TASK_LV = { 0: 1, 1: 4, 2: 3, 3: 9, 4: 5, 5: 6, 6: 7, 7: 10, 8: 12, 9: 14, 24: 8, 18: 0 }, TASK_MAP = { 17: 53, 19: 1, 20: 116, 21: 205, 23: 158 };
 const taskQty = (x, i, t) => (t in TASK_LV ? x.num(x.s[`Lv0_${i}`]?.[TASK_LV[t]]) : t in TASK_MAP ? Math.ceil(x.lavaLog(kills(x, i, TASK_MAP[t]))) : null);
-export const weekPows = (x, w) => { const p = x.chars.slice(0, 15).map((c, t) => { const q = taskQty(x, c.i, w.tasks[t]); return q == null ? null : Math.max(0, q / Math.max(1, q + WT[w.tasks[t]][1])); }); return p.length && p.every((v) => v != null) ? p : null; };
+const weekPows = (x, w) => { const p = x.chars.slice(0, 15).map((c, t) => { const q = taskQty(x, c.i, w.tasks[t]); return q == null ? null : Math.max(0, q / Math.max(1, q + WT[w.tasks[t]][1])); }); return p.length && p.every((v) => v != null) ? p : null; };
 const cloud = (x) => (x.num(x.s.WeeklyBoss?.d_1) === -1 ? 1 : 0) + (x.num(x.s.WeeklyBoss?.d_11) === -1 ? 1 : 0);
 // Plays the fight click by click like the game. After each click it keeps the states that are ahead and also those that
 // are set up for one huge hit, because the best routes often do nothing but prepare until the last character.
+// a set of fingerprints in one flat array; a Map of such large numbers hashes them badly
+const bag = (size) => {
+  const t = new Float64Array(size), at = (v) => { let i = (v ^ (v / 4194304)) & (size - 1); while (t[i] !== 0 && t[i] !== v) i = (i + 1) & (size - 1); return i; };
+  return { has: (v) => t[at(v)] === v, add: (v) => { const i = at(v); if (t[i] === v) return false; t[i] = v; return true; }, clear: () => t.fill(0) };
+};
+// the running effects of a fight, one slot per letter of the game's own table
+const SLOT = 'abcdefghijklmnopq';
 export const solve = (x, w, pows, goal, { keep = 2400, route = null } = {}) => {
   const n = (v) => Number(v) || 0, N = pows.length, hp = (s) => w.hp * Math.pow(w.mul, s.skull), cb = cloud(x);
-  const locked = (k, a) => (WA[a][3] === 0 && n(k.f) >= 1) || (WA[a][3] === 1 && n(k.h) >= 1);
-  const qty = (k, a, p) => { const b = Math.pow(p, WA[a][0]) * WA[a][1], t = WA[a][3]; return Math.floor(t === 0 ? (1 + (n(k.a) + n(k.b)) / 100) * (1 + n(k.e) / 100) * Math.pow(2, n(k.j)) * b : t === 1 ? Math.pow(2, Math.min(1, n(k.i))) * b : b); };
+  const locked = (k, a) => (WA[a][3] === 0 && k[5] >= 1) || (WA[a][3] === 1 && k[7] >= 1);
+  const qty = (k, a, p) => { const b = Math.pow(p, WA[a][0]) * WA[a][1], t = WA[a][3]; return Math.floor(t === 0 ? (1 + (k[0] + k[1]) / 100) * (1 + k[4] / 100) * Math.pow(2, k[9]) * b : t === 1 ? Math.pow(2, Math.min(1, k[8])) * b : b); };
   const click = (s, op) => {
-    const k = s.w, a = w.turns[s.turn][op], t = WA[a][3], p = pows[s.turn] ?? 0, deal = (d) => { s.dealt += d; delete k.j; };
-    k.f = Math.max(0, n(k.f) - 1); k.h = Math.max(0, n(k.h) - 1);
+    const k = s.w, a = w.turns[s.turn][op], t = WA[a][3], p = pows[s.turn] ?? 0, deal = (d) => { s.dealt += d; k[9] = 0; };
+    k[5] = Math.max(0, k[5] - 1); k[7] = Math.max(0, k[7] - 1);
     if (t === 0) {
       if (a === 11 && s.skull < 5) s.dealt = 0.7 * hp(s);
-      let d = qty(k, a, p); if (a === 15) d *= n(k.l); if (a === 19 && s.dealt >= 0.5 * hp(s)) d *= 2;
-      deal(d); if (n(k.d) >= 1) deal(n(k.d));
-      if (a === 4) k.d = n(k.d) + d; if (a === 6) k.k = n(k.k) + d; delete k.a;
-    } else if (t === 1 && n(k.k) >= 1) deal(n(k.k));
+      let d = qty(k, a, p); if (a === 15) d *= k[11]; if (a === 19 && s.dealt >= 0.5 * hp(s)) d *= 2;
+      deal(d); if (k[3] >= 1) deal(k[3]);
+      if (a === 4) k[3] = k[3] + d; if (a === 6) k[10] = k[10] + d; k[0] = 0;
+    } else if (t === 1 && k[10] >= 1) deal(k[10]);
     const key = WA[a][2];
     if (a !== 4 && a !== 6) {
-      if (a === 7) k.f = n(k.f) + 1; else if (a === 9) k.f = n(k.f) + 2; else if (a === 10) k.h = n(k.h) + 1; else if (a === 12) k.i = 1;
-      else if (a === 16) k.e = n(k.e) + qty(k, a, p) * n(k.m); else if (key && key !== 'none') k[key] = n(k[key]) + qty(k, a, p);
+      if (a === 7) k[5] = k[5] + 1; else if (a === 9) k[5] = k[5] + 2; else if (a === 10) k[7] = k[7] + 1; else if (a === 12) k[8] = 1;
+      else if (a === 16) k[4] = k[4] + qty(k, a, p) * k[12]; else if (key && key !== 'none') k[SLOT.indexOf(key)] += qty(k, a, p);
     }
     if (a === 14) s.trophies++;
     let rw = '';
-    if (a === 15 && n(k.l) >= 3) { s.turn -= 2; k.l = 0; rw = 'back one'; } else if (a === 16 && n(k.m) >= 3) { s.turn -= 2; k.m = 0; rw = 'back one'; }
-    else if (a === 17 && n(k.n) >= 2) { s.turn = -1; k.n = -100; rw = 'to the first'; } else if (a === 20 && n(k.p) >= 9) { s.turn = -1; k.p = -100; rw = 'to the first'; } else if (a === 21 && n(k.q) >= 9) { s.turn = -1; k.q = -100; rw = 'to the first'; }
-    else if (s.turn === N - 1 && n(k.o) > 0.5) { s.turn -= 1; k.o = n(k.o) - 1; rw = 'acts again'; }
-    if (s.turn >= 0 && !rw) { if (t === 0) { k.l = n(k.l) + 1; k.p = n(k.p) + 1; } else if (t === 1) { k.m = n(k.m) + 1; k.q = n(k.q) + 1; if (a !== 12) k.i = 0; } else k.n = n(k.n) + 1; }
+    if (a === 15 && k[11] >= 3) { s.turn -= 2; k[11] = 0; rw = 'back one'; } else if (a === 16 && k[12] >= 3) { s.turn -= 2; k[12] = 0; rw = 'back one'; }
+    else if (a === 17 && k[13] >= 2) { s.turn = -1; k[13] = -100; rw = 'to the first'; } else if (a === 20 && k[15] >= 9) { s.turn = -1; k[15] = -100; rw = 'to the first'; } else if (a === 21 && k[16] >= 9) { s.turn = -1; k[16] = -100; rw = 'to the first'; }
+    else if (s.turn === N - 1 && k[14] > 0.5) { s.turn -= 1; k[14] = k[14] - 1; rw = 'acts again'; }
+    if (s.turn >= 0 && !rw) { if (t === 0) { k[11] = k[11] + 1; k[15] = k[15] + 1; } else if (t === 1) { k[12] = k[12] + 1; k[16] = k[16] + 1; if (a !== 12) k[8] = 0; } else k[13] = k[13] + 1; }
     s.turn = Math.max(0, s.turn + 1);
     for (let z = 0; z < 5; z++) { if (s.dealt < hp(s) || s.skull >= 5) break; s.dealt -= hp(s); s.skull++; s.trophies += Math.floor(6 + (s.skull + 1) / 3 + cb); if (s.skull === 5) s.dealt = hp(s); }
     return { a, op, rw, skull: s.skull };
   };
-  const prog = (s) => s.skull + (s.skull < 5 ? s.dealt / hp(s) : 1), buff = (s) => Math.min(150, n(s.w.c)) + 2 * Math.min(150, n(s.w.g));
+  const prog = (s) => s.skull + (s.skull < 5 ? s.dealt / hp(s) : 1), buff = (s) => Math.min(150, s.w[2]) + 2 * Math.min(150, s.w[6]);
   const score = goal === 'trophies' ? (s) => s.trophies * 1e4 + prog(s) * 100 + buff(s) / 100 : (s) => prog(s) * 1e6 + buff(s) + 5 * s.trophies;
-  const key = (s) => `${s.turn}|${s.dealt}|${s.skull}|${s.trophies}|${'abcdefghijklmnopq'.split('').map((c) => s.w[c] ?? '').join(',')}`;
-  const ready = (s) => { const k = s.w, m = (1 + (n(k.a) + n(k.b)) / 100) * (1 + n(k.e) / 100) * Math.pow(2, n(k.j) + 0.6 * Math.min(1, n(k.i)) - n(k.f)); return s.skull * 4 + Math.log(1 + s.dealt / w.hp) + 3 * Math.log(m) + Math.log(1 + (n(k.d) + n(k.k)) / w.hp) + 0.4 * n(k.o) + (goal === 'trophies' ? 0.25 * s.trophies : 0); };
-  if (route) { const s = { turn: 0, dealt: 0, skull: 0, trophies: 0, w: {} }; for (const op of route) { while (s.turn < N && w.turns[s.turn].every((q) => locked(s.w, q))) s.turn++; if (s.turn >= N) break; const a = w.turns[s.turn][op]; if (locked(s.w, a)) return null; click(s, op); } return { skull: s.skull, trophies: s.trophies, dealt: s.dealt }; }
-  let front = [{ turn: 0, dealt: 0, skull: 0, trophies: 0, w: {}, trail: null }], best = null; const seen = new Set();
+  // a state's fingerprint: 53 bits over its exact numbers, much cheaper than writing them out as text
+  const nums = new Float64Array(21), bits = new Uint32Array(nums.buffer);
+  const key = (s) => {
+    nums[0] = s.turn; nums[1] = s.dealt; nums[2] = s.skull; nums[3] = s.trophies; for (let i = 0; i < 17; i++) nums[i + 4] = s.w[i];
+    let a = 0x811c9dc5, b = 0x9e3779b9;
+    for (let i = 0; i < 42; i++) { a = Math.imul(a ^ bits[i], 0x01000193); a ^= a >>> 15; b = Math.imul(b ^ bits[i], 0x85ebca6b); b ^= b >>> 13; }
+    return (a >>> 0) * 2097152 + (b >>> 11);
+  };
+  const ready = (s) => { const k = s.w, m = (1 + (k[0] + k[1]) / 100) * (1 + k[4] / 100) * Math.pow(2, k[9] + 0.6 * Math.min(1, k[8]) - k[5]); return s.skull * 4 + Math.log(1 + s.dealt / w.hp) + 3 * Math.log(m) + Math.log(1 + (k[3] + k[10]) / w.hp) + 0.4 * k[14] + (goal === 'trophies' ? 0.25 * s.trophies : 0); };
+  if (route) { const s = { turn: 0, dealt: 0, skull: 0, trophies: 0, w: Array(17).fill(0) }; for (const op of route) { while (s.turn < N && w.turns[s.turn].every((q) => locked(s.w, q))) s.turn++; if (s.turn >= N) break; const a = w.turns[s.turn][op]; if (locked(s.w, a)) return null; click(s, op); } return { skull: s.skull, trophies: s.trophies, dealt: s.dealt }; }
+  let front = [{ turn: 0, dealt: 0, skull: 0, trophies: 0, w: Array(17).fill(0), trail: null }], best = null; const seen = bag(1 << 19), fresh = bag(1 << 15);
   for (let lvl = 0; front.length && lvl < 60; lvl++) {
-    const nx = new Map();
+    let l = []; fresh.clear();
     for (const st of front) for (let op = 0; op < 3; op++) {
       const a = w.turns[st.turn][op]; if (a === undefined || locked(st.w, a)) continue;
-      const s = { ...st, w: { ...st.w } }, r = click(s, op); s.trail = { r: { ...r, turn: st.turn }, prev: st.trail };
+      const s = { turn: st.turn, dealt: st.dealt, skull: st.skull, trophies: st.trophies, w: st.w.slice(), trail: null, id: 0 }, r = click(s, op); s.trail = { r: { ...r, turn: st.turn }, prev: st.trail };
       while (s.turn < N && w.turns[s.turn].every((q) => locked(s.w, q))) s.turn++;
-      if (s.turn >= N) { if (!best || score(s) > score(best)) best = s; } else { const id = key(s); if (!nx.has(id) && !seen.has(id)) nx.set(id, s); }
+      if (s.turn >= N) { if (!best || score(s) > score(best)) best = s; } else { const id = s.id = key(s); if (!seen.has(id) && fresh.add(id)) l.push(s); }
     }
-    let l = [...nx.values()];
     if (l.length > keep) { const top = (f, m) => l.map((s) => [f(s), s]).sort((p, q) => q[0] - p[0]).slice(0, m).map((v) => v[1]); l = [...new Set([...top(score, keep >> 2), ...top(ready, keep - (keep >> 2))])]; }
     front = l;
-    for (const s of front) seen.add(key(s));
+    for (const s of front) seen.add(s.id);
   }
   if (!best) return null;
   const steps = []; for (let l = best.trail; l; l = l.prev) steps.unshift(l.r);
-  return { skull: best.skull, trophies: best.trophies, exp: Math.min(150, n(best.w.c)), steps };
+  return { skull: best.skull, trophies: best.trophies, exp: Math.min(150, best.w[2]), steps };
 };
 
 // the same week, levels and buffs always give the same route
@@ -714,7 +729,7 @@ export default [
         { type: 'steps', title: 'Do now on the islands', note: 'Raft at Deepwater Docks.', items: [
           has('_') && td > 0 ? { title: 'Collect garbage on Trash Island', text: `${pl(td, 'day')} stored. Then spend it in the shop below.`, state: 'ready', when: 'weekly' } : null,
           has('b') && mobs > 0 ? { title: `Clear ${mobs} crystal mobs on Crystal Island`, text: 'They drop time candy. Bring a strong active character.', state: days >= 10 ? 'ready' : 'open', when: 'weekly' } : null,
-          has('d') && tri ? { title: `Shimmer trial: ${tri}`, text: claimed ? 'Already claimed.' : 'Equip one character for this stat only and enter the trial.', state: claimed ? 'done' : 'ready', when: 'weekly' } : null,
+          has('d') && tri ? { title: claimed ? `Shimmer trial: ${tri}` : `Enter the Shimmer trial: ${tri}`, text: claimed ? 'Already claimed.' : 'Equip one character for this stat only and enter the trial.', state: claimed ? 'done' : 'ready', when: 'weekly' } : null,
           has('a') ? { title: 'Rando Island: weekly event and bottles', text: `Loot level ${x.num(x.o[166])} next ${Math.round(10 * Math.pow(1.5, x.num(x.o[166])))} bottles, double boss level ${x.num(x.o[167])} next ${Math.round(6 * Math.pow(1.4, x.num(x.o[167])))}. Looty talent book 200 if you lack it.`, state: bot >= Math.round(6 * Math.pow(1.4, x.num(x.o[167]))) ? 'ready' : 'open', when: 'weekly' } : null,
           has('e') && fr ? { title: 'Bank Nothing hours on Fractal Island', text: `${x.fmt(hrs)} hours. Next reward at ${x.fmt(fr[0])}: ${fr[1]}.`, state: 'open', when: 'overnight' } : null,
         ].filter(Boolean) },

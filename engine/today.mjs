@@ -1,7 +1,7 @@
 // Today: the best use of the time you have, not a number of jobs. The goal comes first, because its gain is worked out in
 // days. Then one job per reason, so a short day is not only chores, and then whatever gives the most until the time is full.
 export const DAYS = [30, 60, 90, 120], DAY = 90;
-const SLOTS = { paid: 1, focus: 1, daily: 1 };
+const SLOTS = { way: 1, paid: 1, focus: 1, daily: 1 };
 const round = (d) => (d >= 10 ? Math.round(d) : +d.toFixed(1));
 const days = (d) => (d < 1 ? 'under a day' : `${round(d)} day${round(d) === 1 ? '' : 's'}`);
 
@@ -21,12 +21,13 @@ export function goalJobs(goal, name) {
 
 export function slotOf(v, focus) {
   if (v.kind === 'goal' || v.id.startsWith('goal:')) return 'goal';
+  if (v.kind === 'way') return 'way';
   if ((v.kind === 'ready' && v.when !== 'daily') || (v.kind === 'quest' && v.minutes <= 2) || v.when === 'now') return 'paid';
   if (focus.has(v.id.split(':')[0])) return 'focus';
   return v.when === 'daily' ? 'daily' : 'other';
 }
 // why a job is on today's list; the page prints it once, above the jobs that share it
-const REASON = { goal: () => 'For your goal', paid: () => 'Paid for already, just take it', focus: (v, f) => `Your focus: ${f}`, daily: () => 'Before the daily reset', other: () => 'Worth doing next' };
+const REASON = { goal: () => 'For your goal', way: () => 'Your way forward', paid: () => 'Paid for already, just take it', focus: (v, f) => `Your focus: ${f}`, daily: () => 'Before the daily reset', other: () => 'Worth doing next' };
 
 export function today({ flow, goal, focus = [], done = [], hiding = {}, aside = () => false, budget = DAY, name = (i) => `Character ${i + 1}` }) {
   const names = new Map(focus.map((f) => [f.id, f.name.replace(/ \(.*/, '')])), used = {}, seen = new Set(), picks = [];
@@ -38,7 +39,7 @@ export function today({ flow, goal, focus = [], done = [], hiding = {}, aside = 
   const take = (v) => { if (seen.has(v.id) || (long(v) > left && (picks.length || past.length))) return; seen.add(v.id); left -= long(v); picks.push({ ...v, group: REASON[v.slot](v, names.get(v.id.split(':')[0])) }); };
   goalJobs(goal, name).filter((v) => !hiding[v.id] && !aside(v)).forEach(take);
   const lead = picks.length;
-  for (const k of ['focus', 'paid', 'daily']) all.filter((v) => v.slot === k).slice(0, Math.max(0, SLOTS[k] - (used[k] || 0))).forEach(take);
+  for (const k of ['way', 'focus', 'paid', 'daily']) all.filter((v) => v.slot === k).slice(0, Math.max(0, SLOTS[k] - (used[k] || 0))).forEach(take);
   for (const v of all) take(v);
   picks.push(...picks.splice(lead).sort((a, b) => b.value - a.value || a.id.localeCompare(b.id)));
   return { picks, budget, done: past.length, minutes: picks.reduce((t, v) => t + (v.minutes || 5), 0), rest: all.filter((v) => !seen.has(v.id)).length };

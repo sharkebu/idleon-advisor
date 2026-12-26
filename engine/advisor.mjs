@@ -33,7 +33,7 @@ const ticked = (user, id, kind, now) => tickEnd(tickOf(user, id), kind) > now;
 const hidden = (user, id, kind, now) => ticked(user, id, kind, now) || [id, TWIN_OF[id]].some((k) => k && user.skip[k]?.until > now);
 
 export function advise({ rep, raw, sums, C, books, user, now }) {
-  const { ladders, actions, tome, time, days } = rep, s = raw.now.s;
+  const { ladders, actions, tome, time, days } = rep, s = raw.now.s, far = raw.now.far ?? 7;
   const x = context(s, C, raw.now.tome, raw.now.ladders, now);
   const live = Object.fromEntries(books.map((b) => [b.id, liveSteps(b, x)])), book = Object.fromEntries(books.map((b) => [b.id, b]));
   const reach = ladders.filter((l) => l.open !== false), med = median((reach.length ? reach : ladders).map((l) => l.stage));
@@ -119,9 +119,9 @@ export function advise({ rep, raw, sums, C, books, user, now }) {
   return {
     focus, wins: wins.slice(0, WIN_KEEP),
     brief: {
-      headline: headline(chosen, med), verdict: verdict({ rep, tome, chosen, med, ladders, sums, now }),
+      far, headline: headline(chosen, med, far), verdict: verdict({ far, rep, tome, chosen, med, ladders, sums, now }),
       stage: STAGES[med], focus: focusOut, session: { minutes: user.minutes, total: session.reduce((t, v) => t + v.minutes, 0), items: session, later, done: doneToday, spent },
-      overnight: overnight(s, C, rep),
+      overnight: far < 6 ? null : overnight(s, C, rep), // a hundred million kills of one monster is a goal for later
       afk: spread(focusOut.map((f) => f.steps.filter((st) => st.when === 'overnight' && !st.done).map((st) => ({ ...st, system: f.name })))).slice(0, 6), changes: changes(rep, raw), points: cheapPoints(rep), wins: wins.slice(0, 8),
       ignore: reach.filter((l) => l.done || l.stage >= med + 2).map((l) => ({ id: l.id, name: l.name, done: l.done })), ageHours: (now - time) / H,
       steps: live, set: Object.entries(user.skip).filter(([, v]) => v.until > now).map(([id, v]) => ({ id, title: v.title || id.replace('focus:', ''), until: v.until })),
@@ -140,16 +140,19 @@ function focusReason(l, g, { lev, eff }, med) {
   const a = g >= 1 ? `${plural(g, 'stage')} behind your typical ${STAGES[med]}` : `level with the rest, but worth pushing`;
   return `${a}, ${lev >= 4 ? 'with a big account-wide payoff' : lev === 3 ? 'with a solid payoff' : 'with a small payoff'} for ${eff <= 2 ? 'little effort' : eff === 3 ? 'moderate effort' : 'a long effort'}.`;
 }
-function headline(chosen, med) {
+function headline(chosen, med, far = 7) {
+  if (far < 6) return `Open the next map${chosen.length ? `, and raise ${join(chosen.map((l) => l.name.replace(/ \(.*/, '')))} on the way` : ''}.`;
   if (!chosen.length) return 'Every tracked system is finished.';
   const behind = chosen.filter((l) => l.stage < med);
   return behind.length ? `Work on ${join(chosen.map((l) => l.name))}.` : `Nothing is badly behind. Push ${join(chosen.map((l) => l.name))}.`;
 }
-function verdict({ rep, tome, ladders, med, sums, now }) {
+function verdict({ far = 7, rep, tome, ladders, med, sums, now }) {
   const out = [], behind = ladders.filter((l) => l.open !== false && !l.done && l.stage <= med - 2).length;
-  out.push(`Your typical system is at ${STAGES[med]}.${behind ? ` ${plural(behind, 'system')} ${behind === 1 ? 'sits' : 'sit'} two or more stages lower, and that is where effort pays most.` : ' Nothing sits two stages lower, so the account is balanced.'}`);
+  if (far < 6) out.push(`You are in World ${far}. Every new world opens systems that help all your characters, so the road ahead comes first and the old worlds get a little of your time each day.`);
+  else out.push(`Your typical system is at ${STAGES[med]}.${behind ? ` ${plural(behind, 'system')} ${behind === 1 ? 'sits' : 'sit'} two or more stages lower, and that is where effort pays most.` : ' Nothing sits two stages lower, so the account is balanced.'}`);
   const base = [...sums].reverse().find((v) => rep.time - v.time > 6.5 * D) || (sums.length > 1 ? sums[0] : null);
   const rate = base && rep.time - base.time >= 2 * D ? (tome.total - base.total) / ((rep.time - base.time) / D) : 0;
+  if (far < 4) return out; // the Tome stands in World 4
   const pos = tome.rank ? `You are in the Top ${tome.rank} bracket with ${tome.total.toLocaleString('en-US')} Tome points` : `You have ${tome.total.toLocaleString('en-US')} Tome points`;
   out.push(`${pos}${tome.next ? `, ${tome.next.need.toLocaleString('en-US')} short of Top ${tome.next.label}` : ''}.${rate > 0 ? ` At your recent ${Math.round(rate)} points a day${tome.next ? ` that is about ${plural(Math.ceil(tome.next.need / rate), 'day')} away` : ''}.` : ''}`);
   if (tome.rank && rep.cutTime && rep.time - rep.cutTime > 14 * D) out.push(`Those cutoffs are from ${new Date(rep.cutTime).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' })}. Paste a fresh IdleonToolbox export on the Saves page to refresh them.`);

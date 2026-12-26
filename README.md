@@ -23,8 +23,9 @@ each one is kept, so the app can show what moved and how fast.
 | Page | What it answers |
 |---|---|
 | Flow | The jobs worth most in the time you have today, led by your goal. The full route waits below |
+| Clock | What is ready to collect, what fills up next and when, and one round through all worlds with everything you can do right now |
 | Goal | Pick a World 7 map: when it opens and what brings the date closer |
-| Worlds | One page per system (101 in all): what to do next there, the collection as tiles, recipes, map spots, how it works |
+| Worlds | One page per system (111 in all): what to do next there, the collection as tiles, recipes, map spots, how it works |
 | Wiki | Items, monsters, maps, talents, quests and 30 more kinds, read from the game files |
 | World map | All seven world maps: what is where, who stands where, and the way to your goal |
 | Calculators | Your own Drop Rate and Class EXP with what raises them and by how much, the best Jelly Operator layout for your slots, the best cog board swap by swap, the best Research shape layout, drop chance, craft planner, any bonus by level |
@@ -48,8 +49,11 @@ anything in your game. After a game update some numbers can lag behind until the
 
 ## Credits and licence
 
-GPL-3.0 (see `LICENSE`). Game data comes from [IdleonToolbox](https://github.com/Morta1/IdleonToolbox) (GPL-3.0), and the
-guides and wiki pages each system page lists. Details in [THIRD-PARTY.md](THIRD-PARTY.md).
+GPL-3.0 (see `LICENSE`). The routes, the advice and the pages are this project's own work. The tiers were inspired by
+[IdleOn AutoReview](https://github.com/TwoSpookyBoos/IdleOnAutoReviewBot) by TwoSpookyBoos and contributors, and many of the target levels
+start from its tables. Game data comes from the game itself and from [IdleonToolbox](https://github.com/Morta1/IdleonToolbox) by Morta1
+(GPL-3.0). The community wiki and guides fill in the rest, and each system page lists the guides it used. Details in
+[THIRD-PARTY.md](THIRD-PARTY.md).
 
 ## For developers
 

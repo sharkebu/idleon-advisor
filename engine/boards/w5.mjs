@@ -71,6 +71,8 @@ const hunts = (x) => ISL.map(([n, , , a0, cnt], i) => {
   const arts = Array.from({ length: i === 14 && !jade(x, 34) ? 1 : cnt }, (_, k) => a0 + k), t = isleOpen(x, i) ? arts.filter((a) => grade(x, a) < 7 && tierOpen(x, grade(x, a) + 1)) : [];
   return { i, n, arts, t, score: t.reduce((s, a) => s + 1 / artOdds(x, i, grade(x, a) + 1, a), 0), at: boats(x).filter((b) => x.num(b[1], -1) === i && x.num(b[2]) !== 1).length };
 });
+// the island where one more chest is most likely to lift an artifact, and the one most boats sail now
+export const bestIsle = (x) => { const hs = hunts(x), top = hs.filter((h) => h.score > 0).sort((a, b) => b.score - a.score)[0], cur = hs.filter((h) => h.at).sort((a, b) => b.at - a.at)[0]; return top ? { name: top.n, i: top.i, targets: top.t.length, here: cur?.i === top.i, from: cur?.n || '', times: cur?.score > 0 ? top.score / cur.score : 0 } : null; };
 const boatCost = (b, k, lv) => {
   const t = k === 0 ? (b < 4 ? 0 : Math.min(30, 1 + 2 * (b - 4))) : b < 2 ? b : b < 5 ? 1 + 2 * (b - 2) : Math.min(30, 2 * (b - 4));
   const c = t === 0 ? (5 + 4 * lv) * Math.pow(1.17 - (0.12 * lv) / (lv + 200), lv) : t % 2 ? (5 + 2 * lv) * Math.pow(1.15 - (0.1 * lv) / (lv + 200), lv) : (2 + lv) * Math.pow(1.12 - (0.07 * lv) / (lv + 200), lv);
@@ -188,7 +190,7 @@ const divinity = {
     const gs = granted(x), ls = links(x), pts = x.num(D[24]), of = offers(x), purse = divHeld(x), lv = GOD.map((_, i) => x.num(D[28 + i])), mx = Math.max(100 + 2 * x.num(x.o[428]), ...lv), blocks = [], steps = [];
     const all = new Set(gs.map((q) => q[0])), doot = all.has(-1), isDup = ([g], k) => gs.some((q, j) => j !== k && q[0] === g && (/Gem|Research/.test(q[1]) ? !/Gem|Research/.test(gs[k][1]) : j < k && !/Gem|Research/.test(gs[k][1])));
     const want = [3, 2, 5].filter((g) => !all.has(g) && u > g), wasteLink = (g) => !doot && all.has(g) && !SOLO.includes(g);
-    gs.filter(isDup).forEach(([g, w]) => { const pick = (/Coral/.test(w) ? [5, 3, 2] : [3, 2, 5]).find((q) => want.includes(q)), src = (gs.find((q) => q[0] === g && /Gem|Research/.test(q[1])) || gs.find((q) => q[0] === g && q[1] !== w))[1]; if (pick != null) want.splice(want.indexOf(pick), 1); steps.push({ title: `${w} repeats ${GOD[g]}`, state: 'ready', minutes: 2, text: `${GOD[g]} already comes from the ${src}. ${pick != null ? `Give this slot ${GOD[pick]} (${GOD_USE[pick]}).` : 'Pick a god nobody has.'}${pick != null && ls.filter((l) => l.g === pick).length ? ` Then ${many(ls.filter((l) => l.g === pick).length, 'character')} linked to ${GOD[pick]} can take another god.` : ''} ${/Pocket/.test(w) ? 'Set it at Cosmo in The Hole; a pocket that was never set also reads as Snehebatu.' : 'Set it at the Coral Kid in Balloon Bay (W7).'}` }); });
+    gs.filter(isDup).forEach(([g, w]) => { const pick = (/Coral/.test(w) ? [5, 3, 2] : [3, 2, 5]).find((q) => want.includes(q)), src = (gs.find((q) => q[0] === g && /Gem|Research/.test(q[1])) || gs.find((q) => q[0] === g && q[1] !== w))[1]; if (pick != null) want.splice(want.indexOf(pick), 1); steps.push({ title: `Change ${w}: it repeats ${GOD[g]}`, state: 'ready', minutes: 2, text: `${GOD[g]} already comes from the ${src}. ${pick != null ? `Give this slot ${GOD[pick]} (${GOD_USE[pick]}).` : 'Pick a god nobody has.'}${pick != null && ls.filter((l) => l.g === pick).length ? ` Then ${many(ls.filter((l) => l.g === pick).length, 'character')} linked to ${GOD[pick]} can take another god.` : ''} ${/Pocket/.test(w) ? 'Set it at Cosmo in The Hole; a pocket that was never set also reads as Snehebatu.' : 'Set it at the Coral Kid in Balloon Bay (W7).'}` }); });
     for (const [g, why] of [[6, '2x Divinity points and EXP for all'], [8, 'the daily bubble levels']]) {
       const on = ls.filter((l) => l.g === g);
       if (u > g && !on.length) steps.push({ title: `Link one character to ${GOD[g]}`, state: 'ready', minutes: 2, text: `Nobody holds it directly, so you miss ${why}. An Elemental Sorcerer is the usual holder.` });
@@ -259,7 +261,7 @@ const gaming = {
     if (imp[5].lv > 0) steps.push(log >= 8e4 ? { title: 'Play the Log Minigame', state: 'ready', minutes: 5, text: 'The Bog Log was ready in this save.' } : { title: 'Log Minigame', state: 'open', text: `Ready about ${hrs(8e4 - log)} after this save.` });
     const dig = x.num(P[26]?.[1]), sq = x.num(P[27]?.[1]);
     if (imp[1].lv > 0 && dig > 3600) steps.push({ title: 'Click the Shovel and the Squirrel', state: 'ready', minutes: 1, text: `${many(Math.floor((dig / 3600) ** 0.44), 'nugget')} and ${many(Math.floor(((sq * (1 + imp[2].lv / 100)) / 3600) ** 0.85), 'acorn')} waited in this save. Best nugget ${x.fmt(G[8])}: that number multiplies bits.` });
-    if (imp[7].lv > 0) steps.push(s.lv >= s.max ? { title: s.max < 50 ? 'Snail is at its cap' : 'Snail is finished', state: s.max < 50 ? 'next' : 'done', text: s.max < 50 ? 'Buy Snail Genesis, Snail Omega and Snail Zenith to raise it.' : 'Nothing left.' } : { title: `Snail LV ${s.lv} of ${s.max}`, state: x.num(G[13]) >= 1 ? 'ready' : 'open', text: `Success ${pc(100 * s.up)}, reset ${pc(100 * s.rs)} with ${s.en} encouragement. ${s.up < 0.8 ? 'Put mail in encouragement first.' : 'Good odds, level it.'} Mail held: ${Math.floor(x.num(G[13]))}.` });
+    if (imp[7].lv > 0) steps.push(s.lv >= s.max ? { title: s.max < 50 ? 'Snail is at its cap' : 'Snail is finished', state: s.max < 50 ? 'next' : 'done', text: s.max < 50 ? 'Buy Snail Genesis, Snail Omega and Snail Zenith to raise it.' : 'Nothing left.' } : { title: x.num(G[13]) < 1 ? `Snail LV ${s.lv} of ${s.max}` : s.up < 0.8 ? 'Send the Snail encouragement mail' : 'Level the Snail', state: x.num(G[13]) >= 1 ? 'ready' : 'open', text: `LV ${s.lv} of ${s.max}. Success ${pc(100 * s.up)}, reset ${pc(100 * s.rs)} with ${s.en} encouragement. ${s.up < 0.8 ? 'Put mail in encouragement first.' : 'Good odds, level it.'} Mail held: ${Math.floor(x.num(G[13]))}.` });
     if (!rat) steps.push({ title: 'Buy Rat King of Olde on the Research grid', state: 'next', text: `It opens the King Rat import and his 100 crowns. Crowns found so far: ${cr.length}.` });
     else if (imp[8].lv <= 0) steps.push({ title: 'Buy the King Rat import', state: bits >= imp[8].cost ? 'ready' : 'next', text: `It costs ${x.fmt(imp[8].cost)} bits in the Import Shop.` });
     else {
@@ -308,7 +310,7 @@ const palette = {
     if (!Array.isArray(x.s.Spelunk?.[9])) return locked('Enable Palette in the Gaming garden', 'It sits in the Gaming menu. Colours appear here once the save has them.');
     const p = pal(x), blocks = [], eq = p.filter((q) => q.on), easy = p.filter((q) => q.can && !q.dead).sort((a, b) => a.odds - b.odds), steps = [], tree = p[3];
     const bar = easy[Math.max(1, eq.length - 1)]?.odds || 1, slow = eq.filter((q) => q.dead || (q.odds > 4 * bar && q.i !== 3));
-    if (x.num(x.o[411]) <= 0) steps.push({ title: 'Palette mode is off', state: 'ready', text: 'Turn on Enable Palette, or no colour can level.' });
+    if (x.num(x.o[411]) <= 0) steps.push({ title: 'Turn on palette mode', state: 'ready', text: 'It is off. Press Enable Palette, or no colour can level.' });
     if (slow.length) steps.push({ title: `Swap out ${slow.map((q) => q.n).join(', ')}`, state: 'ready', minutes: 1, text: `Base odds there: ${slow.map((q) => `1 in ${x.fmt(q.odds)}`).join(', ')}. Easier right now: ${easy.filter((q) => !q.on).slice(0, 4).map((q) => `${q.n} (1 in ${x.fmt(q.odds)})`).join(', ')}.` });
     else if (eq.length) steps.push({ title: 'Equipped colours are a fair pick', state: 'done', text: eq.map((q) => `${q.n} LV ${q.lv}, 1 in ${x.fmt(q.odds)}`).join('. ') + '.' });
     else steps.push({ title: 'Put colours in your palette slots', state: 'ready', text: `Easiest: ${easy.slice(0, 3).map((q) => q.n).join(', ')}.` });
@@ -340,7 +342,7 @@ export const villReq = (lv, i) => (i === 0 ? (lv === 1 ? 5 : 10 * (-1.5 + (10 + 
 const study = (x, i) => hole(x, 26, i) * STUDY[i][2];
 const jarB = (x, i) => hole(x, 24, i) * COLL[i][1];
 const LAYER = [[0, 1, 1, 'Mining'], [1, 7, 6, 'Catching'], [2, 11, 3, 'Choppin'], [3, 16, 4, 'Fishing']];
-const layers = (x) => LAYER.map(([t, cv, skill, act]) => {
+export const layers = (x) => LAYER.map(([t, cv, skill, act]) => {
   const lv = Math.max(0, hole(x, 11, 2 * t + 1)), sc = t === 3 ? 100 : 1, cutp = jarB(x, 5) + study(x, 1) * hole(x, 11, 1) + study(x, 7) * hole(x, 11, 3) + study(x, 11) * hole(x, 11, 5) + study(x, 16) * hole(x, 11, 7);
   return { t, cv, skill, act, name: CAV[cv], lv, have: hole(x, 11, 2 * t), req: (sc * 200 * 2.2 ** (1 + lv)) / (1 + cutp / 100), eff: 5000 * sc * 1.8 ** (1 + lv), open: cave(x, cv) };
 });
@@ -350,14 +352,14 @@ const monB = (x, t, i) => { const fm = 1 + x.num(x.s.Holes?.[31]?.[t]?.[13]) / 1
 const monMulti = (x, t) => Math.max(1, (1 + monB(x, t, 9) / 100 + (25 * hole(x, 4, 0)) / 100) * (1 + x.num(x.s.Holes?.[31]?.[t]?.[13]) / 100));
 // Legend Talent "Best Story Ever Told" (Spelunk[18][27], 50 per level): x reward multi and that many extra linear hours
 const story = (x) => Math.round(50 * Math.max(0, x.num(x.s.Spelunk?.[18]?.[27])));
-const mons = (x) => [['Bravery', 3], ['Justice', 9], ['Wisdom', 12]].map(([n, cv], t) => {
+export const mons = (x) => [['Bravery', 3], ['Justice', 9], ['Wisdom', 12]].map(([n, cv], t) => {
   const lt = story(x), sec = hole(x, 11, 11 + t), lin = 86400 * (2 + 2 * (hole(x, 13, 70) ? 1 : 0) + 2 * (hole(x, 13, 96) ? 1 : 0) + 10 * bit(x, 31) + (t === 1 && hole(x, 26, 9) >= 1 ? 14 : 0)) + 3600 * lt;
   const op = hole(x, 7, cv), oc = Math.min(0.5, 0.5 ** op * (1 + monB(x, t, 5) / 100) * (t === 1 ? 1 + (hole(x, 26, 9) >= 1 ? 50 + hole(x, 26, 9) * STUDY[9][2] : 0) / 100 : 1));
   return { t, n, cv, sec, lin, lt, full: sec >= lin, multi: (Math.min(sec, lin) / 72e3 + ((1 + Math.max(0, sec - lin) / 72e3) ** 0.3 - 1)) * (1 + lt / 100), hours: hole(x, 14, 2 * t), op, oc, open: cave(x, cv) };
 });
 const wellOpal = (n) => (n === 1 ? 6 : n === 2 ? 60 : (1 + 3 * n + n * n) * Math.pow(3.5 + n / 10, n));
 const denNeed = (x) => { const n = hole(x, 7, 2); return 12 * (150 + (30 + n) * n) * 1.5 ** n; };
-const grotto = (x) => { const n = hole(x, 11, 26); return { n, k: hole(x, 11, 27), need: 5e3 * 3.4 ** n, hp: 1e11 * 7.5 ** n }; };
+export const grotto = (x) => { const n = hole(x, 11, 26); return { n, k: hole(x, 11, 27), need: 5e3 * 3.4 ** n, hp: 1e11 * 7.5 ** n }; };
 const temple = (x) => { const il = hole(x, 11, 57), am = hole(x, 11, 59), t = hole(x, 11, 56), layer = hole(x, 11, 55), sp = Math.max(5, t / 4); return { il, am, t, layer, sp, ci: 3 * 1.075 ** il + il, ca: 10 * 1.1 ** am + 2 * am, ch: Math.min(1, 0.05 * (1 + il / 10) * 0.7 ** layer * Math.log2(sp)) }; };
 const fountOpal = (x) => { const n = hole(x, 7, 15), type = Math.min(8, Math.floor(n / 5)); return { cost: 100 * (1 + n) ** 1.5 * 4.8 ** n, type, have: held(x, 30 + type) }; };
 const GRUN = ['King', 'Horsey', 'Bishop', 'Queen', 'Castle', 'Noob'];
@@ -368,10 +370,12 @@ const gambit = (x) => {
 };
 const jarList = (x) => x.list(x.s.Jars);
 const left = (x) => Math.max(0, 6 - x.num(x.o[318]));
+const grownVill = (x) => VILL.map((v, i) => i).filter((i) => hole(x, 1, i) > 0 && hole(x, 2, i) >= villReq(hole(x, 1, i), i));
 // things to do in the caverns today, most valuable first: [cavern, title, text]
 const todo = (x) => {
   const r = [], add = (c, t, d) => cave(x, c) && r.push([c, t, d]);
-  VILL.forEach(([n, role], i) => { const lv = hole(x, 1, i); if (lv > 0 && hole(x, 2, i) >= villReq(lv, i)) r.push([0, `Level up ${n}`, `The ${role} has enough EXP at the camp.`]); });
+  const grown = grownVill(x).map((i) => VILL[i][0]);
+  if (grown.length) r.push([-1, grown.length === 1 ? `Level up ${grown[0]}` : `Level up ${grown.length} villagers`, `${grown.join(', ')}: enough EXP at the camp. Click them in the village.`]);
   const full = layers(x).filter((l) => l.open && l.have >= l.req);
   if (full.length && left(x)) add(full[0].cv, `Break ${full.map((l) => l.name).join(', ')}`, `The bar is full. ${left(x)} of 6 shared breaks left in this save.`);
   if (gambit(x).ready) add(13, 'Use the daily Gambit attempt', 'It was unused in this save. Replay your shortest run.');
@@ -386,7 +390,7 @@ const todo = (x) => {
   const t = temple(x); if (t.t >= t.ci) add(14, 'Buy Illuminate in The Temple', `${x.fmt(t.t)} torches, it costs ${x.fmt(t.ci)}.`); else if (t.t >= 20) add(14, 'Search for the Centurion', `${pc(100 * t.ch)} chance, costs ${x.fmt(t.sp)} of ${x.fmt(t.t)} torches.`);
   const fo = fountOpal(x); if (fo.have >= fo.cost) add(15, 'Buy the Fountain opal', `It costs ${x.fmt(fo.cost)} ${RES[30 + fo.type]}.`);
   mons(x).filter((m) => m.open && m.full).forEach((m) => add(m.cv, `Play the Monument of ${m.n}`, `Its reward multiplier is ${m.multi.toFixed(1)}x or more and has left its fast phase (${hrs(m.lin)}).`));
-  const sl = hole(x, 11, 22); if (sl >= 1000) add(5, 'Strum The Harp', `${x.fmt(sl)}% power stored.`);
+  const sl = hole(x, 11, 22); if (sl >= 1000) add(5, 'Strum The Harp', `${Math.round(sl)}% power stored.`);
   const req = schems(x).filter((q) => q.state === 'ready');
   if (req.length) r.push([1, `Build ${many(req.length, 'schematic')} at Kaipu`, req.slice(0, 5).map((q) => q.n).join(', ') + '.']);
   if (sel === 3) add(4, 'The Bell is charging Renew', 'Switch it to Ring or Ping unless you want a reset.');
@@ -441,8 +445,8 @@ const caverns = {
     if (!inHole(x)) return holeLocked();
     const blocks = [], t = todo(x), n = Math.min(18, hole(x, 1, 0)), low = VILL.map((_, i) => hole(x, 3, i)).filter((_, i) => hole(x, 1, i) > 0);
     blocks.push({ type: 'stats', items: [{ label: 'Caverns open', value: `${n} / 18`, tone: 'gold' }, { label: 'Opals found in caverns', value: x.sum(x.s.Holes?.[7]) }, { label: 'Opals invested', value: x.sum(x.s.Holes?.[3]) }, { label: 'Villager levels', value: x.sum(x.list(x.s.Holes?.[1]).slice(0, 5)) }, { label: 'Layers broken', value: x.sum(layers(x).map((l) => l.lv)), sub: `${left(x)} of 6 breaks left` }, { label: 'Lowest villager opals', value: low.length ? Math.min(...low) : 0, sub: low.length && Math.min(...low) % 5 ? `${5 - (Math.min(...low) % 5)} more for Equal Spread` : 'on a step of 5' }] });
-    blocks.push(t.length ? { type: 'tiles', title: 'Ready now', size: 'l', items: t.slice(0, 12).map(([c, name, note]) => ({ name, icon: CAV_ICON[c], state: 'ready', note: `${CAV[c]}: ${note}` })) } : { type: 'tips', items: [{ title: 'Nothing is waiting', text: 'Park skillers in the layer caverns and others at a monument.' }] });
-    if (t.length) blocks.push({ type: 'steps', title: 'The round, in order', items: t.slice(0, 12).map(([c, title, text]) => ({ title, text: `${CAV[c]}. ${text}`, state: 'ready' })) });
+    blocks.push(t.length ? { type: 'tiles', title: 'Ready now', size: 'l', items: t.slice(0, 12).map(([c, name, note]) => ({ name, icon: CAV_ICON[c] || 'EquipmentStatues29', state: 'ready', note: `${CAV[c] || 'Village'}: ${note}` })) } : { type: 'tips', items: [{ title: 'Nothing is waiting', text: 'Park skillers in the layer caverns and others at a monument.' }] });
+    if (t.length) blocks.push({ type: 'steps', title: 'The round, in order', items: t.slice(0, 12).map(([c, title, text]) => ({ title, text: `${CAV[c] || 'Village'}. ${text}`, state: 'ready' })) });
     blocks.push({ type: 'tiles', title: 'All caverns', note: 'Badge is opals found there. The bar is the way to the next opal or action.', size: 'l', items: CAV.map((name, i) => {
       if (i >= n) return { name: `${i + 1}. ${name}`, icon: CAV_ICON[i], state: i === n ? 'next' : 'locked', ...(i === n ? { cur: Math.min(hole(x, 2, 0), villReq(n, 0)), goal: villReq(n, 0) } : { bottom: `EXP ${i + 1}`.replace('EXP', 'LV') }), note: `${CAV_HOW[i]} Opens at Explorer LV ${i + 1}.` };
       const s = inst(x, i);
@@ -485,7 +489,7 @@ const village = {
     const blocks = [], s = schems(x), ready = s.filter((q) => q.state === 'ready'), near = s.filter((q) => q.state === 'next').sort((a, b) => b.have / b.cost - a.have / a.cost), steps = [];
     const miss = VILL.findIndex((_, i) => hole(x, 1, i) < 1);
     if (miss > 0) steps.push({ title: `Rescue ${VILL[miss][0]}, the ${VILL[miss][1]}`, state: 'ready', text: `${VILL[miss][0]} ${VILL[miss][2]}. Click the villager there.` });
-    VILL.forEach(([n], i) => { const lv = hole(x, 1, i); if (lv > 0 && hole(x, 2, i) >= villReq(lv, i)) steps.push({ title: `Level up ${n}`, state: 'ready', text: `${x.fmt(hole(x, 2, i))} of ${x.fmt(villReq(lv, i))} EXP.` }); });
+    const up = grownVill(x); if (up.length) steps.push({ title: up.length === 1 ? `Level up ${VILL[up[0]][0]}` : `Level up ${up.length} villagers`, state: 'ready', text: `${up.map((i) => `${VILL[i][0]}: ${x.fmt(hole(x, 2, i))} of ${x.fmt(villReq(hole(x, 1, i), i))} EXP`).join(', ')}.` });
     if (ready.length) steps.push({ title: `Build ${ready.slice(0, 4).map((q) => q.n).join(', ')}`, state: 'ready', text: 'You hold enough of the resource.' });
     else if (near.length) steps.push({ title: `Save for ${near[0].n}`, state: 'next', text: `${x.fmt(near[0].have)} of ${x.fmt(near[0].cost)} ${RES[near[0].res]}, from ${resFrom(near[0].res)}. ${near[0].d}.` });
     const hidden = s.find((q) => !q.seen);
@@ -620,7 +624,7 @@ const jars = {
     const cost = 50 * (1 + types) ** 1.5 * 4.8 ** types;
     if (types < 9) steps.push({ title: `Unlock the ${JAR[types + 1]} Jar`, state: held(x, 20 + types) >= cost ? 'ready' : 'next', text: `${x.fmt(held(x, 20 + types))} of ${x.fmt(cost)} ${RES[20 + types]}s.` });
     steps.push({ title: `Make ${JAR[RUPIE_FROM[lo][0]]} Jars for ${RES[20 + lo]}s`, state: 'next', text: `It is your smallest rupie pile (${x.fmt(held(x, 20 + lo))}). Producing now: ${made.map((m) => JAR[m]).join(', ')}.` });
-    if (n < 40) steps.push({ title: `Keep one slot on Ornate Jars: ${n} of 40 collectibles`, state: made.includes(2) ? 'done' : 'ready', text: `${hole(x, 13, 75) ? 'Both pages are open.' : 'Build Advanced Collection at Kaipu for the second page.'} Chance per single jar is at least ${pc(100 * pNew)}.` });
+    if (n < 40) steps.push({ title: 'Keep one slot on Ornate Jars', state: made.includes(2) ? 'done' : 'ready', text: `${n} of 40 collectibles found. ${hole(x, 13, 75) ? 'Both pages are open.' : 'Build Advanced Collection at Kaipu for the second page.'} Chance per single jar is at least ${pc(100 * pNew)}.` });
     if (hole(x, 26, 10) >= 1 || hole(x, 11, 62) > 0) { const k = hole(x, 11, 62); if (k >= 0 && COLL[k]) steps.push({ title: `Picked collectible: ${COLL[k][0]}`, state: 'open', text: `LV ${hole(x, 24, k)}. Change it in the collection with a double click.` }); }
     blocks.push({ type: 'stats', items: [{ label: 'Collectibles', value: `${n} / 40`, tone: 'gold' }, { label: 'Enchant levels', value: ench }, { label: 'Jars on the shelf', value: `${js.length} / 120`, tone: js.length >= 120 ? 'warn' : '' }, { label: 'New collectible', value: pc(100 * pNew), sub: 'per single Ornate Jar, at least' }, { label: 'Enchant', value: pc(100 * pEn), sub: 'per single Enchanted Jar, at least' }, { label: 'Opal', value: pc(100 * Math.min(1, pOp)), sub: 'per single Tall Jar, at least' }] });
     blocks.push({ type: 'steps', title: 'What to do here now', items: steps });

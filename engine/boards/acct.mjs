@@ -1,6 +1,10 @@
 // Account-wide boards: dungeons, achievements, gem shop, cards, slab, greenstacks, tasks, characters, companions, quests, guild.
 // The tables below are game data, never player data.
+import { farOf } from '../early.mjs';
+
 // [name, what to do ({ = the number, } = the option for the rank), options, rank goals], eight per world
+// the tournament screen exists in this save, so its shop does too
+const mart = (x) => x.num(x.o[496]) >= 1 || x.num(x.o[498]) > 0;
 const TASKS = [
   [["Faceless Deathmachine","Defeat a total of { monsters. Thats { }, all thanks to you!","broken homes|more widows|sad children|grieving families|life insurance claims|extra gravestones|bitter memories|steps to extinction|lives cut short|loot rolls",[2000,10000,20000,100000,500000,2000000,6000000,12000000,25000000,50000000]],
     ["Just One More Before Bed","Level up { times. This is shared between all characters, as is every other task!","",[30,70,150,300,600,1200,2500,8000,15000,25000]],
@@ -163,10 +167,11 @@ const FLURBO_ICON = ['ClassIcons43', 'TalentPoint1', 'XP', 'XPskill', 'Cash', 'C
 const DSTAT_ICON = ['FoodHealth1', 'FoodPotMana1', 'EquipmentPunching1', 'EquipmentSword1', 'CardsA3', 'FoodPotGr1', 'EquipmentShirts1', 'LootDice'];
 const RARITY = { Common: 'ObolBronze0', Uncommon: 'ObolSilver0', Rare: 'ObolGold0', Epic: 'ObolPlatinum0', Legendary: 'ObolPink0' };
 // Happy Hours repeat every week, counted from Thursday 00:00 UTC. The list holds the second each one ends.
-const happy = (x) => {
+export const happyTimes = (x) => {
   const hh = x.list(x.s.servervars?.HappyHours).map((v) => x.num(v)).filter((v) => v > 0), t = Math.floor(x.s.time / 1000), wk = 604800, base = Math.floor(t / wk) * wk;
-  return [0, 1].flatMap((k) => hh.map((h) => base + k * wk + h - 3600)).filter((v) => v > t).map((v) => new Date(v * 1000).toLocaleString('en-GB', { weekday: 'short', hour: '2-digit', minute: '2-digit' }));
+  return [0, 1].flatMap((k) => hh.map((h) => base + k * wk + h - 3600)).filter((v) => v > t).sort((a, b) => a - b).map((v) => v * 1000);
 };
+const happy = (x) => happyTimes(x).map((v) => new Date(v).toLocaleString('en-GB', { weekday: 'short', hour: '2-digit', minute: '2-digit' }));
 
 // ---- gem shop: copies wanted by the end of each tier (IdleOn AutoReview tiers)
 const GTIER = {
@@ -443,10 +448,10 @@ export default [
         const how = ACH[a.n], own = ACH_OWN[a.n], now = ACH_NOW[a.n]?.(x) || (!own && a.q > 2.5 ? [a.cur, a.q] : null), can = own ? x.own(own[0]).total >= own[1] : now ? now[0] >= now[1] : false;
         return { ...a, how, now, can };
       }), good = open.filter((a) => lasting(a.r)), score = (a) => (a.can ? 3 : 0) + (QUICK.test(a.n) ? 1.5 : 0) + (a.now ? pct(...a.now) : 0);
-      const row = (a) => ({ title: `${a.n}: ${short(a.r, a.n)}`, text: `${a.how ? a.how[0] : a.d}${a.now ? ` Now ${x.fmt(a.now[0])} of ${x.fmt(a.now[1])}.` : ''}${a.can && ACH_OWN[a.n] ? ' You own enough.' : ''}`, state: a.can ? 'ready' : score(a) >= 0.8 ? 'next' : 'open', items: ACH_ITEMS[a.n]?.(x) || a.how?.[2] || [] });
+      const row = (a) => ({ title: a.can ? `Finish the achievement ${a.n}` : `${a.n}: ${short(a.r, a.n)}`, text: `${a.can ? `Reward: ${dot(short(a.r, a.n))} ` : ''}${a.how ? a.how[0] : a.d}${a.now ? ` Now ${x.fmt(a.now[0])} of ${x.fmt(a.now[1])}.` : ''}${a.can && ACH_OWN[a.n] ? ' You own enough.' : ''}`, state: a.can ? 'ready' : score(a) >= 0.8 ? 'next' : 'open', items: ACH_ITEMS[a.n]?.(x) || a.how?.[2] || [] });
       const first = [...good].sort((a, b) => score(b) - score(a)).slice(0, 9);
       return { blocks: [
-        { type: 'steps', title: 'Start here', note: 'Ready, quick or close, with a permanent reward.', items: first.map((a) => ({ ...row(a), title: `W${a.w} ${row(a).title}` })) },
+        { type: 'steps', title: 'Start here', note: 'Ready, quick or close, with a permanent reward.', items: first.map((a) => ({ ...row(a), title: a.can ? `${row(a).title} (W${a.w})` : `W${a.w} ${row(a).title}` })) },
         { type: 'tiles', title: 'Counters in the save', size: 'm', items: open.filter((a) => a.now).sort((a, b) => pct(...b.now) - pct(...a.now)).map((a) => ({ icon: a.how?.[1] || WT[a.w - 1], name: a.n, top: 'W' + a.w, bottom: `${Math.floor(pct(...a.now) * 100)}%`, cur: Math.min(...a.now), goal: a.now[1], state: a.can ? 'ready' : lasting(a.r) ? 'next' : 'open', note: `${x.fmt(a.now[0])} of ${x.fmt(a.now[1])}. ${a.r}` })) },
         { type: 'bars', title: 'By world', items: WN.map((n, i) => { const l = all.filter((a) => a.w === i + 1), d = l.filter((a) => a.cur === -1).length; return { label: n, icon: WT[i], cur: d, goal: l.length, state: d === l.length ? 'done' : 'open', note: `${l.filter((a) => a.cur !== -1 && lasting(a.r)).length} open with a permanent reward` }; }) },
         ...[6, 5, 4, 3, 2, 1].map((w) => ({ type: 'steps', title: `World ${w}: ${WN[w - 1]}`, items: good.filter((a) => a.w === w && !first.includes(a)).map(row) })),
@@ -479,7 +484,7 @@ export default [
         { type: 'stats', items: [{ label: 'Gems', value: x.fmt(g), icon: 'PremiumGem', id: 'item:PremiumGem', tone: 'gold' }, { label: 'Boss keys', value: x.fmt(x.sum(keys)), icon: 'Key1', id: 'item:Key1', sub: bossGem ? 'bosses drop gems' : 'buy the W2 boss gem merit' }, ...['S', 'A', 'B'].map((t) => { const l = all.filter((r) => r.t === t); return { label: `Tier ${t}`, value: `${l.filter((r) => r.done).length}/${l.length}` }; })] },
         { type: 'steps', title: 'Buy in this order', note: 'Community tiers, S then A then B.', items: todo.slice(0, 6).map((r, k) => ({ title: `${r.label}, ${x.fmt(r.cost)} gems`, text: `${r.info[1]}. Copy ${r.have + 1} of ${r.want} for tier ${r.t}. Gem Shop shelf: ${r.info[2]}.${r.cost > g ? ` ${x.fmt(r.cost - g)} gems short.` : ''}`, state: r.cost <= g ? 'ready' : k ? 'open' : 'next' })) },
         ...['S', 'A', 'B', 'C', 'D'].map((t) => ({ type: 'tiles', title: `Tier ${t}`, size: 'm', note: t === 'S' ? 'Top: price of your next copy. Bottom: copies you own of what the tier asks.' : '', items: all.filter((r) => r.t === t).map(tile) })),
-        { type: 'steps', title: 'Earn gems', items: [{ title: 'Spend boss keys on world bosses', text: `${['Amarok', 'Efaunt', 'Chizoar', 'Troll', 'Kattlekruk'].map((n, i) => `${n} ${x.fmt(keys[i] || 0)}`).join(', ')} keys. ${bossGem ? 'Your W2 merit lets them drop gems.' : 'Buy the W2 merit "World bosses can now drop gems" first.'} Each key opens that world boss room.`, state: x.sum(keys) > 0 && bossGem ? 'ready' : 'open', minutes: 10, items: ['Key1', 'Key5'] }, { title: 'Pet Mart free gems', text: 'Grand Tournament screen, Pet Mart, Free Gems. Once a day, 1 to 150 gems.', state: 'ready', minutes: 1 }, { title: 'Open achievements and quests', text: 'Both boards list the ones that still pay gems.', state: 'open' }] },
+        { type: 'steps', title: 'Earn gems', items: [{ title: 'Spend boss keys on world bosses', text: `${['Amarok', 'Efaunt', 'Chizoar', 'Troll', 'Kattlekruk'].map((n, i) => (keys[i] > 0 ? `${n} ${x.fmt(keys[i])}` : '')).filter(Boolean).join(', ') || 'No'} keys. ${bossGem ? 'Your W2 merit lets them drop gems.' : 'Buy the W2 merit "World bosses can now drop gems" first.'} Each key opens that world boss room.`, state: x.sum(keys) > 0 && bossGem ? 'ready' : 'open', minutes: 10, items: ['Key1', 'Key5'] }, { title: 'Claim the free gems at the Pet Mart', text: 'Grand Tournament screen, Pet Mart, Free Gems. Once a day, 1 to 150 gems.', state: mart(x) ? 'ready' : 'open', when: 'daily', minutes: 1 }, { title: 'Open achievements and quests', text: 'Both boards list the ones that still pay gems.', state: 'open' }] },
       ] };
     },
     sources: ['https://www.digitaltq.com/wiki/idleon/the-grand-tournament-pet-mart', 'https://github.com/TwoSpookyBoos/IdleOnAutoReviewBot'],
@@ -643,7 +648,7 @@ export default [
       const daily = [0, 1, 2, 3].map((w) => { const [d, g] = String(DAILY[w].split('|')[x.num(x.s.TaskZZ5?.[w])] || '').split('~'), cur = x.num(x.s.TaskZZ0?.[w]?.[8]), goal = x.num(g, 1), done = x.num(x.s.TaskZZ1?.[w]?.[8]) >= 1; return { w, d, cur, goal, done }; }).filter((v) => v.d);
       return { blocks: [
         { type: 'stats', items: [{ label: 'Merit buys open', value: buy.length, tone: buy.length ? 'good' : '', icon: 'TalentBook1' }, ...pts.map((p, i) => ({ label: `W${i + 1} points`, value: p, sub: mer.some((m) => m.w === i && m.lv < m.max) ? '' : 'shop maxed', tone: buy.some((m) => m.w === i) ? 'gold' : '' })).filter((s) => s.value > 0 && !s.sub), { label: 'Ranks to claim', value: open.filter((t) => t.p >= 1).length, tone: open.some((t) => t.p >= 1) ? 'good' : '' }, { label: 'Task ranks', value: `${x.sum(allTasks(x).map((t) => t.lv))}/${x.sum(allTasks(x).map((t) => t.max))}` }].slice(0, 6) },
-        { type: 'steps', title: 'Next merit points', note: 'Only worlds whose merit shop still has something to buy.', items: open.filter((t) => mer.some((m) => m.w === t.w && m.lv < m.max)).slice(0, 5).map((t) => ({ title: `W${t.w + 1} ${t.n}: ${x.fmt(Math.floor(t.cur))} of ${goalTxt(x, t.goal)}`, text: `${dot(cut(t.d, 150))} Pays ${t.merit} W${t.w + 1} merit${t.merit > 1 ? 's' : ''}, claimed on the World ${t.w + 1} tab of the Tasks window.`, state: t.p >= 1 ? 'ready' : t.p >= 0.7 ? 'next' : 'open' })) },
+        { type: 'steps', title: 'Next merit points', note: 'Only worlds whose merit shop still has something to buy.', items: open.filter((t) => t.w < farOf(x) && mer.some((m) => m.w === t.w && m.lv < m.max)).slice(0, 5).map((t) => ({ title: t.p >= 1 ? `Claim the W${t.w + 1} task ${t.n}` : `W${t.w + 1} ${t.n}: ${x.fmt(Math.floor(t.cur))} of ${goalTxt(x, t.goal)}`, text: `${t.p >= 1 ? `Done: ${x.fmt(Math.floor(t.cur))} of ${goalTxt(x, t.goal)}. ` : ''}${dot(cut(t.d, 150))} Pays ${t.merit} W${t.w + 1} merit${t.merit > 1 ? 's' : ''}, claimed on the World ${t.w + 1} tab of the Tasks window.`, state: t.p >= 1 ? 'ready' : t.p >= 0.7 ? 'next' : 'open' })) },
         { type: 'tiles', title: 'Buy now', note: 'Tasks window, Merit Shop of that world.', size: 'm', items: buy.map((m) => ({ ...tl(m), name: `W${m.w + 1} ${tl(m).name}` })) },
         { type: 'bars', title: 'Closest ranks', items: open.slice(0, 12).map(bar) },
         { type: 'bars', title: x.resetPassed ? 'Daily tasks: the day reset since this save, new ones wait' : 'Daily tasks', note: 'Worlds 1 to 4 have one each day. The W1 and W2 ones also fill guild goals.', items: x.resetPassed ? [] : daily.map((v) => ({ label: `W${v.w + 1} daily`, icon: TICON[v.w]?.[7] || '', cur: Math.min(v.cur, v.goal), goal: v.goal, state: v.done ? 'done' : v.cur >= v.goal ? 'ready' : 'next', note: `${v.done ? 'Claimed. ' : v.cur >= v.goal ? 'Done, claim it. ' : ''}${v.d}` })) },
@@ -715,7 +720,7 @@ export default [
       const big = (c) => /\dx |x$|Multi|Drop Rate|Class EXP|Talent|Divinities|Spelunk|Research|Masterclass|Legend/i.test(c.e);
       const mob = (c) => x.C.companions[c.i]?.raw || COMP[c.i];
       const tile = (c, state) => ({ id: x.w.node('monster:' + mob(c)) ? 'monster:' + mob(c) : undefined, icon: x.w.node('monster:' + mob(c))?.i || 'PetEgg', name: c.n, state, note: c.e });
-      const free = { type: 'steps', title: 'Free, every week and day', items: [{ title: 'Free pull of the week', text: 'World 1, the Doggy, Companion Park.', state: 'ready', minutes: 1 }, { title: 'Free gems of the day', text: 'Grand Tournament screen, Pet Mart, Free Gems.', state: 'ready', minutes: 1 }] };
+      const free = { type: 'steps', title: 'Free, every week and day', items: [{ title: 'Take the free companion pull', text: 'World 1, the Doggy, Companion Park.', state: 'ready', minutes: 1 }, { title: 'Claim the free gems at the Pet Mart', text: 'Grand Tournament screen, Pet Mart, Free Gems. Once a day.', state: mart(x) ? 'ready' : 'open', when: 'daily', minutes: 1 }] };
       const wish = { type: 'tiles', title: 'Multipliers you do not own', note: 'Hover for the bonus. Worth a Pet Token or watching the Pet Mart for.', size: 'm', items: all.filter((c) => !own.has(c.i) && big(c)).slice(0, 80).map((c) => tile(c, 'open')) };
       if (!own.size) return { blocks: [{ type: 'tips', items: [{ title: 'Companions are not in this save', text: 'Open Companion Park (World 1, the Doggy) to see what you own.' }] }, free, wish] };
       return { blocks: [
@@ -750,7 +755,7 @@ export default [
       const firsts = rows.filter((q) => !q.done && !q.passed && q.gives.length).map((q) => ({ ...q, b: best(q) })).sort((a, b) => (b.going.length > 0) - (a.going.length > 0) || worth(b) - b.b.a - (worth(a) - a.b.a));
       const going = rows.filter((q) => q.going.length && q.done && q.gives.length).sort((a, b) => worth(b) - worth(a));
       const prog = (q, i) => { const v = x.list(x.s[`QuestStatus_${i}`]?.[q.key]).map((t) => x.num(t)).filter((t) => t > 0); return v.length ? ` Counter: ${v.map((t) => x.fmt(t)).join(', ')}.` : ''; };
-      const step = (q) => { const i = q.going[0] ?? q.b?.i ?? 0, a = ahead(rows, q, i); return { title: `${q.n}: ${gets(x, q)}`, text: `${q.npcName}, ${q.place} (W${q.w}).${q.d.trim() ? ' ' + dot(cut(q.d, 160)) : ''} ${q.going.length ? `On it: ${q.going.map(who).join(', ')}.${prog(q, i)}` : a ? `${who(i)} is closest, ${a} quest${a > 1 ? 's' : ''} first.` : `${who(i)} can take it next.`}`, state: q.going.length ? 'ready' : a ? 'open' : 'next', items: [...q.needs, ...q.gives].map((n) => n.id.slice(5)).filter((r) => r !== 'COIN').slice(0, 4) }; };
+      const step = (q) => { const i = q.going[0] ?? q.b?.i ?? 0, a = ahead(rows, q, i); const full = q.going.length > 0 && q.needs.length > 0 && q.needs.every((n) => held(x, n.id.slice(5)) >= n.qty); return { title: full ? `Hand in ${q.n} to ${q.npcName}` : `${q.n}: ${gets(x, q)}`, text: `${full ? `Pays ${gets(x, q)}. ` : ''}${q.npcName}, ${q.place} (W${q.w}).${q.d.trim() ? ' ' + dot(cut(q.d, 160)) : ''} ${q.going.length ? `On it: ${q.going.map(who).join(', ')}.${prog(q, i)}` : a ? `${who(i)} is closest, ${a} quest${a > 1 ? 's' : ''} first.` : `${who(i)} can take it next.`}`, state: q.going.length ? (full ? 'ready' : 'next') : a ? 'open' : 'next', items: [...q.needs, ...q.gives].map((n) => n.id.slice(5)).filter((r) => r !== 'COIN').slice(0, 4) }; };
       const turn = [...firsts.filter((q) => q.b.a <= 1), ...going].filter((q) => q.needs.length).slice(0, 12);
       const spots = [...firsts, ...going].filter((q, k, l) => l.findIndex((r) => r.npc === q.npc) === k).slice(0, 14);
       const rep = x.chars.map((c) => ({ c, l: rows.filter((q) => q.st[c.i] !== 1 && q.done > 0 && q.gives.some((g) => /^item:(TalentBook1|InvBag)/.test(g.id))).map((q) => ({ q, a: ahead(rows, q, c.i) })).sort((a, b) => a.a - b.a) })).filter((v) => v.l.length);

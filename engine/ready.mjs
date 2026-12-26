@@ -7,6 +7,9 @@ import { holdersOf, node, WORLD } from './world.mjs';
 import { refinery } from './boards/w3.mjs';
 import { mealName, mealDiscount, plateCost, unlockedMeals } from './boards/w4.mjs';
 import { villReq, VILL } from './boards/w5.mjs';
+import { EARLY, farOf } from './early.mjs';
+import { loose } from './loose.mjs';
+import { bagJob } from './boards/bags.mjs';
 import { men, menRank, missions, boostCost, unlockCost, rankFor, BOOST, UNLOCK, spreePlan } from './boards/w7b.mjs';
 
 const plural = (n, w) => `${n} ${w}${n === 1 ? '' : 's'}`;
@@ -82,7 +85,8 @@ export function skulls(x) {
 const holding = (x, raws, used) => raws.filter((r) => !used.has(r)).map((r) => ({ raw: r, h: holdersOf(x.s, r)[0] })).filter((v) => v.h).map((v) => ({ ...v, name: x.item(v.raw), line: `${x.item(v.raw)}: ${v.h.i < 0 ? 'in storage' : `${v.h.who}, ${v.h.where}`}` }));
 export const vine = (x) => (Array.isArray(x.s.Spelunk?.[54]) ? { on: x.s.Spelunk[54], golden: 1 + num(x.o[669]) + eventShop(x, 69), nextLv: 1000 + 500 * num(x.o[669]), missing: holding(x, x.C.capes || [], new Set(x.s.Spelunk[54])) } : null);
 export const rack = (x) => (Array.isArray(x.s.Spelunk?.[46]) ? { on: x.s.Spelunk[46], missing: holding(x, x.C.hats || [], new Set(x.s.Spelunk[46])) } : null);
-const far = (x, m) => x.chars.some((c) => { const r = list(list(x.s[`KLA_${c.i}`])[m]); return r.length > 0; });
+// has the account been in the world of this map? Kill counters exist for every map, so they prove nothing
+const far = (x, m) => farOf(x) >= Math.floor(m / 50) + 1;
 
 export const RULES = [
   (x, now) => { const g = gifts(x, now); return g && (g.waiting || g.unopened) && { id: 'gift', w: 0, when: 'daily', title: g.unopened && !g.waiting ? `Open ${plural(g.unopened, 'gift')}` : 'Claim your Daily Gift', sub: `Streak ${g.streak}`, why: g.unopened ? `${plural(g.unopened, 'gift')} waiting to be opened.` : g.toDouble === 1 ? 'Today is a double gift day.' : `A double gift comes every third day in a row, the next one in ${plural(g.toDouble, 'day')}.`, icon: 'DG_Gift0', minutes: 1, value: 100 }; },
@@ -122,7 +126,7 @@ export const RULES = [
   (x) => { const left = 100 - num(x.o[100]); return Array.isArray(x.s.Territory) && num(x.o[85]) > 0 && (left > 0 || x.resetPassed) && { id: 'spice', w: 4, when: 'daily', title: 'Claim your spices', why: `Up to 100 spice claims a day at the territories. ${x.resetPassed ? 'A new day has started since your save.' : `${left} left today.`}`, icon: 'CookingSpice0', board: 'cooking', minutes: 2, value: 62 }; },
   (x) => {
     const lv = list(x.s.Holes?.[1]), exp = list(x.s.Holes?.[2]), l = VILL.slice(0, 5).map((v, i) => ({ n: v[0], job: v[1], i, lv: num(lv[i]) })).filter((v) => v.lv > 0 && num(exp[v.i]) >= villReq(v.lv, v.i));
-    return l.length > 0 && { id: 'villager', w: 5, when: 'now', title: `Level up ${l.map((v) => v.n).join(' and ')}`, why: 'The EXP bar of this villager is full. Click it in the Caverns village: leveling opens caverns, schematics or majiks.', list: l.map((v) => `${v.n}, ${v.job}: LV ${v.lv} to ${v.lv + 1}`), icon: 'EquipmentStatues29', board: 'cavern-village', minutes: 1, value: 95 };
+    return l.length > 0 && { id: 'villager', w: 5, when: 'now', title: `Level up ${l.length > 2 ? plural(l.length, 'villager') : l.map((v) => v.n).join(' and ')}`, why: `${l.length > 1 ? 'Their EXP bars are' : 'The EXP bar of this villager is'} full. Click them in the Caverns village: leveling opens caverns, schematics or majiks.`, list: l.map((v) => `${v.n}, ${v.job}: LV ${v.lv} to ${v.lv + 1}`), icon: 'EquipmentStatues29', board: 'cavern-village', minutes: 1, value: 95 };
   },
   (x) => {
     if (!menRank(x)) return null;
@@ -140,11 +144,17 @@ export const RULES = [
   (x) => { const p = spreePlan(x); return p.list.length > 0 && { id: 'spree', w: 8, when: 'daily', title: `Buy ${plural(p.used, 'master class level')} at 80% off`, why: `Daily Shopping Spree: the first ${p.all} levels a day in Grimoire, Tesseract, Compass and the Royal Armory cost a fifth. ${x.resetPassed ? 'A new day has started since your save.' : `${p.left} left today.`}`, list: p.list.map((q) => `${q.tree}: ${q.name} ${q.from} to ${q.to}`), icon: 'TalentBook1', board: p.list[0].page, minutes: 3, value: 84 }; },
   (x) => { const n = num(x.o[154]); return n > 0 && { id: 'gilded', w: 1, when: 'now', title: `Use ${plural(n, 'Gilded Stamp')}`, why: 'A Gilded Stamp cuts the material cost of one stamp max level by 95%. Spend it on the dearest one you can carry.', icon: 'StampA25', board: 'stamps', minutes: 3, value: 88 }; },
   (x) => { const d = num(x.o[171]); return d >= 12 && { id: 'crystalisle', w: 2, when: 'now', title: 'Visit Crystal Island', why: `${d} of 14 days are stored. Days past 14 are lost.`, icon: 'PremiumGem', minutes: 3, value: 80 }; },
-  (x) => { const n = x.chars.length, tot = sum(x.chars.map((c) => c.lv(0))), req = { 5: 300, 6: 500, 7: 750, 8: 1100, 9: 1500, 10: 5000 }[n]; return req && tot >= req && { id: 'newchar', w: 0, when: 'once', title: 'Create a new character', why: `Your class levels add up to ${tot}, and character ${n + 1} opens at ${req}.`, icon: 'ClassIcons1', minutes: 20, value: 97 }; },
+  (x) => { const b = bagJob(x); return b && { id: 'bags', w: 0, when: 'now', title: `Use ${b.n === 1 ? 'a bigger bag' : `${b.n} bigger bags`}`, sub: plural(b.who, 'character'), why: 'A full slot stops collecting while you are away. You can make these bags now, or hold them already.', list: b.list, icon: b.icon, board: 'bags', minutes: Math.min(10, 2 + b.n), value: 90 }; },
+  (x) => {
+    const l = loose(x).filter((c) => c.list.length); if (!l.length) return null;
+    const n = sum(l.map((c) => c.list.length)), one = l.length === 1;
+    return { id: 'loose', w: 0, when: 'now', title: n === 1 ? l[0].list[0].text : one ? `Finish setting up ${l[0].name}` : `Finish setting up ${l.length} characters`, sub: n === 1 ? l[0].name : plural(n, 'small thing'), why: 'Points nobody spent and slots nobody filled. A minute each, and they help from then on.', list: l.flatMap((c) => c.list.map((v) => `${c.name}: ${v.text}`)), icon: 'SmithingHammerChisel', who: one ? l[0].i : null, minutes: Math.min(15, 1 + n), value: 89 };
+  },
 ];
 
 export function ready(x, now) {
-  return RULES.map((r) => { try { return r(x, now); } catch { return null; } }).filter(Boolean)
-    .map((v) => ({ kind: 'ready', who: null, board: null, sub: '', list: [], ...v, id: `ready:${v.id}` }))
+  const run = (l, kind) => l.map((r) => { try { return r(x, now); } catch { return null; } }).filter(Boolean).map((v) => ({ kind, ...v }));
+  return [...run(EARLY, 'way'), ...run(RULES, 'ready')]
+    .map((v) => ({ who: null, board: null, sub: '', list: [], ...v, id: `ready:${v.id}` }))
     .filter((v) => !/NaN|undefined|Infinity|\[object/.test([v.title, v.sub, v.why, ...v.list].join(' ')));
 }
