@@ -1,8 +1,8 @@
 // The seven world maps, as the game draws them, with your characters, jobs, goal and every system pinned where it stands.
-import { $, S, esc, fmt, glyph, pic, face, api, WEB } from './core.js';
+import { $, S, esc, fmt, glyph, pic, face, api, WEB, ART } from './core.js';
 
 const PICS = !WEB || !!globalThis.ADVISOR_ICONS, NAMES = ['', 'Blunder Hills', 'Yum-Yum Desert', 'Frostbite Tundra', 'Hyperion Nebula', "Smolderin' Plateau", 'Spirited Valley', 'Shimmerfin Deep'];
-const url = (w) => `${WEB ? '' : '/'}icons/UImap${w}.png`, W = 811, H = 433;
+const url = (w) => `${ART}UImap${w}.png`, W = 811, H = 433;
 const M = (v) => (v >= 1e12 ? fmt(v) : v >= 1e9 ? `${+(v / 1e9).toFixed(1)}B` : v >= 1e6 ? `${+(v / 1e6).toFixed(1)}M` : v >= 1e4 ? `${Math.round(v / 1e3)}K` : fmt(Math.round(v)));
 const nm = (i) => esc(S.R?.characters?.[i]?.name || `Character ${i + 1}`);
 

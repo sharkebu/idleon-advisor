@@ -1,5 +1,5 @@
 // The calculators that start from your own account: where a stat comes from and what raises it, and the best Jelly layout.
-import { $, S, esc, fmt, glyph, pic, face } from './core.js';
+import { $, S, esc, fmt, glyph, pic, face, ART } from './core.js';
 import { G, ME, img, view, saved, keep, search, picker, who, rack } from './library.js';
 import { dropList, killsFor } from './calc.js';
 import * as K from './cogs.js';
@@ -169,7 +169,7 @@ export function shapesPage() {
     const squares = pick.squares.filter(can), want = { exp: pick.exp, squares }, any = want.exp || squares.length, l = mode === 'now' ? now : any ? R.plan(d, want) : [], on = R.owners(d, l), goal = new Set([...(pick.exp ? R.EXP.filter(can) : []), ...squares]);
     $('.picks').innerHTML = `<button data-exp aria-pressed="${!!pick.exp}">Research EXP</button>${groups.map(([n, g], k) => `<button data-k="${k}" aria-pressed="${g.filter(can).every((i) => pick.squares.includes(i))}">${n}</button>`).join('')}`;
     view().querySelectorAll('[data-g]').forEach((v) => v.setAttribute('aria-selected', v.dataset.g === mode));
-    const cells = Object.entries(d.sq).map(([i, q]) => { const x = 15 + 30 * (i % 20), y = 24 + 30 * Math.floor(i / 20); return `<g class="gs ${q.lv > 0 ? '' : 'zero'} ${goal.has(+i) ? 'want' : ''} ${can(+i) ? 'can' : ''}" data-q="${i}" data-tip="${esc(`${q.at} ${q.n}, level ${q.lv}/${q.max}. ${q.lv > 0 ? text(+i, on[i] || 0) : ''}${on[i] ? ` Boosted by ${on[i]}%.` : ''}`)}"><rect x="${x + 1}" y="${y + 1}" width="28" height="28" rx="2"/><image href="${globalThis.ADVISOR_WEB ? '' : '/'}icons/${esc(q.icon)}.png" x="${x + 6}" y="${y + 3}" width="18" height="18"/><text x="${x + 15}" y="${y + 27}">${q.lv}/${q.max}</text></g>`; }).join('');
+    const cells = Object.entries(d.sq).map(([i, q]) => { const x = 15 + 30 * (i % 20), y = 24 + 30 * Math.floor(i / 20); return `<g class="gs ${q.lv > 0 ? '' : 'zero'} ${goal.has(+i) ? 'want' : ''} ${can(+i) ? 'can' : ''}" data-q="${i}" data-tip="${esc(`${q.at} ${q.n}, level ${q.lv}/${q.max}. ${q.lv > 0 ? text(+i, on[i] || 0) : ''}${on[i] ? ` Boosted by ${on[i]}%.` : ''}`)}"><rect x="${x + 1}" y="${y + 1}" width="28" height="28" rx="2"/><image href="${ART}${esc(q.icon)}.png" x="${x + 6}" y="${y + 3}" width="18" height="18"/><text x="${x + 15}" y="${y + 27}">${q.lv}/${q.max}</text></g>`; }).join('');
     const poly = l.map((p) => { const o = R.outline(p.s, p.x, p.y, p.r); return `<polygon points="${o.map((q) => q.join()).join(' ')}" style="--h:${HUE[p.s]}"/>`; }).join('');
     const e0 = R.expRate(d, was), e1 = R.expRate(d, on), gain = e1 / e0 - 1, list = (p) => { const mine = R.covers(p.s, p.x, p.y, p.r).filter((i) => can(i) && on[i] === R.SHAPES[p.s].pct); return mine.sort((a, b) => goal.has(b) - goal.has(a)); }, same = l.length && l.every((p) => now[p.s].x === p.x && now[p.s].y === p.y);
     const changed = [...goal].filter((i) => (on[i] || 0) !== (was[i] || 0)).sort((a, b) => (on[b] || 0) - (on[a] || 0));

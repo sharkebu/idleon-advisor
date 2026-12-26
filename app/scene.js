@@ -1,8 +1,8 @@
 // Home: a stage. One of your characters fills the screen in the place they are at, the rest of the team waits below,
 // and there is one thing you could do next. No list, no clock, no count.
-import { $, S, esc, glyph, pic, WEB, PICS } from './core.js';
+import { $, S, esc, glyph, pic, ART, PICS } from './core.js';
 
-const art = (n) => `${WEB ? '' : '/'}icons/${n}.png`, calm = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
+const art = (n) => `${ART}${n}.png`, calm = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
 // painted places of each world, in the order you walk through them, with what drifts through the air there
 const PLACES = { 1: [[6, 'leaf'], [5, 'leaf'], [37, 'dust'], [10, 'leaf']], 2: [[13, 'dust'], [9, 'dust'], [14, 'dust'], [15, 'dust']], 3: [[16, 'snow'], [17, 'snow'], [18, 'snow'], [19, 'snow']], 4: [[8, 'star'], [21, 'star'], [22, 'star']], 5: [[24, 'ember'], [40, 'star'], [25, 'ember']], 6: [[27, 'leaf'], [28, 'leaf'], [31, 'dust'], [29, 'leaf']], 7: [[32, 'bubble'], [33, 'bubble'], [33, 'bubble'], [35, 'dust']] };
 const LAST = { 1: 37, 2: 74, 3: 122, 4: 165, 5: 217, 6: 266, 7: 326 };
