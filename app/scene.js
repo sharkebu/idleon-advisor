@@ -48,8 +48,8 @@ export async function scene(view, { deed, jobPic, tickAttrs, spot, fallback }) {
   $('.words', st).className = `words quest ${swap || first ? 'new1' : 'same1'}`;
   const words = $('.words', st); for (const k of ['id', 'title', 'kind', 'minutes', 'system']) delete words.dataset[k];
   if (v) { const t = document.createElement('template'); t.innerHTML = `<i ${tickAttrs(v)}></i>`; Object.assign(words.dataset, t.content.firstChild.dataset); }
-  words.innerHTML = `<h1 aria-label="${esc(c.name)}">${[...c.name].map((l, n) => `<span aria-hidden="true" style="--n:${n}">${esc(l)}</span>`).join('')}</h1>
-    <p class="cls"><b>Lv ${c.level}</b>${c.gained ? `<em>+${c.gained}</em>` : ''}<span>${esc(c.cls)}</span></p><p class="at1">${esc(anyone || (doing && w !== here ? `Now at ${doing}` : doing))}</p>
+  words.innerHTML = `<h1 aria-label="${esc(c.name)}">${[...c.name].map((l, n) => `<span aria-hidden="true" style="--n:${n}">${l === ' ' ? '&nbsp;' : esc(l)}</span>`).join('')}</h1>
+    <p class="cls"><b>Lv ${c.level}</b>${c.gained ? `<em>+${c.gained}</em>` : ''}<span>${esc(c.cls)}</span>${S.R.who && !S.R.who.set ? '<a class="nameit" href="#/names">Add names</a>' : ''}</p><p class="at1">${esc(anyone || (doing && w !== here ? `Now at ${doing}` : doing))}</p>
     <div class="ask">${v ? `<h2><i>${v.goal ? glyph('flag') : jobPic(v)}</i>${esc(v.title)}</h2><p>${esc((v.goal && v.who != null) || v.own ? `Now at ${c.map}.` : deed(v))}</p>${gain ? `<p class="win1">${esc(gain)}</p>` : ''}
       <footer><button class="chunk" data-tick>Done</button>${picks.length > 1 ? '<button class="chunk dim" data-other>Next</button>' : ''}${how ? `<a class="chunk dim" href="${how}">Show me</a>` : ''}</footer>`
     : `<h2>${picks.length ? 'Doing fine' : 'All quiet'}</h2><p>${picks.length ? `Nothing needs ${esc(c.name)} right now.` : `Your team is farming on its own.${soon()}`}</p><footer>${picks.length ? '<button class="chunk" data-other>Who needs me?</button>' : '<a class="chunk" href="#/clock">Clock</a>'}<a class="chunk dim" href="#/team">Team</a></footer>`}</div>`;

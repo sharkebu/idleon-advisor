@@ -157,6 +157,8 @@ const glimboOpen = (x) => grid(x, 149) >= 1;
 // Prices are before the event shop and companion discounts, so the counts are a lower bound.
 // the characters two overnight steps already claim, so no third step asks for them
 const portalChar = (x) => { const r = roads(x)[0]; return r && r.n >= 1 && tomeLeft(x, 117) && !buttonReached(x) ? r.c.i : -1; };
+// how many Chapter Two pages to collect, and for which bonus: POW reads from 10,000, amber from 200,000
+const pageGoal = (x) => { const pow = x.num(sp(x, 8)[6]), amber = x.num(sp(x, 8)[7]), first = !pow; return { goal: first ? 1e4 : 2e5, what: first ? 'POW' : 'amber', lv: first ? pow : amber, have: x.own('Spelunking1').total }; };
 const chapterChar = (x) => (x.num(sp(x, 8)[8]) > 0 ? -1 : x.chars.map((c) => ({ i: c.i, left: x.num(x.list(x.s[`KLA_${c.i}`]?.[307])[0], NaN) })).filter((r) => Number.isFinite(r.left) && r.i !== portalChar(x)).sort((a, b) => a.left - b.left)[0]?.i ?? -1);
 function glimboRows(x) {
   const done = res(x, 12);
@@ -225,13 +227,17 @@ export default [
         if (!spelunkOpen(x) || !x.chars.some((c) => x.num(x.list(x.s[`KLA_${c.i}`]?.[303])[1], 1) <= 0)) return null;
         const pow = x.num(sp(x, 8)[6]), amber = x.num(sp(x, 8)[7]);
         if (pow >= 1000 && amber >= 1000) return null;
-        return { do: 'AFK 2-4 characters at the Spelunking tunnel in Barnacle Curb and stockpile Chapter Two pages',
-          detail: `Chapter Two POW LV ${pow} (needs a stack of 10,000+), amber LV ${amber} (200,000+). Both follow 1 + 4*L/(L+1000), so LV 1000 gives 3x. A stack that size only gives a chance.` };
+        const g = pageGoal(x), there = x.chars.filter((c) => x.num(x.s[`CurrentMap_${c.i}`]) === 304).length;
+        if (g.have >= g.goal) return null; // enough for a read: the next step says so
+        return { do: there >= 2 ? `Keep ${there} characters in the Barnacle Curb tunnel until you hold ${f(x, g.goal)} Chapter Two pages` : `Farm ${f(x, g.goal)} Chapter Two pages: send 2 to 4 characters to the Spelunking tunnel in Barnacle Curb`,
+          detail: `You hold ${f(x, g.have)} now.${there >= 2 ? '' : ' Once they are there, press Done.'} At ${f(x, g.goal)} in one stack, hold down on it to read it: each read has a chance to raise your ${g.what} bonus, now LV ${g.lv}. LV 1,000 gives 3x.` };
       } },
       { id: 'page-reads', when: 'daily', minutes: 2, show(x) {
         const left = 5 - x.num(x.o[410]), lv = sp(x, 8), deep = x.chars.some((c) => x.num(x.list(x.s[`KLA_${c.i}`]?.[307])[0], 1) <= 0);
         if (!spelunkOpen(x) || left <= 0) return null;
         const zero = [['Chapter One total efficiency', 1, '2,000+'], ['Chapter Two EXP', 5, '2,500+'], ['Chapter Two POW', 6, '10,000+'], ['Chapter Two amber', 7, '200,000+'], ['Chapter Three stamina', 8, '100+']].filter((r) => !x.num(lv[r[1]]) && (r[1] < 8 || deep));
+        const g = pageGoal(x);
+        if (g.have >= g.goal && g.lv < 1000) return { do: `Read your Chapter Two pages for the ${g.what} bonus (at least ${left} reads left today)`, detail: `You hold ${f(x, g.have)}, and a read needs ${f(x, g.goal)} in one stack. Hold down on the stack to read it. The bonus is LV ${g.lv} now, and each read has a chance to raise it.` };
         return { do: `Use your daily page reads (at least ${left} left) by holding down on a page stack`,
           detail: zero.length ? fit('Still LV 0, with the stack it needs: ', zero.map((r) => `${r[0]} ${r[2]}`), '. A mastery raises 5 reads to 8.') : 'Read a stack above the threshold of the bonus you want. A Spelunking mastery raises 5 reads a day to 8.' };
       } },

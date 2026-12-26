@@ -1,3 +1,4 @@
+import { unnamed } from './names.mjs';
 import { loadSave, num, list, sum } from './parse.mjs';
 import { tome, SKILLS } from './tome.mjs';
 import { ladders, STAGES } from './ladders.mjs';
@@ -12,7 +13,6 @@ export { STAGES, fmt, SKILLS };
 
 export const ENGINE_VERSION = 5;
 const WEEK = 6.5 * 864e5, MONTH = 21 * 864e5;
-const unnamed = (s) => !s.names[0] || s.names[0].startsWith('Character ');
 // a system of a world nobody has been to is closed, whatever its keys in the save look like
 function measure(s, C, cut) {
   const t = tome(s, C, cut), l = ladders(s, C), far = farOf({ ...context(s, C, t, l), w: world });
@@ -47,7 +47,7 @@ export function analyse(raws, C, fb = {}) {
   // same in-game moment saved twice: keep the last one
   saves = saves.filter((x, i) => i === saves.length - 1 || x.s.time !== saves[i + 1].s.time);
   const names = [...saves].reverse().find((x) => !unnamed(x.s))?.s.names || fb.names;
-  if (names) saves.forEach((x) => { if (unnamed(x.s) && names.length >= x.s.charCount) x.s.names = names; });
+  if (names) saves.forEach((x) => { if (unnamed(x.s)) x.s.names = x.s.names.map((v, i) => names[i] || v); });
   const cut = [...saves].reverse().map((x) => x.s.servervars?.TomePct).find(Boolean) || fb.cut;
   const comps = [...saves].reverse().map((x) => x.s.companions).find(Boolean) || fb.companions;
   const reports = saves.map(({ id, s }) => {
