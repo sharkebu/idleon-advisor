@@ -1,6 +1,6 @@
 // The guide for new players: what each thing in the game is and what to do with it first.
 // It needs no save. The longer cards under "More on this" are the ones the system pages use.
-import { $, S, WEB, PICS, esc, api, pic, rich } from './core.js';
+import { $, S, WEB, ART, PICS, esc, api, pic, rich } from './core.js';
 let deep = null; // system id -> cards
 
 // [system id, title, picture, what it is, what to do first]
@@ -141,7 +141,7 @@ const more = (id) => (deep?.[id]?.length ? `<details class="gdeep"><summary>More
 const own = (id) => (S.R && !S.R.empty && S.R.boards.some((b) => b.id === id) ? `<p class="acts"><a class="chunk dim" href="#/board/${id}">See yours</a></p>` : '');
 const big = (icon) => `<span class="prop gprop">${pic(icon, 'system').replace(' loading="lazy"', '')}</span>`;
 const steps = (l) => `<ol class="gsteps">${l.map(([t, d], i) => `<li><i>${i + 1}</i><div><b>${esc(t)}</b><p>${rich(d)}</p></div></li>`).join('')}</ol>`;
-const hero = (ci) => (PICS ? `<span class="portrait gprop"><img src="${WEB ? '' : '/'}icons/Hero${ci}.png" alt=""></span>` : big(`ClassIcons${ci}`));
+const hero = (ci) => (PICS ? `<span class="portrait gprop"><img src="${ART}Hero${ci}.png" alt=""></span>` : big(`ClassIcons${ci}`));
 const BRANCH = new Set([8, 9, 20, 21, 32, 33]); // where a second road begins
 const roads = (l) => l.reduce((a, v) => { if (BRANCH.has(v[0]) || !a.length) a.push([]); a.at(-1).push(v); return a; }, []);
 const pane = (title, icon, lead, body, top) => `<section class="blk"><header class="gh1">${top || big(icon)}<div><h3>${esc(title)}</h3><p>${rich(lead)}</p></div></header>${body}</section>`;

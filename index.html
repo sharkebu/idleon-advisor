@@ -13,7 +13,8 @@
 <meta property="og:url" content="https://www.astrocom.space/idleon/index.html">
 <link rel="canonical" href="https://www.astrocom.space/idleon/index.html">
 <meta name="theme-color" content="#110f0c">
-<link rel="stylesheet" href="style.css">
+<script>globalThis.ADVISOR_FILES = /(^|\.)astrocom\.space$/.test(location.hostname) ? "https://sharkebu.github.io/idleon-advisor/" : '';
+document.write('<link rel="stylesheet" crossorigin href="' + ADVISOR_FILES + 'style.css" onerror="this.onerror = null; this.href = \'style.css\'">');</script>
 <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect x='4' y='3' width='24' height='26' rx='2' fill='%23f2b843'/><path d='M10 11h12M10 16h12M10 21h7' stroke='%23191613' stroke-width='2.6' stroke-linecap='round'/></svg>">
 </head>
 <body>
@@ -30,6 +31,6 @@
 <div id="tip" role="tooltip" hidden></div>
 <div id="toast" role="status" hidden></div>
 <script>globalThis.ADVISOR_WEB = true; globalThis.ADVISOR_ICONS = true; globalThis.ADVISOR_REPO = "https://github.com/sharkebu/idleon-advisor";</script>
-<script type="module" src="app.js"></script>
+<script>((run) => run(ADVISOR_FILES, ADVISOR_FILES ? () => run('') : null))((at, no) => { const s = document.createElement('script'); s.type = 'module'; s.crossOrigin = 'anonymous'; s.onerror = no; s.src = at + 'app.js'; document.body.append(s); });</script>
 </body>
 </html>

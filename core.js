@@ -16,11 +16,18 @@ export const pct = (c, g) => Math.max(0, Math.min(100, (Number(c) / Number(g || 
 export const WEB = !!globalThis.ADVISOR_WEB;
 // the web build carries the game's pictures only when it was made with --icons
 export const PICS = !WEB || !!globalThis.ADVISOR_ICONS;
+// where the pictures are: next to this file, which may be on another host than the page (see tools/build-web.mjs)
+export const ART = WEB ? new URL('./icons/', import.meta.url).href : '/icons/';
 let worker, seq = 0;
 const waiting = new Map();
 function viaWorker(u, opt) {
   if (!worker) {
-    worker = new Worker(new URL('./worker.js', import.meta.url), { type: 'module' });
+    // a worker has to start from the page's own host, so one from elsewhere is started by a few lines that import it;
+    // they keep what is asked in the meantime, and take the page's own copy when the other host does not answer
+    const at = new URL('./worker.js', import.meta.url).href, own = new URL('worker.js', document.baseURI).href;
+    const start = () => URL.createObjectURL(new Blob([`const q = [], keep = (e) => q.push(e); onmessage = keep;
+import(${JSON.stringify(at)}).catch(() => import(${JSON.stringify(own)})).then(() => q.forEach((e) => onmessage(e)), (e) => setTimeout(() => { throw e; }));`], { type: 'text/javascript' }));
+    worker = new Worker(at.startsWith(location.origin + '/') ? at : start(), { type: 'module' });
     worker.onmessage = ({ data }) => { if (data.type === 'warn') { toast(data.message); return; } if (data.type === 'changed') { dispatchEvent(new Event('advisor-changed')); return; } const w = waiting.get(data.id); if (!w) return; waiting.delete(data.id); data.ok ? w.ok(data.r) : w.no(new Error(data.error)); };
     worker.onerror = (e) => { for (const w of waiting.values()) w.no(new Error('The page could not start: ' + (e.message || 'this browser may be too old.'))); waiting.clear(); };
   }
@@ -48,11 +55,11 @@ const KIND = { map: 'map', npc: 'people', quest: 'scroll', meal: 'star', monster
 // the web version ships without the game's pictures
 // These pictures are empty in the game's own files, so a visible one stands in.
 const EMPTY = { W6item0: 'W6item0_x1', Motherlode: 'EquipmentStatues3' };
-export const pic = (icon, kind = 'item', cls = '') => (icon && PICS ? `<img class="px ${cls}" src="${WEB ? '' : '/'}icons/${esc(EMPTY[icon] || icon)}.png" alt="" loading="lazy" data-k="${kind}">` : `<span class="px nopic ${cls}">${glyph(KIND[kind] || 'star')}</span>`);
+export const pic = (icon, kind = 'item', cls = '') => (icon && PICS ? `<img class="px ${cls}" src="${ART}${esc(EMPTY[icon] || icon)}.png" alt="" loading="lazy" data-k="${kind}">` : `<span class="px nopic ${cls}">${glyph(KIND[kind] || 'star')}</span>`);
 document.addEventListener('error', (e) => { const t = e.target; if (t.tagName === 'IMG' && t.classList.contains('px')) { const s = document.createElement('span'); s.className = t.className + ' nopic'; s.innerHTML = glyph(KIND[t.dataset.k] || 'star'); t.replaceWith(s); } }, true);
 export const kindOf = (id) => (id || '').split(':')[0];
 // the big drawing of a character's class, cropped to the head
-export const portrait = (i) => { const c = S.R?.characters?.[i]; return c && PICS ? `<span class="portrait"><img src="${WEB ? '' : '/'}icons/Hero${esc(c.ci)}.png" alt="" loading="lazy"></span>` : face(i); };
+export const portrait = (i) => { const c = S.R?.characters?.[i]; return c && PICS ? `<span class="portrait"><img src="${ART}Hero${esc(c.ci)}.png" alt="" loading="lazy"></span>` : face(i); };
 export const face = (i) => { const c = S.R?.characters?.[i]; return c ? pic('ClassIcons' + c.ci, 'char', 'face') : pic('', 'char', 'face'); };
 export const slot = (o, cls = '') => `<span class="slot ${cls}">${pic(o.icon, o.kind || kindOf(o.id))}${o.qty != null && o.qty !== '' ? `<b>${typeof o.qty === 'number' ? fmt(o.qty) : esc(o.qty)}</b>` : ''}</span>`;
 
