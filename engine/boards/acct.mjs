@@ -208,6 +208,7 @@ export const gemPlan = (x) => { try { return gemTodo(x).map((r) => ({ tier: r.t,
 // ---- cards
 const cardNeed = (per, i, raw) => (raw === 'Boss3B' ? 1.5 * Math.pow(i + 1 + Math.floor(i / 3), 2) : per * Math.pow(i + 1 + (Math.floor(i / 3) + 16 * Math.floor(i / 4) + 100 * Math.floor(i / 5)), 2));
 const cardTiers = (x) => 4 + (x.num(x.s.Rift?.[0]) >= 45 ? 1 : 0) + (x.num(x.list(x.s.Spelunk?.[0])[2]) > 0 ? 1 : 0);
+const byBonus = (rows) => { const g = {}; for (const c of rows) (g[c.eff.replace(/ *\(?Passive\)?/i, '').replace(/^%? */, '')] ||= []).push(c); const say = (c) => `${c.n}${c.passive ? ' (passive)' : ''}`; return Object.entries(g).filter(([k]) => k).sort((a, b) => a[0].localeCompare(b[0])).map(([k, l]) => { const own = l.filter((c) => c.st >= 0).sort((a, b) => b.st - a.st), no = l.filter((c) => c.st < 0); return [k, own.map((c) => `${say(c)} ${c.st + 1}`).join(', ') || 'none', no.map(say).join(', ') || 'none']; }); };
 const cardRows = (x) => {
   const t = cardTiers(x), five = String(x.o[155] || '').split(','), six = String(x.o[603] || '').split(',');
   return Object.entries(x.C.cards).map(([raw, [per, n, eff, set]]) => {
@@ -509,6 +510,7 @@ export default [
       const wt = (c) => x.w.mobPlace(c.raw)?.w || 9;
       return { blocks: [
         { type: 'stats', items: [{ label: 'Cards found', value: `${rows.length - miss.length}/${rows.length}`, tone: 'gold', icon: 'CardPack1' }, { label: 'Card levels', value: x.sum(rows.map((c) => c.st + 1)), sub: `${star(t)} is the cap now` }, { label: 'At the cap', value: rows.filter((c) => c.max).length }, { label: 'Over 80% to a star', value: near.filter((c) => c.p >= 0.8).length, tone: 'good' }] },
+        { type: 'table', title: 'Find a card by its bonus', note: 'Your highest stars first. Passive cards work without a slot.', cols: ['Bonus', 'Cards you have', 'Still to find'], rows: byBonus(rows) },
         { type: 'tiles', title: 'Next stars, closest first', note: 'Tap a portrait for the map, drops and who is there.', size: 'm', items: near.slice(0, 24).map(tile) },
         { type: 'tiles', title: 'Passive cards, closest first', note: 'These work without a slot.', size: 'm', items: near.filter((c) => c.passive).slice(0, 24).map(tile) },
         { type: 'places', title: 'Missing monster cards: where', note: 'The next portals hold these.', items: missW.filter((c) => mapOf(c) != null).sort((a, b) => mapOf(a) - mapOf(b)).slice(0, 14).map((c) => ({ map: mapOf(c), id: 'monster:' + c.raw, state: here[c.raw] ? 'ready' : 'next', note: c.eff })) },

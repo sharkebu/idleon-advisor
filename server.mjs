@@ -70,7 +70,7 @@ const need = createRequire(import.meta.url);
 export const sync = createSync({
   probe: async () => { try { return (await fetch(`http://127.0.0.1:${CDP_PORT}/json/version`, { signal: AbortSignal.timeout(1500) })).ok; } catch { return false; } },
   gameRunning: async () => (await need('./collector/game-process.js').detectIdleonProcess()).running === true,
-  read: async () => { const r = await need('./collector/collector.js').createCollector()(CDP_PORT); return { ...r.data, ...(r.playerNames ? { playerNames: r.playerNames } : {}) }; },
+  read: async () => { const r = await need('./collector/collector.js').createCollector()(CDP_PORT); return { ...r.data, ...(r.playerNames ? { playerNames: r.playerNames } : {}), ...(r.servervars ? { servervars: r.servervars } : {}) }; },
   store: (json) => add(json, { live: true }),
   onChange: (s) => tell('sync', s),
 });

@@ -159,9 +159,19 @@ const CLOUD_READ = `(async () => {
         .child(currentUser.uid)
         .once("value");
 
+      // the hour shift of random events and this week's votes are the same for everybody and not part of a save
+      let shared;
+      try {
+        const v = (await Promise.race([firebase.firestore().collection("_vars").doc("_vars").get(), new Promise((_, no) => setTimeout(no, 5000))])).data() || {};
+        const pick = {};
+        for (const k of ["RandEvntHr", "voteCategories", "voteCat2"]) if (v[k] != null) pick[k] = v[k];
+        if (Object.keys(pick).length) shared = pick;
+      } catch { /* the save is enough */ }
+
       return {
         ok: true,
         source: "server",
+        servervars: shared,
         data: documentSnapshot.data(),
         playerNames: namesSnapshot.val()
       };
@@ -222,6 +232,7 @@ async function readCloudSave(port = 32123, options = {}) {
     return {
       data: result.data,
       playerNames: result.playerNames,
+      servervars: result.servervars,
       target: { title: target.title || "Idleon", url: target.url || "" }
     };
   } catch (error) {

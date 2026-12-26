@@ -15,6 +15,8 @@ const boost = () => S.R.brief?.boost;
 
 export function headline(k) {
   if (k === 'jelly') return ME?.jelly ? [`Operation ${ME.jelly.op + 1}`, `${fromSave(ME.jelly).length} cells placed`] : null;
+  if (k === 'weekly') { const v = S.R.boards?.find((q) => q.id === 'weekly-battle'); return v && !v.locked && v.cur != null ? [`${v.cur} of 5`, 'skulls'] : null; }
+  if (k === 'events' || k === 'eshop') { const v = S.R.boards?.find((q) => q.id === (k === 'events' ? 'random-events' : 'event-shop')); return v?.headline ? [v.headline, v.sub.slice(0, 28)] : null; }
   if (k === 'lens') { const v = S.R.boards?.find((q) => q.id === 'research'); return v && !v.locked && v.headline ? [v.headline.replace('Research ', ''), 'Research'] : null; }
   if (k === 'shapes') return ME?.grid?.own ? [`${ME.grid.own} shape${ME.grid.own > 1 ? 's' : ''}`, 'on your grid'] : null;
   if (k === 'cogs') { if (!ME?.cogs) return null; const b = K.fromSave(ME.cogs); return [`${big(K.totals(b, b.at, []).build)}/HR`, 'build rate']; }
