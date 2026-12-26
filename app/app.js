@@ -272,6 +272,8 @@ async function boardPage(id) {
 }
 
 /* ---------------- characters ---------------- */
+// a new save leads to the names first when it came without them and nobody has said yet who is who
+const landing = () => (S.R.who && !S.R.who.set ? '#/names' : '#/');
 // who is who, for a copied save that came without the names
 function namesPage() {
   const w = S.R.who, C = S.R.characters;
@@ -356,7 +358,7 @@ function saves() {
     { key: 'paste', title: 'Paste a save', icon: 'Quest1', html: `<p class="note">Raw JSON from IdleonToolbox or Idleon Efficiency. It stays on this PC.</p>${DROP}` },
     { key: 'stored', title: 'Stored saves', icon: 'Quest84', html: `${storedRows(R)}${(R.bad || []).map((b) => `<p class="flat small">${esc(b.id)} could not be read: ${esc(b.error)}</p>`).join('')}` }];
   view.innerHTML = `<div class="board"><header class="bh"><div class="bht"><span class="prop">${pic('InvStorage1', 'system')}</span><div><h1>Saves and sync</h1><p class="bhn"><b>${(R.history || []).length} saves</b><small>newest ${day(R.time)}</small></p></div></div></header>${win('Saves', parts, 'saves')}</div>`; settle();
-  const go = async (fn, b) => { if (b) b.disabled = true; try { const r = await fn(); toast(r.changed === false ? 'That save was already stored.' : `Saved. ${r.characters.length} characters, ${day(r.time)}.`); await load(); location.hash = '#/'; } catch (e) { toast(e.message); } finally { if (b) b.disabled = false; } };
+  const go = async (fn, b) => { if (b) b.disabled = true; try { const r = await fn(); toast(r.changed === false ? 'That save was already stored.' : `Saved. ${r.characters.length} characters, ${day(r.time)}.`); await load(); location.hash = landing(); } catch (e) { toast(e.message); } finally { if (b) b.disabled = false; } };
   const post = (text) => api('/api/import', { method: 'POST', body: text });
   view.onclick = (e) => { const a = e.target.dataset?.a; if (a === 'paste') { const v = $('textarea', view).value.trim(); v ? go(() => post(v), e.target) : toast('Paste your save first.'); } if (a === 'live') go(() => api('/api/live', { method: 'POST' }), e.target); if (a === 'play') play(e.target); if (a === 'quit') api('/api/quit', { method: 'POST' }).then(() => { view.innerHTML = '<h1>Stopped</h1><p>Open the tracker again with Open Tracker.cmd. This window reconnects by itself.</p>'; }, (x) => toast(x.message)); if (a === 'file') $('input[type=file]', view).click(); };
   view.onchange = async (e) => { if (e.target.id === 'auto') { const c = e.target; if (!(await saveUser({ auto: c.checked }))) c.checked = !c.checked; return; } if (e.target.type === 'file' && e.target.files[0]) { const t = await e.target.files[0].text(); e.target.value = ''; go(() => post(t)); } };
@@ -377,7 +379,7 @@ function webSaves() {
     ...(R.empty ? [] : [{ key: 'stored', title: 'Stored in this browser', icon: 'Quest84', html: storedRows(R) }]),
     { key: 'data', title: 'Your data', icon: 'InvStorage1', html: `<p class="note">Saves, ticks and settings are kept in this browser's storage on this device only. Clearing site data removes them.</p>${count.counted ? `<label class="tally"><input type="checkbox" data-count ${count.off ? '' : 'checked'}> Count my visits, without anything from my save</label>` : ''}<p class="acts"><button class="chunk dim" data-a="export">Download a backup</button> <button class="chunk dim" data-a="import">Restore a backup</button> <button class="chunk dim danger" data-a="wipe">Delete everything</button><input type="file" accept=".json" hidden data-restore="1"></p>` }];
   view.innerHTML = `<div class="board">${R.empty ? `<section class="hero welcome"><div class="hl"><h1>Paste your IdleOn save to start</h1><p class="lead">See what to do next and where to park everyone. Free, no account.</p>${START}<p class="acts"><a class="chunk dim" href="#/guide">New here? Read the guide</a></p><p class="small"><a class="link" href="#/about">How it works and what we keep</a></p></div></section>` : `<header class="bh"><div class="bht"><span class="prop">${pic('InvStorage1', 'system')}</span><div><h1>Saves</h1><p class="bhn"><b>${(R.history || []).length} saves</b><small>newest ${day(R.time)}</small></p></div></div></header>`}${win('Saves', parts, 'saves')}</div>`; settle();
-  const go = async (fn, b) => { if (b) b.disabled = true; try { const r = await fn(); toast(r.changed === false ? 'That save was already stored.' : `Saved. ${r.characters.length} characters, ${day(r.time)}.`); await load(); location.hash = '#/'; route(); } catch (e) { toast(e.message); } finally { if (b) b.disabled = false; } };
+  const go = async (fn, b) => { if (b) b.disabled = true; try { const r = await fn(); toast(r.changed === false ? 'That save was already stored.' : `Saved. ${r.characters.length} characters, ${day(r.time)}.`); await load(); location.hash = landing(); route(); } catch (e) { toast(e.message); } finally { if (b) b.disabled = false; } };
   const post = (text) => api('api/import', { method: 'POST', body: text });
   view.onclick = async (e) => {
     const a = e.target.closest('[data-a]')?.dataset.a; if (!a) return;
@@ -567,7 +569,7 @@ $('#paste').onclick = async (e) => {
     toast('Reading your save.');
     const r = await api('/api/import', { method: 'POST', body: text });
     toast(r.changed === false ? 'That save is already in.' : `Save added: ${day(r.time)}.`);
-    if (location.hash.startsWith('#/saves')) { await load(); location.hash = '#/'; } else await refresh(null, true);
+    if (location.hash.startsWith('#/saves')) { await load(); location.hash = landing(); } else { await refresh(null, true); if (landing() !== '#/') location.hash = landing(); }
   } catch (x) { toast(x.message); }
   finally { b.disabled = false; }
 };
