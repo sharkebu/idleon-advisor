@@ -1,6 +1,7 @@
 // Playbooks for worlds 3 to 5. Each step reads the save it is given; nothing about the player is written here.
 
 import { atomPrice } from '../boards/w3.mjs';
+import { bestIsle } from '../boards/w5.mjs';
 
 // ---- text
 const fit = (items, max) => { let out = '', n = 0; for (const t of items) { if (out && (out + ', ' + t).length > max) break; out += (out ? ', ' : '') + t; n++; } return { out, n }; };
@@ -408,15 +409,9 @@ export default [
     sources: ['ref/itb/parsers/world-5/sailing.ts', 'ref/itb/data/website-data/artifacts.json', 'ref/arb/mysite/consts/consts_w5.py'],
     steps: [
       { id: 'hunt', when: 'daily', minutes: 5, show(x) {
-        const END = ['Deathskull', 'Obsidian', 'Pointagon', 'Ender Pearl'], MAW = ['Fang of the Gods', 'Nomenclature', 'Me First Dollar', 'Bloodclot'];
-        const open = x.num(x.s.Research?.[0]?.[106]) > 0, t = missing(x, 'sailing').map((r) => ({ ...r, n: r.label.replace(/ artifact$/, '') })).filter((r) => open || !MAW.includes(r.n));
-        if (!t.length) return null;
-        const art = new Set(x.list(x.s.Captains).slice(0, x.num(x.s.Sailing?.[2]?.[0]) + 1).map((c, i) => (x.num(c?.[0], -1) >= 0 && (x.num(c[1]) === 3 || x.num(c[2]) === 3) ? i : -1)).filter((i) => i >= 0)), caps = art.size;
-        const boats = x.list(x.s.Boats).slice(0, x.num(x.s.Sailing?.[2]?.[1]) + 1), at = boats.filter((b) => x.num(b?.[1]) === 15 && art.has(x.num(b?.[0], -1))).length, names = pack(t.map((r) => `${r.n} ${r.cur}/${r.goal}`), 70);
-        if (!t.every((r) => END.includes(r.n))) return { do: 'In Sailing, send your best Artifact Find captains to the islands of the missing artifacts.', detail: `Rung wants ${names} (form owned / form needed). Captains with an Artifact Find bonus: ${caps}.` };
-        if (x.num(x.s.Sailing?.[0]?.[15]) !== -1) return { do: "Open the island World's End in Sailing.", detail: `It holds the artifacts the rung still wants: ${names}.` };
-        if (!caps || at >= caps) return null;
-        return { do: "Put your best Artifact Find captains on World's End in Sailing.", detail: `Rung wants ${names} (form owned / needed). Captains with an Artifact Find bonus: ${caps}; on that island now: ${at}.` };
+        const best = bestIsle(x);
+        if (!best || best.here) return null;
+        return { do: `In Sailing, move most boats${best.from ? ` from ${best.from}` : ''} to ${best.name}, with your Artifact Find captains first.`, detail: `${best.targets} artifact${best.targets === 1 ? '' : 's'} there can still go up.${best.times > 1.2 ? ` A chest is about ${best.times >= 10 ? Math.round(best.times) : best.times.toFixed(1)}x as likely to hold one as where most boats sail now.` : ''}` };
       } },
       { id: 'menu', when: 'daily', minutes: 4, show(x) {
         return missing(x, 'sailing').length && Array.isArray(x.s.SailChests) ? { do: 'Open the Sailing menu daily, empty the chest shelf first, then leave the menu open.', detail: `Boats only use stored time while this menu is open, and park when the shelf is full. Chests on the shelf: ${x.s.SailChests.length}.` } : null;

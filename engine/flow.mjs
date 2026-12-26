@@ -7,6 +7,7 @@ import { questRows, ahead, worth, held } from './boards/acct.mjs';
 import { fmt } from './coach.mjs';
 import { TITLES, TIPS, QUIET, PRIME } from './titles.mjs';
 import { ready } from './ready.mjs';
+import { reached } from './early.mjs';
 
 const PER_WORLD = { quest: 1, system: 2 };
 const ORDER = { once: 60, daily: 52, active: 44, weekly: 34 };
@@ -31,12 +32,7 @@ export function short(text, max = 52) {
   return t.charAt(0).toUpperCase() + t.slice(1);
 }
 
-// The furthest world the account has been in: a quest taken there or a character standing there. Nothing known means no limit.
-export function reached(s, chars, rows) {
-  const quest = rows.filter((q) => q.w <= 7 && q.st.some((v) => v >= 0)).map((q) => q.w);
-  const maps = chars.map((c) => num(s[`CurrentMap_${c.i}`], -1)).filter((m) => m >= 0).map((m) => Math.floor(m / 50) + 1).filter((w) => w <= 7);
-  return quest.length || maps.length ? Math.max(1, ...quest, ...maps) : 7;
-}
+export { reached } from './early.mjs';
 
 // aside(step): true for a step that waits for another day or place, so it takes no room in the route
 export function flow({ s, x, brief, boards, rep, books, now, aside = () => false }) {
@@ -50,6 +46,7 @@ export function flow({ s, x, brief, boards, rep, books, now, aside = () => false
 
   // proven by the save: something waits, or its price is in storage. A tap on the matching playbook step is not needed then.
   const proven = ready(x, now), dup = new Set(proven.flatMap((v) => SAME[v.id] || []));
+  if (rep.actions.some((a) => a.id === 'beanstalk-dep')) dup.add('beanstalk:deposit');
   proven.filter((v) => v.w === 0 || v.w <= far0).forEach(add);
   // people: hand-ins you can make now come first, then the best reward nobody has yet
   if (rows.some((q) => q.done || q.going.length)) for (const q of rows) {
@@ -59,15 +56,16 @@ export function flow({ s, x, brief, boards, rep, books, now, aside = () => false
     if (!c || c.a > 0) continue; // an earlier quest of this person is the step instead
     const needs = q.needs.map((n) => ({ ...ref(n.id), qty: n.qty, have: held(x, n.id.slice(5)) })), have = needs.length > 0 && needs.every((n) => n.have >= n.qty);
     if (late && !have && q.w < 7 && !(c.on && q.w === 6)) continue; // old errands wait on the Quests page until you can hand them in
-    add({ id: `quest:${q.key}`, kind: 'quest', when: 'week', w: q.w, title: `${have ? 'Hand in to' : c.on ? 'Finish for' : 'Talk to'} ${q.npcName}`, sub: q.n, why: q.d.trim(), icon: q.gives[0] && node(q.gives[0].id)?.i, who: c.i, place: { id: `map:${q.map}`, name: q.place }, needs, gives: q.gives.map((g) => ({ ...ref(g.id), qty: g.qty })), board: 'quests', minutes: have ? 2 : 15, value: 50 + worth(q) * 3 + (have ? 40 : 0) + (c.on ? 12 : 0) });
+    add({ id: `quest:${q.key}`, kind: 'quest', when: 'week', w: q.w, title: `${have ? 'Hand in to' : c.on ? 'Finish for' : 'Talk to'} ${q.npcName}`, sub: q.n, why: q.d.trim() || (have ? 'You already hold everything this quest asks for.' : ''), icon: q.gives[0] && node(q.gives[0].id)?.i, who: c.i, place: { id: `map:${q.map}`, name: q.place }, needs, gives: q.gives.map((g) => ({ ...ref(g.id), qty: g.qty })), board: 'quests', minutes: have ? 2 : 15, value: 50 + worth(q) * 3 + (have ? 40 : 0) + (c.on ? 12 : 0) });
   }
 
+  const gate = proven.find((v) => v.id === 'ready:gate')?.entity; // that boss already has a line of its own
   // bosses: one line for the daily gem limit once the merit is bought, a stop per world before that
   const keys = list(s.CYKeysAll).slice(0, 5).map((k, i) => ({ n: num(k), name: BOSSES[i][0], raw: BOSSES[i][1], w: i + 1 })).filter((k) => k.n >= 1 && k.w <= far);
   const merit = num(s.TaskZZ2?.[1]?.[4]) > 0, gemsLeft = x.resetPassed ? 600 : Math.max(0, 600 - num(s.opt?.[195]));
-  if (late || merit) {
+  if (late || (merit && far >= 2)) {
     if (keys.length && merit && gemsLeft > 0) add({ id: 'boss:gems', kind: 'boss', when: 'daily', w: 0, title: 'Use boss keys for gems', sub: `${fmt(gemsLeft)} gems left today`, why: 'World bosses drop gems up to a daily limit. Use a strong fighter and spend the keys you have most of.', list: keys.sort((a, b) => b.n - a.n).map((k) => `${k.name} (W${k.w}): ${fmt(k.n)} keys`), icon: node(`monster:${keys[0].raw}`)?.i, who: null, board: 'gem-shop', minutes: 8, value: 60 });
-  } else for (const k of keys) add({ id: `boss:${k.raw}`, kind: 'boss', when: 'daily', w: k.w, title: `Kill ${k.name}`, sub: `${fmt(k.n)} keys`, why: 'Use your strongest fighter and the highest difficulty it clears. Bosses drop cards, obols, trophies and statues.', icon: node(`monster:${k.raw}`)?.i, who: null, entity: `monster:${k.raw}`, board: null, minutes: 3, value: 60 });
+  } else for (const k of keys) if (gate !== `monster:${k.raw}`) add({ id: `boss:${k.raw}`, kind: 'boss', when: 'daily', w: k.w, title: `Kill ${k.name}`, sub: `${fmt(k.n)} keys`, why: 'Use your strongest fighter and the highest difficulty it clears. Bosses drop cards, obols, trophies and statues.', icon: node(`monster:${k.raw}`)?.i, who: null, entity: `monster:${k.raw}`, board: null, minutes: 3, value: 60 });
 
   // rules without a playbook of their own
   for (const a of rep.actions) if (a.kind === 'now' && RULES[a.id]) {
@@ -86,6 +84,9 @@ export function flow({ s, x, brief, boards, rep, books, now, aside = () => false
     add({ id: st.id, kind: st.when === 'active' ? 'fight' : 'system', when: st.when, w, title: TITLES[st.id] || short(st.do, 40), sub: bd.name, act: st.do, why: [st.do, st.detail].filter(Boolean).map((v) => (/[.!?:]$/.test(v.trim()) ? v.trim() : `${v.trim()}.`)).join(' '), icon: bd.icon, who: who?.i ?? null, board: bd.id, minutes: st.minutes, value: ORDER[st.when] + (PRIME.has(st.id) ? 45 : 0) + (focus.has(b.id) ? 30 : 0) + b.leverage * 5 - b.effort * 2 });
   }
 
+  // two rules can see the same empty prayer bars; the one that names the characters stays
+  if (steps.some((v) => v.board === 'prayers' && v.id !== 'pray')) { const k = steps.findIndex((v) => v.id === 'pray'); if (k >= 0) steps.splice(k, 1); }
+
   // A fair share per stop, so no system fills the route. What you finish today uses up its share, so a stop empties and
   // you move on. When the whole route is empty a new lap starts with the next best steps.
   const group = (v) => (v.kind === 'system' || v.kind === 'fight' ? 'system' : v.kind);
@@ -99,7 +100,7 @@ export function flow({ s, x, brief, boards, rep, books, now, aside = () => false
       used.add(v.board || v.id); systems.push(v);
     }
     const of = (k) => l.filter((v) => v.kind === k);
-    const items = [...of('ready').sort((a, b) => b.value - a.value), ...of('quest').slice(0, left('quest', PER_WORLD.quest)), ...systems.filter((v) => v.kind === 'system'), ...of('boss'), ...systems.filter((v) => v.kind === 'fight')];
+    const items = [...of('way').sort((a, b) => b.value - a.value), ...of('ready').sort((a, b) => b.value - a.value), ...of('quest').slice(0, left('quest', PER_WORLD.quest)), ...systems.filter((v) => v.kind === 'system'), ...of('boss'), ...systems.filter((v) => v.kind === 'fight')];
     return { w, done: past.length, past: past.map(({ id, kind, when, minutes }) => ({ id, kind, when, minutes })), items: items.map((v) => ({ ...v, items: v.kind === 'quest' ? [] : itemsIn(v.why, 3) })) };
   }).filter((c) => c.items.length || c.done);
   const first = lap(false);

@@ -539,7 +539,7 @@ export default [
       { id: 'roll-daily', when: 'daily', minutes: 3, show(x) {
         const n = rollable(x).length, left = triesLeft(x);
         if (!n) return null;
-        return step(left > 0 ? 'At the W2 cauldron, drop several stacks of locked-vial items on it one right after another, every day.' : 'After the next daily reset, drop several stacks of locked-vial items on the W2 cauldron in quick succession.', `${plural(n, 'locked vial')} with items in stock, ${left > 0 ? `${left} attempts ready` : 'no attempts left today'}. Rapid drops can exceed the daily count because each roll waits for its animation.`);
+        return step(left > 0 ? 'At the W2 cauldron, drop several stacks of locked-vial items on it one right after another, every day.' : 'After the next daily reset, drop several stacks of locked-vial items on the W2 cauldron in quick succession.', `${plural(n, 'locked vial')} with items in stock, ${left > 0 ? `${left} attempt${left === 1 ? '' : 's'} ready` : 'no attempts left today'}. Rapid drops can exceed the daily count because each roll waits for its animation.`);
       } },
       { id: 'roll-order', when: 'daily', minutes: 2, show(x) {
         const rank = (v) => { const k = ROLL_FIRST.indexOf(v.name); return k >= 0 ? k : v.n >= GREEN ? 10 : 20; };

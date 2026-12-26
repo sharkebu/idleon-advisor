@@ -4,6 +4,8 @@ import { num, list } from './parse.mjs';
 import { lexicon, node, WORLD } from './world.mjs';
 import { gearUps } from './gear.mjs';
 import { munchers, MUNCH_MAPS } from './ready.mjs';
+import { farOf, nextDoor } from './early.mjs';
+import { loose } from './loose.mjs';
 
 const SKILL = { 1: 'Mining', 3: 'Choppin', 4: 'Fishing', 6: 'Catching' };
 let MOBS = null;
@@ -113,7 +115,7 @@ export function teamPlan({ s, C, rep, brief, x }) {
   // 4. what today's focus and the Death Note want people parked on
   for (const m of brief.overnight?.moves || []) {
     const c = chars.find((v) => v.name === m.who);
-    give(c, { role: 'Death Note', why: `${m.to} still needs about ${Math.round(m.left / 1e6)}M kills for its next skull.`, task: `Move from ${m.from} to ${m.to} (W${m.w}).`, detail: '', place: placeIn(m.to), board: 'deathnote', kind: 'move' });
+    give(c, { role: 'Death Note', why: `${m.to} still needs about ${Math.round(m.left / 1e6)}M kills for its next skull.`, task: `Move ${m.from ? `from ${m.from} ` : ''}to ${m.to} (W${m.w}).`, detail: '', place: placeIn(m.to), board: 'deathnote', kind: 'move' });
   }
   for (const a of brief.afk || []) {
     if (/^(tesseract|grimoire|compass):/.test(a.id)) continue;
@@ -129,21 +131,30 @@ export function teamPlan({ s, C, rep, brief, x }) {
     give(c, { role: 'Spelunking', why: `Spelunking LV ${c.lv[19]}, one of your best. Tunnels earn the pages that power your chapters.`, task: sp.do, detail: sp.detail, place: placeIn(sp.do), board: 'spelunking', kind: 'skill' });
   }
 
+  // what fighting on this map is good for, in an account that is still opening worlds
+  const far = farOf(x), use = (c) => {
+    if (far >= 7) return 'Kills here feed W7 portals, the Death Note and drops.';
+    const w = Math.floor(c.mapId / 50) + 1, d = w === far ? nextDoor(x, c.i, w) : null;
+    if (d && d.m === c.mapId) return `${Math.round(d.left).toLocaleString('en-US')} more kills here open ${d.toName} for it.`;
+    return d ? `Coins, EXP and drops come in here. Its next closed door is on ${d.name}, move it there once it kills those monsters easily.` : 'Coins, EXP and drops for the whole account.';
+  };
   // 5. everyone else keeps fighting where they are, or goes back to a fight if idle
   for (const c of chars) if (free.has(c.i)) {
     const idle = !c.raw || c.raw === 'Nothing';
     give(c, idle
-      ? { role: 'Fighting', why: 'It has no AFK target, so it earns nothing.', task: 'Give it an AFK target: your newest W7 map, or a Death Note mob.', detail: '', place: placeIn(step('tome:117', 'followers')?.do || ''), board: 'deathnote', kind: 'move' }
-      : { role: 'Fighting', why: 'Kills here feed W7 portals, the Death Note and drops.', task: `Keep it on ${c.target} (${c.map}).`, detail: '', place: null, kind: 'keep' });
+      ? { role: 'Fighting', why: 'It has no AFK target, so it earns nothing.', task: far >= 7 ? 'Give it an AFK target: your newest W7 map, or a Death Note mob.' : 'Give it an AFK target: the furthest monster it beats easily.', detail: '', place: placeIn(step('tome:117', 'followers')?.do || ''), board: far >= 3 ? 'deathnote' : null, kind: 'move' }
+      : { role: 'Fighting', why: use(c), task: `Keep it on ${c.target} (${c.map}).`, detail: '', place: null, kind: 'keep' });
   }
 
   // the small things to fix the next time you log in on a character
   const jobs = list(s.CauldronJobs1), pocket = num(s.Divinity?.[25]), ups = gearUps(s).filter((g) => g.ready && g.slot === 'Weapon');
+  const ends = loose(x);
   const rows = chars.map((c) => {
     const j = plan[c.i], p = j.place, todo = [];
     if (j.kind !== 'push' && pushing(c)) todo.push(`Its own portal on ${P[c.i].mapName} waits: ${Math.round(P[c.i].next.left / 1e6)}M kills left`);
     for (const x of play[c.i] || []) todo.push(`When you play it: ${x}`);
     for (const g of ups.filter((u) => u.c === c.i)) todo.push(`Craft ${g.toName} from its ${g.fromName}: the materials are in storage`);
+    for (const v of ends[c.i]?.list || []) todo.push(v.text);
     if (c.away > 20) todo.push(`Claim ${Math.round(c.away)}h of AFK`);
     if (pocket > 0 && num(s.Divinity?.[12 + c.i], -1) < 0) todo.push('Link it to a Divinity god');
     if (c.i < 10 && jobs.length && num(jobs[c.i], -1) === -1) todo.push('Put it in a cauldron or on a sigil');

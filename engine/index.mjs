@@ -4,13 +4,21 @@ import { ladders, STAGES } from './ladders.mjs';
 import { coach, fmt, owned } from './coach.mjs';
 import { track } from './progress.mjs';
 import { road } from './goal.mjs';
+import { context } from './context.mjs';
+import { farOf } from './early.mjs';
+import * as world from './world.mjs';
 
 export { STAGES, fmt, SKILLS };
 
 export const ENGINE_VERSION = 5;
 const WEEK = 6.5 * 864e5, MONTH = 21 * 864e5;
 const unnamed = (s) => !s.names[0] || s.names[0].startsWith('Character ');
-const measure = (s, C, cut) => ({ tome: tome(s, C, cut), ladders: ladders(s, C) });
+// a system of a world nobody has been to is closed, whatever its keys in the save look like
+function measure(s, C, cut) {
+  const t = tome(s, C, cut), l = ladders(s, C), far = farOf({ ...context(s, C, t, l), w: world });
+  for (const v of l) if ((v.world <= 7 ? v.world : 6) > far) v.open = false; // master classes start in World 6
+  return { tome: t, ladders: l, far };
+}
 
 // The small, permanent record of one save: enough for charts and pace without keeping the save in memory.
 export function summarise(id, json, C) {
@@ -50,7 +58,7 @@ export function analyse(raws, C, fb = {}) {
   const prev = back.find((r) => now.time - r.time > WEEK) || (reports.length > 1 ? reports[0] : null);
   const last = back.find((r) => now.time - r.time > 12 * 36e5) || null;
   const old = back.find((r) => now.time - r.time > MONTH) || (reports.length > 1 && now.time - reports[0].time > 10 * 864e5 ? reports[0] : null);
-  const run = (r, p) => coach({ s: r.s, C, tome: r.tome, ladders: r.ladders, old: p });
+  const run = (r, p) => coach({ far: r.far, s: r.s, C, tome: r.tome, ladders: r.ladders, old: p });
   return { reports, now, prev, last, actions: run(now, old), lastActions: last ? run(last, null) : null, characters: characters(now.s, prev?.s, C), slab: slab(now.s, C) };
 }
 

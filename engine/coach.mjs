@@ -34,7 +34,10 @@ const GOOD_ACH = ['Two-Time Savior', 'Two Desserts!', 'Science Post Doc', 'Docto
 // Tome rows that are one-off attempts and grow with account power.
 const RECORDS = [9, 12, 14, 18, 20, 27, 28, 29, 30, 36, 37, 47, 53, 54, 56, 75, 78, 79, 82, 87, 88, 89, 90, 91, 94, 96, 98, 100, 101, 102, 110];
 
-export function coach({ s, C, tome, ladders, old }) {
+// the world an action belongs to: before that world is open it is noise. Everything else is open from the start.
+const WORLD_OF = { vials: 2, 'vials-max': 2, bubbles: 2, dungeon: 2, keys: 2, statueup: 4, 'dn-100': 3, 'dn-1b': 3, equinox: 3, pray: 3, arena: 4, beanstalk: 6, 'beanstalk-dep': 6, 'beanstalk-soon': 6, emperor: 6, lore: 7, grid: 7, zenith: 7 };
+
+export function coach({ s, C, tome, ladders, old, far = 7 }) {
   const o = s.opt, A = [];
   const own = owned(s);
   // kind: now (minutes) | week (some setup) | project (long); score sorts within the list
@@ -42,7 +45,7 @@ export function coach({ s, C, tome, ladders, old }) {
 
   // ---- one rung from a promotion: tiny missing amounts
   for (const l of ladders) {
-    if (!l.next || !l.missing.length) continue;
+    if (l.open === false || !l.next || !l.missing.length) continue;
     const gap = maxOf(l.missing.map((m) => 1 - m.cur / m.goal));
     if (gap <= 0.12 && l.missing.length <= 4 && !['equinox', 'starsigns'].includes(l.id))
       add('near-' + l.id, 'week', 72 - l.stage * 4, l.name, `${l.name}: almost at the next rung`, `You are at rung ${l.tier} of ${l.tiers} (${STAGES[l.stage]}) and only this is missing.`,
@@ -121,12 +124,12 @@ export function coach({ s, C, tome, ladders, old }) {
 
   // ---- merits
   const mer = [];
-  C.merits.forEach((w, wi) => w.forEach((m, i) => { const pts = num(s.TaskZZ4?.[wi + 1]), lv = num(s.TaskZZ2?.[wi]?.[i]); if (m.cost && lv < m.max && pts >= m.cost && !/IDK/.test(m.d)) mer.push(`W${wi + 1}: ${m.d.replace(/ ?Descline2/, '').replace(/[{}]/g, 'X')} ${lv}/${m.max} (cost ${m.cost}, you have ${pts})`); }));
+  C.merits.slice(0, far).forEach((w, wi) => w.forEach((m, i) => { const pts = num(s.TaskZZ4?.[wi + 1]), lv = num(s.TaskZZ2?.[wi]?.[i]); if (m.cost && lv < m.max && pts >= m.cost && !/IDK/.test(m.d)) mer.push(`W${wi + 1}: ${m.d.replace(/ ?Descline2/, '').replace(/[{}]/g, 'X')} ${lv}/${m.max} (cost ${m.cost}, you have ${pts})`); }));
   if (mer.length) add('merits', 'now', 74, 'Merit shop', `Merit purchases you can afford: ${mer.length}`, 'Merit points do nothing while banked.', mer);
 
   // ---- bubbles under their breakpoints
   const bl = ladders.find((l) => l.id === 'bubbles');
-  if (bl?.toNextStage.length) add('bubbles', 'week', 84, 'Alchemy bubbles', `Bubbles: ${bestTargets(bl.toNextStage).length} targets to reach ${bl.nextStage}`, `Total Bubble LV still holds ${fmt(tome.rows[22].left)} Tome points${tome.rows.every((r) => r.locked || r.left <= tome.rows[22].left) ? ', more than any other row' : ''}. A concentrated push beats spreading levels.`, bestTargets(bl.toNextStage));
+  if (bl?.toNextStage.length) add('bubbles', 'week', 84, 'Alchemy bubbles', `Bubbles: ${bestTargets(bl.toNextStage).length} ${far < 6 ? 'levels worth aiming for next' : `targets to reach ${bl.nextStage}`}`, `Total Bubble LV still holds ${fmt(tome.rows[22].left)} Tome points${tome.rows.every((r) => r.locked || r.left <= tome.rows[22].left) ? ', more than any other row' : ''}. A concentrated push beats spreading levels.`, bestTargets(bl.toNextStage));
 
   // ---- spelunking lore boss
   const lore = list(s.Spelunk?.[0]).filter((x) => num(x) > 0).length;
@@ -172,7 +175,7 @@ export function coach({ s, C, tome, ladders, old }) {
     const flat = tome.rows.filter((r) => RECORDS.includes(r.i) && !r.locked && r.frac < 0.8 && old.tome.rows[r.i].q === r.q && r.left >= 40);
     if (flat.length) add('flat', 'week', 66, 'Tome', `Personal records unmoved for ${days} days: ${flat.length}`, 'These scale with your stats, so an old attempt is usually beatable now. One try each is enough.', flat.sort((a, b) => b.left - a.left).map((r) => `${r.name}: ${fmt(r.q)} (${r.left} points left)`));
   }
-  return A.sort((a, b) => b.score - a.score);
+  return A.filter((a) => (WORLD_OF[a.id] || 0) <= far).sort((a, b) => b.score - a.score);
 }
 
 const median = (a) => { const b = [...a].sort((x, y) => x - y); return b[Math.floor(b.length / 2)]; };
