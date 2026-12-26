@@ -313,7 +313,7 @@ function tomePage() {
   view.onchange = (e) => { if (e.target.matches('select')) { TS.f = e.target.value; draw(); } };
   view.onclick = (e) => { const k = e.target.dataset?.k; if (k) { TS = { ...TS, key: k, dir: TS.key === k ? -TS.dir : k === 'name' ? 1 : -1 }; draw(); } };
 }
-const DROP = '<div class="drop"><textarea aria-label="Save JSON" placeholder="Paste the whole JSON, or drop a .json file here"></textarea><p class="acts"><button class="chunk" data-a="paste">Add this save</button> <button class="chunk dim" data-a="file">Choose file</button><input type="file" accept=".json,.txt" hidden></p></div>';
+const DROP = `<div class="drop"><textarea aria-label="Save JSON" placeholder="${WEB ? 'Paste your save here' : 'Paste the whole JSON, or drop a .json file here'}"></textarea><p class="acts"><button class="chunk" data-a="paste">Add this save</button> <button class="chunk dim" data-a="file">Choose file</button><input type="file" accept=".json,.txt" hidden></p></div>`;
 const storedRows = (R) => { const l = [...(R.history || [])].reverse().slice(0, 30); return l.length ? `<table><thead><tr><th>Saved</th><th class="r">Tome points</th><th class="r">Gained</th></tr></thead><tbody>${l.map((h, i) => `<tr><td>${day(h.time)}</td><td class="r">${h.total.toLocaleString('en-US')}</td><td class="r good">${l[i + 1] && h.total > l[i + 1].total ? `+${(h.total - l[i + 1].total).toLocaleString('en-US')}` : ''}</td></tr>`).join('')}</tbody></table>` : '<p class="empty">None yet.</p>'; };
 function saves() {
   if (WEB) return webSaves();
@@ -334,13 +334,15 @@ function saves() {
 /* ---------------- web version: getting a save in, keeping it private ---------------- */
 const out = (url, name) => `<a href="${url}" target="_blank" rel="noreferrer">${name}</a>`;
 const HOWTO = `<ol class="steps"><li>Open ${out('https://idleontoolbox.com', 'Idleon Toolbox')} and sign in. In the account menu, press <em>Copy raw data</em>.</li><li>Come back here and press <b>Paste save</b>.</li></ol><p class="alt">Using ${out('https://www.idleonefficiency.com', 'Idleon Efficiency')}? Open <em>Raw Data</em>, then <em>Copy Raw JSON</em>.</p>`;
+// First visit: get a save there, bring it here. In that order, because nobody arrives with one copied.
+const START = `<ol class="gsteps start"><li><i>1</i><div><b>Copy your save</b><p>Sign in there, open the account menu and press <em>Copy raw data</em>.</p><a class="chunk" href="https://idleontoolbox.com" target="_blank" rel="noreferrer">Open Idleon Toolbox</a></div></li><li><i>2</i><div><b>Come back and paste</b><p>Your save stays in this browser.</p><button class="chunk" data-a="clip">Paste save</button></div></li></ol>`;
 function webSaves() {
   const R = S.R;
-  const parts = [{ key: 'paste', title: 'Add a save', icon: 'Quest1', html: `${HOWTO}${DROP}<p class="note">Add a new save whenever you like. Each one is kept, so the app can show what moved.</p>${count.site === 'github' ? `<p class="note">The advisor now lives at <a class="link" href="https://www.astrocom.space/idleon/index.html">astrocom.space</a>. This address keeps working. To move, download a backup under Your data and restore it there.</p>` : ''}` },
+  const parts = [{ key: 'paste', title: R.empty ? 'Paste by hand' : 'Add a save', icon: 'Quest1', html: `${R.empty ? `<p class="note">Did the button not work? Paste into the box, on a phone by holding a finger on it. The save goes in by itself. <a class="link" href="https://www.idleonefficiency.com" target="_blank" rel="noreferrer">Idleon Efficiency</a> works too: open Raw Data, then Copy Raw JSON.</p>` : HOWTO}${DROP}<p class="note">Add a new save whenever you like. Each one is kept, so the app can show what moved.</p>${count.site === 'github' ? `<p class="note">The advisor now lives at <a class="link" href="https://www.astrocom.space/idleon/index.html">astrocom.space</a>. This address keeps working. To move, download a backup under Your data and restore it there.</p>` : ''}` },
     { key: 'account', title: 'Your game account', icon: 'DeliveryBox', html: `<div>${cloudBlock()}</div>` },
     ...(R.empty ? [] : [{ key: 'stored', title: 'Stored in this browser', icon: 'Quest84', html: storedRows(R) }]),
     { key: 'data', title: 'Your data', icon: 'InvStorage1', html: `<p class="note">Saves, ticks and settings are kept in this browser's storage on this device only. Clearing site data removes them.</p>${count.counted ? `<label class="tally"><input type="checkbox" data-count ${count.off ? '' : 'checked'}> Count my visits, without anything from my save</label>` : ''}<p class="acts"><button class="chunk dim" data-a="export">Download a backup</button> <button class="chunk dim" data-a="import">Restore a backup</button> <button class="chunk dim danger" data-a="wipe">Delete everything</button><input type="file" accept=".json" hidden data-restore="1"></p>` }];
-  view.innerHTML = `<div class="board">${R.empty ? `<section class="hero welcome"><div class="hl"><h1>Paste your IdleOn save to start</h1><p class="lead">See what to do next, world by world, and where to park everyone. Free, no account. Your save stays in this browser.</p><p class="acts"><button class="chunk" data-a="clip">Paste save from clipboard</button> <a class="chunk dim" href="#/guide">New here? Read the guide</a></p><p class="small"><a class="link" href="#/about">How it works and what we keep</a></p></div></section>` : `<header class="bh"><div class="bht"><span class="prop">${pic('InvStorage1', 'system')}</span><div><h1>Saves</h1><p class="bhn"><b>${(R.history || []).length} saves</b><small>newest ${day(R.time)}</small></p></div></div></header>`}${win('Saves', parts, 'saves')}</div>`; settle();
+  view.innerHTML = `<div class="board">${R.empty ? `<section class="hero welcome"><div class="hl"><h1>Paste your IdleOn save to start</h1><p class="lead">See what to do next and where to park everyone. Free, no account.</p>${START}<p class="acts"><a class="chunk dim" href="#/guide">New here? Read the guide</a></p><p class="small"><a class="link" href="#/about">How it works and what we keep</a></p></div></section>` : `<header class="bh"><div class="bht"><span class="prop">${pic('InvStorage1', 'system')}</span><div><h1>Saves</h1><p class="bhn"><b>${(R.history || []).length} saves</b><small>newest ${day(R.time)}</small></p></div></div></header>`}${win('Saves', parts, 'saves')}</div>`; settle();
   const go = async (fn, b) => { if (b) b.disabled = true; try { const r = await fn(); toast(r.changed === false ? 'That save was already stored.' : `Saved. ${r.characters.length} characters, ${day(r.time)}.`); await load(); location.hash = '#/'; route(); } catch (e) { toast(e.message); } finally { if (b) b.disabled = false; } };
   const post = (text) => api('api/import', { method: 'POST', body: text });
   view.onclick = async (e) => {
@@ -358,6 +360,8 @@ function webSaves() {
     if (e.target.hasAttribute('data-restore')) { try { const d = JSON.parse(t); if (d.app !== 'idleon-advisor') throw new Error('not a backup'); for (const s of d.saves || []) await post(s.json); if (d.user) await saveUser(d.user); await load(); toast(`Restored ${(d.saves || []).length} saves.`); route(); } catch (x) { toast('That is not a backup from this app.'); } return; }
     go(() => post(t));
   };
+  // a pasted save goes straight in: a phone would struggle to show that much text in the box
+  $('.drop textarea', view).onpaste = (e) => { const t = e.clipboardData?.getData('text')?.trim(); if (t?.startsWith('{')) { e.preventDefault(); toast('Reading your save.'); go(() => post(t)); } };
   const d = $('.drop', view);
   d.ondragover = (e) => { e.preventDefault(); d.classList.add('over'); }; d.ondragleave = () => d.classList.remove('over');
   d.ondrop = async (e) => { e.preventDefault(); d.classList.remove('over'); const f = e.dataTransfer.files[0]; if (f) { const t = await f.text(); go(() => post(t)); } };
@@ -520,13 +524,17 @@ addEventListener('hashchange', () => route());
 // One click: whatever save is on the clipboard goes in.
 $('#paste').onclick = async (e) => {
   const b = e.currentTarget; b.disabled = true;
+  // the box is the way in when the button is not: bring it into view, ready to paste
+  const byHand = (why) => { toast(why); const box = $('.drop textarea', view); if (!box) return; box.closest('.pane')?.hidden || (box.focus({ preventScroll: true }), box.scrollIntoView({ block: 'center' })); };
   try {
-    const text = (await navigator.clipboard.readText()).trim();
-    if (!text) { toast('The clipboard is empty. Copy your save JSON first.'); return; }
+    let text; try { text = (await navigator.clipboard.readText()).trim(); } catch { byHand($('.drop textarea', view) ? 'This browser does not let the button read what you copied. Paste it into this box.' : 'This browser does not let the button read what you copied. Paste it into the box on the Saves page.'); return; }
+    if (!text) { toast('Nothing is copied yet. Copy your save first.'); return; }
+    if (!text.startsWith('{')) { toast('What you copied is not a save. Press Copy raw data in Idleon Toolbox, then come back.'); return; }
+    toast('Reading your save.');
     const r = await api('/api/import', { method: 'POST', body: text });
     toast(r.changed === false ? 'That save is already in.' : `Save added: ${day(r.time)}.`);
-    await refresh(null, true);
-  } catch (x) { toast(/permission|denied|not allowed/i.test(x.message) ? 'The browser blocked the clipboard. Paste it into the box on the Saves page.' : x.message); }
+    if (location.hash.startsWith('#/saves')) { await load(); location.hash = '#/'; } else await refresh(null, true);
+  } catch (x) { toast(x.message); }
   finally { b.disabled = false; }
 };
 $('#find').onclick = () => { location.hash = '#/bag'; setTimeout(() => $('#bq')?.focus(), 60); };
