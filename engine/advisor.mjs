@@ -1,6 +1,6 @@
 // The advisor: reads the whole report and decides. It picks a small focus and stays on it, builds today's session to
 // the time you have, plans the overnight AFK, and tells you what your last session changed. Pure: same input, same advice.
-import { num, list } from './parse.mjs';
+import { num, list, parkedAt } from './parse.mjs';
 import { fmt } from './coach.mjs';
 import { worldKills, STAGES } from './ladders.mjs';
 import { context, liveSteps } from './context.mjs';
@@ -197,12 +197,12 @@ function overnight(s, C, rep) {
   // only characters that share a mob with others are suggested, so one always stays on each current spot
   const spare = [], used = {};
   const nearly = (c) => { const m = s[`CurrentMap_${c.i}`], need2 = num(list(C.mapPortals?.[m])[0]), left2 = num(list(list(s[`KLA_${c.i}`])[m])[0], -1); return need2 > 0 && left2 > 0 && left2 < need2 * 0.25; };
-  for (const c of rep.characters.filter((v) => !nearly(v)).sort((a, b) => b.away - a.away)) if (!need.has(c.target) && crowd[c.target] - (used[c.target] || 0) > 1) { used[c.target] = (used[c.target] || 0) + 1; spare.push(c); }
+  for (const c of rep.characters.filter((v) => !nearly(v) && !parkedAt(s, v.i)).sort((a, b) => b.away - a.away)) if (!need.has(c.target) && crowd[c.target] - (used[c.target] || 0) > 1) { used[c.target] = (used[c.target] || 0) + 1; spare.push(c); }
   const busy = new Set(parked.map((c) => c.target)), todo = targets.filter((m) => !busy.has(m.name));
   const n = Math.min(todo.length, Math.max(1, Math.ceil(spare.length / 2)), spare.length);
   return {
     goal: fmt(goal), total: targets.length, parked: parked.map((c) => ({ name: c.name, target: c.target })),
     moves: todo.slice(0, n).map((m, i) => ({ who: spare[i].name, from: spare[i].target, to: m.name, w: m.w, left: goal - m.kills })),
-    crowds: Object.entries(crowd).filter(([t, k]) => k > 2 && !need.has(t)).map(([target, k]) => ({ target, n: k })),
+    crowds: Object.entries(crowd).filter(([t, k]) => k > 2 && !need.has(t) && !rep.characters.some((c) => c.target === t && parkedAt(s, c.i))).map(([target, k]) => ({ target, n: k })),
   };
 }

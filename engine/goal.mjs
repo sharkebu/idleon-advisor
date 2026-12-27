@@ -1,7 +1,7 @@
 // The goal planner. Pick a World 7 map; this works out who should walk there, what holds the date back and what each
 // move is worth. Every speed is kills per claimed AFK hour, measured between your own saves. What was never measured
 // is called an estimate or left open, never made up.
-import { num, list } from './parse.mjs';
+import { num, list, parkedAt } from './parse.mjs';
 import { WORLD } from './world.mjs';
 import { MUNCH_MAPS } from './ready.mjs';
 import { SPAWNS, setup, upgrades, lessons } from './speed.mjs';
@@ -96,7 +96,7 @@ const BUSY = new Set([...MUNCH_MAPS, 216]);
 const onRoad = (p, doors) => doors.some((e) => e.m === p.m && num(p.left[e.m]?.[e.d]) > 0);
 
 // ---- the plan for one target
-export function plan({ now, sums, C, target, dust = 0, doorCost = 2e9, own = new Set(), up = null, fight = null }) {
+export function plan({ now, sums, C, target, dust = 0, doorCost = 2e9, own = new Set(), up = null, fight = null, asked = true }) {
   const doors = path(target), all = samples(sums), n = now.length, memo = {}, req = (m, d) => num(list(C.mapPortals?.[m])[d]);
   const rate = (c, m) => (memo[`${c}_${m}`] ??= guess(all, c, m, n, Infinity, fight) || { none: true });
   const pace = (c, m) => { const r = rate(c, m); return r.none ? null : r; };
@@ -105,13 +105,14 @@ export function plan({ now, sums, C, target, dust = 0, doorCost = 2e9, own = new
   // the date that counts: the first character to arrive that is not there yet
   const first = (w) => { let best = Infinity, who = null; w.arrive.forEach((t, c) => { if (!there.includes(c) && t < best) { best = t; who = c; } }); return { days: best, who }; };
   const today = now.flatMap((p, c) => (onRoad(p, doors) ? [c] : [])), everyone = now.map((_, c) => c);
-  const a = first(run(today)), full = first(run(everyone));
+  const a = first(run(today)), full = first(run(everyone.filter((c) => asked || !now[c].post)));
 
   // The smallest team that makes the best date within a tenth, about what the measured speeds are good for. Characters
   // with a post of their own are let go first, then those who would have to move, then the slowest.
-  let team = everyone.filter((c) => !there.includes(c));
+  // Nobody leaves the Lab or the altar for a goal the app picked by itself, only for one the player asked for.
+  const able = everyone.filter((c) => asked || !now[c].post); let team = able.filter((c) => !there.includes(c));
   if (Number.isFinite(full.days)) {
-    const all0 = run(everyone).arrive, cost = (c) => (BUSY.has(now[c].m) ? 2 : today.includes(c) ? 0 : 1);
+    const all0 = run(able).arrive, cost = (c) => (BUSY.has(now[c].m) || now[c].post ? 2 : today.includes(c) ? 0 : 1);
     const order = [...team].sort((p, q) => cost(q) - cost(p) || all0[q] - all0[p]);
     for (const c of order) { const t = team.filter((v) => v !== c); if (first(run(t)).days <= full.days * 1.1) team = t; }
   }
@@ -162,14 +163,14 @@ export function review(sums) {
 // ---- everything the page needs
 const SEASON = 90; // days
 export function goalView(s, C, sums, target, fight = null) {
-  const now = road(s), maps = Object.keys(PARENT).map(Number).filter((m) => !/^unused|filler/i.test(name(m)) && path(m)[0]?.m === FIRST), reach = (m) => now.filter((p) => path(m).every((e) => num(p.left[e.m]?.[e.d], num(list(C.mapPortals?.[e.m])[e.d])) <= 0)).length;
+  const now = road(s).map((p, c) => ({ ...p, post: parkedAt(s, c) })), maps = Object.keys(PARENT).map(Number).filter((m) => !/^unused|filler/i.test(name(m)) && path(m)[0]?.m === FIRST), reach = (m) => now.filter((p) => path(m).every((e) => num(p.left[e.m]?.[e.d], num(list(C.mapPortals?.[e.m])[e.d])) <= 0)).length;
   if (!now.some((p) => Object.keys(p.left).length)) return null;
   const options = maps.map((m) => ({ m, name: name(m), there: reach(m), depth: path(m).length })).filter((v) => v.there < now.length).sort((a, b) => a.depth - b.depth || a.m - b.m);
   if (!options.length) return null;
   const own = new Set(list(s.Compass?.[2]).map(String));
   // without a choice of yours: the deepest new map that opens within about a season
   // and whose speeds are known, else the soonest one
-  const make = (m) => plan({ now, sums, C, target: m, dust: num(s.opt?.[360]), own, fight, up: (team, hold) => upgrades(s, team, hold) });
+  const make = (m) => plan({ now, sums, C, target: m, dust: num(s.opt?.[360]), own, fight, asked: !!target, up: (team, hold) => upgrades(s, team, hold) });
   let pick = options.find((v) => v.m === target), got = pick && make(pick.m);
   if (!pick) {
     const fresh = options.filter((v) => !v.there), tried = (fresh.length ? fresh : options).map((v) => ({ v, p: make(v.m) })).filter((q) => Number.isFinite(q.p.best) && q.p.best > 0);
