@@ -1,4 +1,5 @@
-// Local only. Serves the tracker on 127.0.0.1, keeps every save it reads and runs the advisor. Nothing is sent anywhere.
+// Local only. Serves the tracker on 127.0.0.1, keeps every save it reads and runs the advisor. Nothing of a save is sent anywhere.
+// The pictures are not part of the download: a missing one is fetched once from the published site and kept in data/icons.
 import http from 'node:http';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -118,6 +119,21 @@ const body = (req) => new Promise((ok, no) => {
   req.on('data', (c) => { n += c.length; if (n > 40e6) { no(new Error('File is over 40 MB.')); req.destroy(); } else parts.push(c); });
   req.on('end', () => ok(Buffer.concat(parts).toString('utf8'))); req.on('error', no);
 });
+const FILES = process.env.TRACKER_FILES ?? 'https://sharkebu.github.io/idleon-advisor/icons/', coming = new Map();
+const isPicture = (b) => b.subarray(1, 4).toString() === 'PNG' || b.subarray(0, 4).toString() === 'wOFF';
+function picture(name) {
+  const file = path.join(ICONS, name);
+  return fs.promises.readFile(file).catch(() => {
+    if (!FILES) return null;
+    if (!coming.has(name)) coming.set(name, (async () => {
+      const r = await fetch(FILES + name, { signal: AbortSignal.timeout(15e3) }), b = r.ok ? Buffer.from(await r.arrayBuffer()) : null;
+      if (!b || !isPicture(b)) return null;
+      try { fs.mkdirSync(ICONS, { recursive: true }); writeAtomic(file, b); } catch { /* shown now, fetched again next time */ }
+      return b;
+    })().catch(() => null).finally(() => coming.delete(name)));
+    return coming.get(name);
+  });
+}
 const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.png': 'image/png', '.svg': 'image/svg+xml', '.webmanifest': 'application/manifest+json' };
 
 export const server = http.createServer(async (req, res) => {
@@ -151,7 +167,7 @@ export const server = http.createServer(async (req, res) => {
     }
     const pic = /^\/icons\/([\w-]{1,60}\.(?:png|woff))$/.exec(url.pathname);
     if (pic) {
-      const buf = await fs.promises.readFile(path.join(ICONS, pic[1])).catch(() => null);
+      const buf = await picture(pic[1]);
       res.writeHead(buf ? 200 : 404, buf ? { 'content-type': pic[1].endsWith('f') ? 'font/woff' : 'image/png', 'cache-control': 'max-age=86400' } : { 'cache-control': 'no-store' });
       return res.end(buf || undefined);
     }

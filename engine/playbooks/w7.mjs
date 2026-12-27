@@ -156,10 +156,11 @@ function demand(x, presses) {
 const glimboOpen = (x) => grid(x, 149) >= 1;
 // Prices are before the event shop and companion discounts, so the counts are a lower bound.
 // the characters two overnight steps already claim, so no third step asks for them
-const portalChar = (x) => { const r = roads(x)[0]; return r && r.n >= 1 && tomeLeft(x, 117) && !buttonReached(x) ? r.c.i : -1; };
+const walkers = (x) => roads(x).filter((r) => !x.parked(r.c.i));
+const portalChar = (x) => { const r = walkers(x)[0]; return r && r.n >= 1 && tomeLeft(x, 117) && !buttonReached(x) ? r.c.i : -1; };
 // how many Chapter Two pages to collect, and for which bonus: POW reads from 10,000, amber from 200,000
 const pageGoal = (x) => { const pow = x.num(sp(x, 8)[6]), amber = x.num(sp(x, 8)[7]), first = !pow; return { goal: first ? 1e4 : 2e5, what: first ? 'POW' : 'amber', lv: first ? pow : amber, have: x.own('Spelunking1').total }; };
-const chapterChar = (x) => (x.num(sp(x, 8)[8]) > 0 ? -1 : x.chars.map((c) => ({ i: c.i, left: x.num(x.list(x.s[`KLA_${c.i}`]?.[307])[0], NaN) })).filter((r) => Number.isFinite(r.left) && r.i !== portalChar(x)).sort((a, b) => a.left - b.left)[0]?.i ?? -1);
+const chapterChar = (x) => (x.num(sp(x, 8)[8]) > 0 ? -1 : x.chars.map((c) => ({ i: c.i, left: x.num(x.list(x.s[`KLA_${c.i}`]?.[307])[0], NaN) })).filter((r) => Number.isFinite(r.left) && r.i !== portalChar(x) && !x.parked(r.i)).sort((a, b) => a.left - b.left)[0]?.i ?? -1);
 function glimboRows(x) {
   const done = res(x, 12);
   return GLIMBO.map(([vault, raw, g, flag], i) => {
@@ -244,7 +245,7 @@ export default [
       { id: 'pow-shop', when: 'daily', minutes: 5, show: (x) => shopStep(x, POW_SHOP, 'first-column POW') },
       { id: 'amber-shop', when: 'daily', minutes: 5, show: (x) => shopStep(x, AMBER_SHOP, 'third-column amber') },
       { id: 'low-levels', when: 'overnight', minutes: 3, show(x) {
-        const l = x.chars.map((c) => ({ c, lv: Math.max(0, c.lv(19)) })).sort((a, b) => a.lv - b.lv), top = x.num(l.at(-1)?.lv), busy = [portalChar(x), chapterChar(x)], low = l.filter((r) => r.lv < 0.75 * top && !busy.includes(r.c.i)).slice(0, 3);
+        const l = x.chars.map((c) => ({ c, lv: Math.max(0, c.lv(19)) })).sort((a, b) => a.lv - b.lv), top = x.num(l.at(-1)?.lv), busy = [portalChar(x), chapterChar(x)], low = l.filter((r) => r.lv < 0.75 * top && !busy.includes(r.c.i) && !x.parked(r.c.i)).slice(0, 3);
         if (!spelunkOpen(x) || !low.length) return null;
         return { do: 'Rotate your lowest Spelunkers into an AFK Spelunking tunnel', detail: fit('', low.map((r) => `${r.c.name} (${r.c.cls}) LV ${r.lv}`), `. Your best is LV ${top}. Each level gives +1 max stamina and feeds Learning the POW.`) };
       } },
@@ -255,7 +256,7 @@ export default [
       } },
       { id: 'chapter-three', when: 'overnight', minutes: 3, show(x) {
         if (!spelunkOpen(x) || x.num(sp(x, 8)[8]) > 0) return null;
-        const l = x.chars.map((c) => ({ c, left: x.num(x.list(x.s[`KLA_${c.i}`]?.[307])[0], NaN) })).filter((r) => Number.isFinite(r.left) && r.c.i !== portalChar(x)).sort((a, b) => a.left - b.left);
+        const l = x.chars.map((c) => ({ c, left: x.num(x.list(x.s[`KLA_${c.i}`]?.[307])[0], NaN) })).filter((r) => Number.isFinite(r.left) && r.c.i !== portalChar(x) && !x.parked(r.c.i)).sort((a, b) => a.left - b.left);
         if (!l.length || !l.some((r) => r.left < x.num(x.list(x.C.mapPortals?.[307])[0]))) return null;
         if (l[0].left <= 0) return { do: 'AFK a character at the Chapter Three tunnel in Middle of Nowhere', detail: `${l[0].c.name} can get there. Chapter Three gives up to +25 max stamina (100+ stacks) and +50% stamina regeneration (10,000+ stacks).` };
         return { do: `${x.num(x.s[`CurrentMap_${l[0].c.i}`]) === 307 ? 'Keep' : 'Put'} ${l[0].c.name} on Plastic Basin to finish the portal to Middle of Nowhere`, detail: `${f(x, l[0].left)} kills left there, the fewest of your characters. It leads to Chapter Three: up to +25 max stamina and +50% stamina regeneration.` };
@@ -326,13 +327,13 @@ export default [
     sources: ['ref/itb/parsers/world-7/button.ts', 'https://www.digitaltq.com/wiki/idleon/the-button'],
     steps: [
       { id: 'portals', when: 'overnight', minutes: 3, show(x) {
-        const r = roads(x)[0];
+        const r = walkers(x)[0];
         if (!r || r.n < 1 || !tomeLeft(x, 117) || buttonReached(x)) return null;
         const [m, , multi] = BUTTON_ROAD[r.n];
         return { do: `${x.num(x.s[`CurrentMap_${r.c.i}`]) === m ? 'Keep' : 'Put'} ${r.c.name} on ${map(x, m)} and work through its portal`, detail: `${f(x, r.left)} kills left there, then ${plural(BUTTON_ROAD.length - r.n - 1, 'more portal')} to Trench Precipice.${multi ? ` The game lists ${multi} characters for this map, so check the portal tooltip.` : ''}` };
       } },
       { id: 'followers', when: 'overnight', minutes: 5, show(x) {
-        const l = roads(x), back = l.filter((r) => r.n >= 1 && r.n < l[0].n), group = back.filter((r) => r.n === back[0].n);
+        const l = walkers(x), back = l.filter((r) => r.n >= 1 && r.n < l[0].n), group = back.filter((r) => r.n === back[0].n);
         if (!group.length || !tomeLeft(x, 117) || buttonReached(x)) return null;
         return { do: `Move your other strong killers to ${map(x, BUTTON_ROAD[back[0].n][0])} and open its portal`, detail: fit('Kills left there: ', group.slice(0, 5).map((r) => `${r.c.name} ${f(x, r.left)}`), '. Later maps list several characters.') };
       } },

@@ -1,11 +1,15 @@
 // The team plan: one job for every character, in the order to log in. Master classes first take the farm only they can
 // do, then the Lab, the skill leader and the places your focus asks for; the rest keep pushing kills.
-import { num, list } from './parse.mjs';
+import { num, list, parkedAt } from './parse.mjs';
+import D from './live-data.mjs';
+
+const FARMS = { 'Arcane Cultist': ['tesseract', 'Tachyons'], 'Death Bringer': ['grimoire', 'Bones'], 'Wind Walker': ['compass', 'Stardust'] };
 import { lexicon, node, WORLD } from './world.mjs';
 import { gearUps } from './gear.mjs';
 import { munchers, MUNCH_MAPS } from './ready.mjs';
 import { farOf, nextDoor } from './early.mjs';
 import { loose } from './loose.mjs';
+import { fmt } from './coach.mjs';
 
 const SKILL = { 1: 'Mining', 3: 'Choppin', 4: 'Fishing', 6: 'Catching' };
 let MOBS = null;
@@ -71,6 +75,16 @@ export function teamPlan({ s, C, rep, brief, x }) {
     else if (c.mapId === 216 && c.raw && c.raw !== 'Nothing') give(c, { role: 'The Hole', why: c.raw === 'caveC' ? 'Ancient Golems drop torches for the Temple.' : 'Its cavern only grows while someone stands in it.', task: `Keep it on ${c.target} in The Hole.`, detail: '', place: null, board: 'caverns', kind: 'keep' });
   }
 
+  // 0c. the Laboratory and the altar are such places too. The week's vote is named when the save carries it.
+  const vote = num(list(s.servervars?.voteCategories)[0], -1), POST = {
+    Laboratory: { role: 'Laboratory', why: 'It gains Lab EXP here, and Lab reach grows with it.', vote: 31, says: 'Lab EXP', board: 'lab' },
+    Divinity: { role: 'Divinity', why: 'It gains Divinity EXP and points here.', vote: 23, says: 'Divinity EXP', board: 'divinity' },
+  };
+  for (const c of chars) {
+    const p = POST[parkedAt(s, c.i)]; if (!p) continue;
+    give(c, { role: p.role, why: `${p.why}${vote === p.vote ? ` This week's Bonus Ballot adds at least ${D.ballot[vote][1]}% ${p.says}.` : ''}`, task: `Keep it in ${c.raw === 'Laboratory' ? 'the Laboratory' : 'Divinity'}.`, detail: '', place: null, board: p.board, kind: 'keep' });
+  }
+
   // 1. farms only one class can do
   const farm = (cls, book, sid, role, why) => {
     const l = of(cls), st = step(book, sid), lad = ladder(book);
@@ -89,7 +103,7 @@ export function teamPlan({ s, C, rep, brief, x }) {
 
   // 2. one Laboratory character: the highest Lab level. A character linked to Arctis counts as in the Lab from anywhere.
   const arctis = chars.some((c) => num(s.Divinity?.[12 + c.i], -1) === 1);
-  const lab = arctis && !chars.some((c) => c.raw === 'Laboratory') ? null : pick((c) => c.lv[12] + (c.raw === 'Laboratory' ? 1000 : 0));
+  const lab = arctis || chars.some((c) => c.raw === 'Laboratory') ? null : pick((c) => c.lv[12]);
   if (lab && lab.lv[12] > 0) give(lab, { role: 'Laboratory', why: `Highest Lab level on the account (${lab.lv[12]}). Lab reach grows with it.`, task: 'Set AFK target to the Laboratory and keep it there.', detail: '', place: null, board: 'lab', kind: 'skill', target: 'Laboratory' });
 
   // 2b. overnight advice that names a character (finish a portal) keeps that character on it; play-time advice becomes a note
@@ -146,6 +160,25 @@ export function teamPlan({ s, C, rep, brief, x }) {
       : { role: 'Fighting', why: use(c), task: `Keep it on ${c.target} (${c.map}).`, detail: '', place: null, kind: 'keep' });
   }
 
+  // 6. a parked character with something clearly better to do gets a hint, not an order: a pasted save rarely says why it is
+  // there. Silent in the week of its own vote, and for the best Lab character, whose place is the Lab.
+  const bought = new Set(list(s.Compass?.[2]).map(String)), W0 = (far - 1) * 50, inLab = chars.filter((c) => c.raw === 'Laboratory').sort((a, b) => b.lv[12] - a.lv[12])[0], taken = new Set();
+  const nearDoor = (c) => {
+    let best = null;
+    for (let m = W0; m < W0 + 50; m++) list(list(s[`KLA_${c.i}`])[m]).forEach((v, d) => {
+      const req = num(list(C.mapPortals?.[m])[d]), left = num(v), to = list(WORLD.portalDest?.[m])[d], name = WORLD.mapNames[to];
+      if (!(req > 0 && left > 0 && left < req * 0.25) || to === m || !name || /^(unused|filler)/i.test(name) || bought.has(`${m}_${d}`)) return;
+      if (!best || left / req < best.share) best = { share: left / req, left, m, name };
+    });
+    return best;
+  };
+  for (const c of chars) {
+    const p = POST[parkedAt(s, c.i)], j = plan[c.i]; if (!p || j.kind !== 'keep' || vote === p.vote || c === inLab) continue;
+    const [book, what] = FARMS[c.cls] || [], lad = book && ladder(book), door = nearDoor(c), unless = D.ballot[vote] ? 'The weekly bonus is a different one now, so ' : 'If it is not here for the weekly bonus, ';
+    if (book && lad && !lad.done && brief.focus?.some((f) => f.id === book) && !taken.has(book) && !chars.some((o) => plan[o.i].kind === 'unique' && plan[o.i].board === book)) { taken.add(book); j.hint = what; j.detail = `${unless}${what} would be worth more: only ${/^A/.test(c.cls) ? 'an' : 'a'} ${c.cls} can farm ${what === 'Stardust' ? 'it' : 'them'}.`; }
+    else if (door) { j.hint = WORLD.mapNames[door.m]; j.detail = `${unless}${j.hint} is the better place: ${fmt(Math.ceil(door.left))} more kills open ${door.name} for it.`; }
+  }
+
   // the small things to fix the next time you log in on a character
   const jobs = list(s.CauldronJobs1), pocket = num(s.Divinity?.[25]), ups = gearUps(s).filter((g) => g.ready && g.slot === 'Weapon');
   const ends = loose(x);
@@ -161,7 +194,7 @@ export function teamPlan({ s, C, rep, brief, x }) {
     const traps = list(s[`PldTraps_${c.i}`]).filter((t) => Array.isArray(t) && num(t[0], -1) >= 0).length;
     if (list(s[`PldTraps_${c.i}`]).length && traps === 0) todo.push('Place traps');
     const stay = j.kind === 'keep' || j.kind === 'push' || (p && at(c, p)) || (j.target && c.raw === j.target);
-    return { i: c.i, name: c.name, cls: c.cls, ci: c.ci, level: c.level, now: { target: c.target || 'nothing', map: c.map, mapId: c.mapId }, role: j.role, why: j.why, task: j.task, detail: j.detail, place: p ? { id: p.id, name: p.name, map: p.map, w: p.w, mapName: WORLD.mapNames[p.map] || '' } : null, board: j.board || null, kind: j.kind, stay: !!stay, todo };
+    return { i: c.i, name: c.name, cls: c.cls, ci: c.ci, level: c.level, now: { target: c.target || 'nothing', map: c.map, mapId: c.mapId }, role: j.role, why: j.why, task: j.task, detail: j.detail, hint: j.hint || null, place: p ? { id: p.id, name: p.name, map: p.map, w: p.w, mapName: WORLD.mapNames[p.map] || '' } : null, board: j.board || null, kind: j.kind, stay: !!stay, todo };
   });
   // log in on the characters that need you first: moves, then unique farms, then the rest
   const order = (r) => (!r.stay ? 0 : r.kind === 'unique' ? 1 : r.kind === 'push' ? 2 : r.todo.length ? 3 : 4);

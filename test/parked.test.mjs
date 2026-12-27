@@ -1,0 +1,42 @@
+// Characters in the Laboratory or at the altar stay there: players send them on purpose, often for the week's vote.
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import { createService } from '../engine/service.mjs';
+import { plan } from '../engine/goal.mjs';
+
+const C = JSON.parse(fs.readFileSync(new URL('../app/catalog.json', import.meta.url), 'utf8')), dir = new URL('../data/snapshots/', import.meta.url);
+const files = fs.existsSync(dir) ? fs.readdirSync(dir).filter((f) => f.endsWith('.json')).sort().slice(-3) : [], real = { skip: files.length ? false : 'no saves in data/snapshots' };
+const view = (change) => {
+  const saves = new Map(files.map((f) => { const j = JSON.parse(fs.readFileSync(new URL(f, dir), 'utf8')); change(j.data || j, j); return [f, JSON.stringify(j)]; }));
+  return createService({ C, store: { ids: () => [...saves.keys()], read: (id) => saves.get(id), stamp: (id) => id, add() {} }, keep: { user: { load: () => ({}), save() {} }, history: { load: () => ({}), save() {} } } }).view();
+};
+const send = (s, who, where) => who.forEach((i) => { s[`AFKtarget_${i}`] = where; s[`CurrentMap_${i}`] = where === 'Laboratory' ? 150 : 200; });
+
+test('nobody is moved out of the Laboratory or Divinity', real, () => {
+  const lab = [1, 3, 5], altar = [0, 2, 4], v = view((s) => { send(s, lab, 'Laboratory'); send(s, altar, 'Divinity'); }), t = v.brief.team;
+  assert.deepEqual(v.brief.failed, []);
+  for (const i of [...lab, ...altar]) { const r = t.find((q) => q.i === i); assert.ok(r.stay, `${i}: ${r.task}`); assert.equal(r.role, lab.includes(i) ? 'Laboratory' : 'Divinity'); }
+  const names = [...lab, ...altar].map((i) => v.characters[i].name);
+  for (const m of v.brief.overnight?.moves || []) assert.ok(!names.includes(m.who), `${m.who} to ${m.to}`);
+  for (const l of Object.values(v.brief.steps)) for (const st of l.filter((q) => q.when === 'overnight')) for (const n of names) assert.ok(!new RegExp(`(Put|Keep|Move) ${n}\\b`).test(st.do), st.do);
+});
+test('the vote is named only when the save carries it', real, () => {
+  const why = (vote) => view((s, j) => { send(s, [1], 'Laboratory'); if (vote == null) delete j.servervars; else j.servervars = { voteCategories: [vote, 1, 2, 3] }; }).brief.team.find((r) => r.i === 1).why;
+  assert.match(why(31), /Bonus Ballot adds at least 90% Lab EXP/); assert.doesNotMatch(why(23), /Ballot/); assert.doesNotMatch(why(null), /Ballot/);
+});
+test('a goal the app picked leaves the Lab alone, one the player asked for may call on it', () => {
+  const now = [{ m: 1, at: 0, left: { 301: [5e6] }, post: 'Laboratory' }], fight = [{ maps: Array.from({ length: 27 }, (_, k) => ({ m: 300 + k, perHour: 1e6 })) }], go = (asked) => plan({ now, sums: [{ time: 1, road: now }], C, target: 302, fight, asked });
+  assert.deepEqual(go(false).team, []); assert.deepEqual(go(true).team, [0]);
+});
+test('a parked character with a clearly better job gets a hint and still stays', real, () => {
+  const at = (vote, near) => view((s, j) => {
+    send(s, [0, 1, 2], 'Laboratory'); const kla = JSON.parse(typeof s.KLA_1 === 'string' ? s.KLA_1 : JSON.stringify(s.KLA_1)), cp = kla.map((m) => m.map((v) => (v > 0 ? 9e15 : v)));
+    if (near) cp[320] = [1.5e6, ...cp[320].slice(1)]; for (const i of [0, 1, 2]) { s[`KLA_${i}`] = JSON.stringify(i === 1 ? cp : kla.map((m) => m.map((v) => (v > 0 ? 9e15 : v)))); const lv = JSON.parse(typeof s[`Lv0_${i}`] === 'string' ? s[`Lv0_${i}`] : JSON.stringify(s[`Lv0_${i}`])); lv[12] = i === 0 ? 200 : 50; s[`Lv0_${i}`] = JSON.stringify(lv); s[`CharacterClass_${i}`] = 7; }
+    if (vote == null) delete j.servervars; else j.servervars = { voteCategories: [vote, 1, 2, 3] };
+  }).brief.team.filter((r) => r.i < 3).sort((a, b) => a.i - b.i);
+  const plain = at(null, false), near = at(null, true), other = at(5, true), own = at(31, true);
+  for (const l of [plain, near, other, own]) assert.ok(l.every((r) => r.stay));
+  assert.ok(plain.every((r) => !r.hint)); assert.equal(near[0].hint, null); assert.equal(near[2].hint, null);
+  assert.match(near[1].detail, /^If it is not here for the weekly bonus, .+ more kills open .+ for it\.$/); assert.match(other[1].detail, /^The weekly bonus is a different one now/); assert.equal(own[1].hint, null);
+});

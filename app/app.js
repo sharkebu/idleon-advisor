@@ -102,6 +102,7 @@ function team(notes) {
   const l = S.R.brief.team || []; if (painted() && !notes) { wall(view, l, spotOf, goalStrip()); return; }
   const mv = l.filter((r) => !r.stay), st = l.filter((r) => r.stay);
   view.innerHTML = `<h1>Team</h1>${goalStrip()}<div class="flow" style="margin-top:18px"><section class="chap w2"><h2><i>${glyph('arrow')}</i>Move</h2><div>${mv.map(parkRow).join('') || '<p class="empty">Everyone is in place.</p>'}</div></section><section class="chap w1"><h2><i>${glyph('check')}</i>Stay</h2><div>${st.map(parkRow).join('')}</div></section></div>`;
+  if (S.peek != null) { const d = $(`[data-id="team:${S.peek}"]`, view); S.peek = null; if (d) { d.open = true; requestAnimationFrame(() => d.scrollIntoView({ block: 'center' })); } }
 }
 
 /* ---------------- goal: one World 7 map and the way down to it ---------------- */

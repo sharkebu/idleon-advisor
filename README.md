@@ -41,7 +41,8 @@ Tick what you did. Daily things come back at 04:00, others after a few days if y
 The same app can run on your PC and read your cloud save while the game runs, every five minutes, read only. It needs
 [Node.js](https://nodejs.org) 22 or newer: download this repository, double-click `Open Tracker.cmd` on Windows (or run
 `npm start` and open `http://127.0.0.1:3100` on Linux), and start the game with the **Play IdleOn** button in the app.
-That opens a debug port on 127.0.0.1 while the game runs.
+That opens a debug port on 127.0.0.1 while the game runs. The pictures are not in the download: the app gets each one from the
+published site the first time it shows it, and keeps it in `data/icons`.
 
 ## Not official
 

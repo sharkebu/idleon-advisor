@@ -22,6 +22,8 @@ export const num = (v, d = 0) => {
 };
 export const list = (v) => (Array.isArray(v) ? v : v && typeof v === 'object' ? Object.values(v) : []);
 export const sum = (a) => list(a).reduce((s, v) => s + num(v), 0);
+// Laboratory and Divinity are places a player parks a character in on purpose (often for the week's vote): no advice pulls it out.
+export const parkedAt = (s, i) => { const t = s[`AFKtarget_${i}`]; return t === 'Laboratory' || t === 'Divinity' ? t : null; };
 export const maxOf = (a) => Math.max(0, ...list(a).map((v) => num(v)));
 // game quirk: log10 is computed with 2.30259 instead of ln(10)
 export const lavaLog = (v) => Math.log(Math.max(num(v), 1)) / 2.30259;

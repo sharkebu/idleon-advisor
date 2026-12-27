@@ -4,6 +4,8 @@ import { qrSvg } from './qr.js';
 const view = $('#view');
 const post = (u, body) => api(u, { method: 'POST', body: body && JSON.stringify(body) });
 
+const DESKTOP = globalThis.ADVISOR_REPO ? ` <a class="link" href="${esc(globalThis.ADVISOR_REPO)}#desktop-version-optional-windows--linux" target="_blank" rel="noreferrer">How to get it</a>` : '';
+
 /* ---- on the PC: sign in with Google, then show a QR code ---- */
 let timer = null;
 export async function phone(quiet) {
@@ -32,7 +34,7 @@ export async function phone(quiet) {
 let sealed = null;
 export function link(text, done) {
   if (text) { sealed = text; history.replaceState(null, '', '#/link'); } // keep the sign-in out of the address bar and history
-  if (!sealed) { view.innerHTML = '<h1>Connect this phone</h1><p class="lead">On your PC, open IdleOn Advisor, choose Phone and scan the QR code shown there.</p>'; return; }
+  if (!sealed) { view.innerHTML = '<h1>Connect this phone</h1><p class="lead">The QR code is in the desktop version of IdleOn Advisor, a separate program for your PC: open More, then Phone there. Without it, paste your save instead.</p><p><a class="btn" href="#/saves">Paste my save</a></p>'; return; }
   view.innerHTML = `<h1>Connect this phone</h1><p class="lead">Type the code your PC shows under the QR code.</p><form class="codef"><input aria-label="Code from your PC" autocomplete="off" autocapitalize="characters" spellcheck="false" maxlength="12" placeholder="ABCD-2345"><button class="btn">Connect</button></form>`;
   const f = $('.codef', view); $('input', f).focus();
   f.onsubmit = async (e) => {
@@ -58,7 +60,7 @@ export async function cloudSync(asked, refresh, draw) {
 }
 export function cloudBlock() {
   const c = cloud();
-  if (!c) return `<section class="blk"><h3>${glyph('phone')}Connect your game account</h3><p class="note">Then this device reads your save by itself. Needs the desktop version of this app once: open Phone there and scan its QR code.</p></section>`;
+  if (!c) return `<section class="blk"><h3>${glyph('phone')}Connect your game account</h3><p class="note">Optional. Pasting your save works just as well, this only saves you the pasting.</p><ol class="steps"><li>Get the desktop version. It is a separate free program for your PC, not this website opened on a PC.${DESKTOP}</li><li>In that program open More, then Phone, and sign in with the Google account you play on.</li><li>It shows a QR code. Scan it with your phone camera.</li></ol></section>`;
   return `<section class="blk"><h3>${glyph('phone')}Your game account</h3><p class="note">${c.out ? esc(c.error) : `This device reads your save when you open the app. It only reads. ${c.error ? `Last try: ${esc(c.error)}` : `Last read ${c.last ? ago(c.last) : 'never'}.`}`}</p>${c.out ? '' : '<p><button class="btn ghost" data-pc-out="1">Sign out here</button></p>'}</section>
   <section class="blk"><h3>${glyph('clock')}Phone mode</h3><p><label class="sw"><input type="checkbox" data-pc-mode="1" ${S.U.phone ? 'checked' : ''}> Leave jobs that need a keyboard for the PC</label></p></section>`;
 }

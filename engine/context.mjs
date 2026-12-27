@@ -1,5 +1,5 @@
 // What a playbook step sees: the decoded save plus a few lookups. Pure, so a step is a function of the save.
-import { num, list, sum, maxOf, lavaLog } from './parse.mjs';
+import { num, list, sum, maxOf, lavaLog, parkedAt } from './parse.mjs';
 import { fmt, owned } from './coach.mjs';
 
 export function context(s, C, tome, ladders, now = s.time) {
@@ -12,6 +12,7 @@ export function context(s, C, tome, ladders, now = s.time) {
     item: (raw) => C.itemNames[raw] || raw,
     ladder: (id) => ladders.find((l) => l.id === id), // { stage, tier, tiers, done, missing:[{label,cur,goal}], toNextStage, nextStage }
     tome: (i) => tome.rows[i], // { name, q, points, max, left, locked }
+    parked: (i) => !!parkedAt(s, i), // stands in the Lab or at the altar on purpose
     chars: Array.from({ length: s.charCount }, (_, i) => ({ i, name: s.names[i], cls: C.classes[num(s[`CharacterClass_${i}`])] || '?', lv: (k) => num(s[`Lv0_${i}`]?.[k]) })),
   };
 }
