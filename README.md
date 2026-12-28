@@ -62,9 +62,11 @@ start from its tables. Game data comes from the game itself and from [IdleonTool
 Node 22+, no dependencies. `npm test`, `npm start` (desktop server on 127.0.0.1:3100), `npm run build:web` (static site in
 `dist/web`), `npm run serve:web` (try it on 127.0.0.1:8090).
 
-- `fight/` the Damage page. It asks the damage formula of the IdleOn installed on the same PC: the game's script is read from its
+- `engine/buckets.mjs` the Damage page: which bonuses multiply damage on their own, which of them a save already has and which are
+  missing. It needs only the save, so it works on the web too.
+- `fight/` where each character can fight, on the desktop version. It asks the damage formula of the IdleOn installed on the same PC: the game's script is read from its
   package, run apart in a process that may only read, and given a copy of your save. No game code is part of this project, and the
-  web version does not have this page. `boost.mjs` there takes Drop Rate and Class EXP apart and tries one more level of each source.
+  web version does not have this part. `boost.mjs` there takes Drop Rate and Class EXP apart and tries one more level of each source.
 - `app/cogs.js` does the same for the Construction cog board and lists the swaps that lead there. A test lays the result out in the installed game and compares its totals.
 - `app/grid.js` places the Research shapes, and `app/atlas.js` draws the seven world maps with your characters, jobs and the way to your goal.
 - `engine/cuts.mjs` holds the discounts behind upgrade prices. `test/prices.test.mjs` compares the prices with the installed game's own functions.

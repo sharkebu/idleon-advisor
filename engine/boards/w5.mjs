@@ -33,7 +33,7 @@ const LET = [...'_abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ肥肢肖�
 const hole = (x, a, b) => x.num(x.s.Holes?.[a]?.[b]);
 const cave = (x, i) => hole(x, 1, 0) > i; // cavern i opens at explorer level i + 1
 const jade = (x, i) => String(x.s.Ninja?.[102]?.[9] ?? '').includes(LET[i]);
-const bit = (x, i) => String(x.s.Gaming?.[12] ?? '').includes(LET[i]);
+export const bit = (x, i) => String(x.s.Gaming?.[12] ?? '').includes(LET[i]);
 const grid = (x, i) => x.num(x.s.Research?.[0]?.[i]);
 const many = (n, w) => `${n} ${w}${n === 1 ? '' : 's'}`;
 const ratio = (v) => (v >= 10 ? Math.round(v) : v.toFixed(1)) + 'x';
@@ -222,7 +222,7 @@ const divinity = {
 const PLANT = ['Sprout', 'FunGi', 'Bonsai', 'Cactus', 'Blossom', 'Voraci', 'Berri Bush', 'EverGreen', 'Chemical', 'Royale Sprout'];
 const logHas = (x, r) => Math.max(0, LET.indexOf(String(x.s.Gaming?.[11] ?? '').charAt(r)));
 const crowns = (x) => (Array.isArray(x.s.Research?.[11]) ? x.s.Research[11].map(String) : []);
-const bitsOpen = (x, i) => (i < 24 ? true : i < 48 ? x.list(x.s.Spelunk?.[0]).filter((v) => x.num(v) > 0).length >= 2 : grid(x, 87) > 0);
+export const bitsOpen = (x, i) => (i < 24 ? true : i < 48 ? x.list(x.s.Spelunk?.[0]).filter((v) => x.num(v) > 0).length >= 2 : grid(x, 87) > 0);
 const bitCost = (i) => BITS[i][0] * 10 ** BITS[i][1];
 const snail = (x) => {
   const r = x.list(x.s.GamingSprout?.[32]), lv = x.num(r[1]), en = x.num(r[2]), hb = hole(x, 13, 53) ? 4 * Math.floor(x.lavaLog(held(x, 13))) : 0;

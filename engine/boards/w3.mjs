@@ -24,7 +24,7 @@ const mapOf = (x, c) => x.num(x.s[`CurrentMap_${c.i}`], -1);
 const byLv = (x, k, n = 3) => [...x.chars].sort((a, b) => b.lv(k) - a.lv(k)).slice(0, n).filter((c) => c.lv(k) > 0).map((c) => `${c.name} ${c.lv(k)}`).join(', ');
 // what the game counts as owned: storage, plus salts waiting in the refinery
 const stock = (x, raw) => { const at = x.list(x.s.Refinery?.[1]).indexOf(raw); return x.own(raw).chest + (at >= 0 ? x.num(x.s.Refinery?.[2]?.[at]) : 0); };
-const cloud = (x, i) => x.num(x.s.WeeklyBoss?.['d_' + i]); // -1 = finished
+export const cloud = (x, i) => x.num(x.s.WeeklyBoss?.['d_' + i]); // -1 = finished
 const kills = (x) => {
   const out = {};
   for (let c = 0; c < x.s.charCount; c++)
@@ -223,7 +223,7 @@ const DREAM = {
 };
 const deep = (x) => x.num(x.s.Research?.[0]?.[86]) > 0;
 const pending = (x) => x.C.clouds.map((c, i) => i).filter((i) => cloud(x, i) !== -1 && (i < 36 || deep(x)));
-const openDreams = (x) => (x.s.WeeklyBoss ? pending(x).slice(0, Math.max(0, Math.min(5, x.num(x.s.Dream?.[2])))) : []);
+export const openDreams = (x) => (x.s.WeeklyBoss ? pending(x).slice(0, Math.max(0, Math.min(5, x.num(x.s.Dream?.[2])))) : []);
 const flurbos = (x) => (Array.isArray(x.s.DungUpg?.[5]) ? x.C.flurbo.map((n, i) => ({ n, lv: x.num(x.s.DungUpg[5][i]) })) : []);
 const bigSample = (x) => x.maxOf([211, 212, 213, 214, 215].map((k) => x.o[k]));
 // progress where the save shows it outside the Equinox screen
@@ -250,7 +250,7 @@ const EQ_ICON = ['ClassIcons55', 'Refinery1', 'WorshipSkull5', 'aUpgradesP1', 'E
 const EQ_WHAT = ['Open dream slots', 'New vial resource', 'Killroy choices', 'Invests spare liquid', 'Damage, its own multiplier', 'Worship tower damage per second', 'Lab range', 'Nugget size', 'Drop rate', 'Cheaper meals', 'All talent levels', 'Better ballot bonus', 'Research EXP'];
 const UNLOCK = [0, 2, 5, 7, 10, 13, 17, 20, 23, 28, 31, 36];
 // cap from dreams alone; Summoning wins and the Equinox Unending superbit can add more to upgrades 5 to 12
-const eqCap = (x, i) => { const c = (k) => (cloud(x, k) === -1 ? 1 : 0); return x.num(x.C.equinox[i]?.max) + (i === 3 ? 3 * c(6) + 4 * c(15) : i === 4 ? 5 * c(12) + 10 * (c(18) + c(34) + c(39)) : i === 5 ? 6 * c(32) : i === 8 ? 5 * c(21) + 10 * c(26) : i === 9 ? 4 * c(25) : i === 10 ? 4 * c(30) : i === 11 ? 15 * c(35) : 0); };
+export const eqCap = (x, i) => { const c = (k) => (cloud(x, k) === -1 ? 1 : 0); return x.num(x.C.equinox[i]?.max) + (i === 3 ? 3 * c(6) + 4 * c(15) : i === 4 ? 5 * c(12) + 10 * (c(18) + c(34) + c(39)) : i === 5 ? 6 * c(32) : i === 8 ? 5 * c(21) + 10 * c(26) : i === 9 ? 4 * c(25) : i === 10 ? 4 * c(30) : i === 11 ? 15 * c(35) : 0); };
 
 // ---- trapping
 const TRAPLV = [0, 1, 5, 15, 20, 30, 40, 48, 55, 70, 85, 100];

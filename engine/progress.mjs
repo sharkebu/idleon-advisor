@@ -89,7 +89,7 @@ export function w7help(s, C) {
     { what: 'Killroy damage multiplier', cur: Math.min(3, 1 + Math.floor(kr) / 100), goal: 3, unit: 'x', how: 'Run Killroy every week with your strongest characters. Better best scores raise a total damage multiplier, capped at x3.' },
     { what: 'Unique sushi in a row', cur: sushi, goal: 50, unit: '', how: 'At 50 unique sushi in a row the Sushi Station adds a total damage multiplier. Make new tiers at the Sushi Station.' },
     { what: 'Mr Minehead opponents beaten', cur: num(s.Research?.[7]?.[4]), goal: 32, unit: '', how: 'Each win in Depth Charge raises Minehead damage bonuses. Use the daily tries.' },
-    { what: 'Guild weekly boss bonus', cur: 1 + Math.min(150, num(s.WeeklyBoss?.g)) / 100, goal: 2.5, unit: 'x', how: 'Fight the guild weekly boss every week. The damage multiplier grows up to x2.5.' },
+    { what: 'Weekly Battle damage buff', cur: 1 + Math.min(150, num(s.WeeklyBoss?.g)) / 100, goal: 2.5, unit: 'x', how: 'A buff from the Weekly Battle in World 2. It lasts for the week and stacks up to x2.5, so repeat the daily fight and pick the action that gives it.' },
     { what: 'Big Fish: Murder One', cur: num(list(s.Spelunk?.[11])[1]), goal: 100, unit: '', how: 'At the Advice Fish in Doodle Reef (left side, down the coral steps). Up to +10% W7 kill per kill, so portals open faster. It costs coins.' },
   ];
   return { doors, hasWW, dust: DUST.map((n, t) => ({ n, held: held(t) })), checks };

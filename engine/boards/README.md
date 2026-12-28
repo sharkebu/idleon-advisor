@@ -42,6 +42,7 @@ Every block has `type` and usually `title`, `note` (one line under the title). `
 | `track` | `cur`, `unit`, `marks:[{at, label, note}]` | one number with milestones |
 | `chars` | `items:[{i, text, note, state, id}]` | per character assignments (`i` is the character index) |
 | `tips` | `items:[{title, text, tone}]` | short warnings or tricks |
+| `ballot` | `cur, items:[{i, name}], use:{text, page}` | the player picks the weekly vote |
 
 Blocks with no items are dropped, and so is any item whose text contains NaN, undefined or Infinity.
 Pictures first: prefer tiles, recipes, places and farm over tables and text. Lead with the block that answers "what do I do next here".

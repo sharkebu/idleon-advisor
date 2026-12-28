@@ -1,5 +1,6 @@
 // What changes with the calendar or needs a count nobody wants to do by hand: random events, the event shop, the two
 // weekly votes, the Hat Rack and the Apocalypse talents. The tables come from the game (tools/build-live.mjs).
+import { farOf } from '../early.mjs';
 import D from '../live-data.mjs';
 import { eventShop } from '../ready.mjs';
 
@@ -61,6 +62,14 @@ const week = (x) => {
   return { ballot: ids('voteCategories', D.ballot), merit: ids('voteCat2', D.merit), meritNow: x.num(x.o[453], -1), voted: x.num(x.o[472]) === 1 };
 };
 
+// what each ballot bonus is good for: [world it needs, page, what to do with the week]
+const USE = { 1: [1, 'damage', 'Open the maps and beat the bosses that just stopped you.'], 2: [1, 'damage', 'Stats raise damage and skilling at once. Try the maps and bosses that just stopped you.'], 3: [1, 'characters', 'Try the map where your hits miss or you die too fast.'], 4: [1, 'guild', 'Log in every day, and spend the guild points.'],
+  5: [1, 'deathnote', 'Leave fighters where a portal or a Death Note count is still open.'], 6: [1, 'characters', 'Everyone earns more while away. Make sure nobody stands idle.'], 7: [1, 'smithing', 'Put your miner on the best ore it can mine.'], 8: [2, 'islands', 'Put your fisher to work.'], 9: [1, 'characters', 'Put your chopper on the best tree it can cut.'], 10: [2, 'characters', 'Put your bug catcher to work.'],
+  11: [3, 'printer', 'Take your best samples first, then let the printer run all week.'], 12: [2, 'cauldrons', 'Spend liquids as they fill, on bubbles and vials.'], 13: [4, 'cooking', 'Upgrade meals and finish the new ones.'], 14: [2, 'dungeons', 'Spend your saved dungeon runs this week.'], 15: [1, 'characters', 'Move fighters to their best EXP map.'], 16: [4, 'breeding', 'Keep the incubator full of eggs, and level Breeding.'],
+  17: [2, 'sigils', 'Put characters in the Lab with a sigil picked.'], 18: [3, 'buildings', 'Fill every building slot, and swap in your best cogs.'], 19: [3, 'shrines', 'Place your shrines where people claim AFK time.'], 20: [5, 'sailing', 'Send your best boats to the islands with artifacts left.'], 21: [5, 'gaming', 'Use your DNA on new species.'], 22: [5, 'gaming', 'Dig with the shovel.'], 23: [5, 'divinity', 'Collect Divinity points and unlock or bless a god.'], 24: [5, 'sailing', 'Level your captains.'],
+  25: [6, 'sneaking', 'Send your ninjas a floor deeper.'], 26: [1, 'beanstalk', 'Equip your golden food while you farm.'], 27: [1, 'bag', 'Farm the rare drop you have been waiting for.'], 28: [6, 'summoning', 'Gather essence and buy Summoning upgrades.'], 29: [6, 'farming', 'Trade crops at the end of the week, and go for new ones.'], 30: [3, 'trapping', 'Collect your traps, and spend worship charge.'], 31: [4, 'lab', 'Leave one more character in the Lab.'],
+  32: [3, 'equinox', 'Take every full Equinox bar right away. A full bar stops filling.'], 33: [3, 'refinery', 'Turn on every salt you can feed.'], 34: [1, 'stamps', 'Farm coins this week, then buy stamps and upgrades.'] };
+
 export default [{
   id: 'random-events', name: 'Random events', world: 9, icon: 'EquipmentHats78', tagline: 'Which boss turns up where, hour by hour', books: [],
   how: [
@@ -120,14 +129,15 @@ export default [{
     const w = week(x), b = w.ballot, m = w.meritNow > 0 ? D.merit[w.meritNow] : null, meritVote = w.merit.slice(1);
     const pay = m && (w.voted ? m[1] : m[1] / 4), short = ([d, v]) => (d.includes('}') ? `${(1 + v / 100).toFixed(2)}x` : `+${+v.toFixed(2)}%`);
     const row = (l, i, tone) => { const [d, v] = l[i]; return tone ? { text: say(d, v), tone } : say(d, v); };
+    const use = USE[b[0]];
     return { blocks: [
+      { type: 'ballot', title: 'What won this week?', cur: b[0] || 0, items: D.ballot.map((v, i) => ({ i, name: say(...v) })).slice(1), use: use && use[0] <= farOf(x) ? { text: use[2], page: use[1] } : null },
       { type: 'stats', items: [
         b.length && { label: 'Ballot this week', value: short(D.ballot[b[0]]), sub: say(...D.ballot[b[0]]), tone: 'gold' }, m && { label: 'Meritocracy this week', value: short([m[0], pay]), sub: say(m[0], pay), tone: 'gold' },
         { label: 'Your Meritocracy share', value: w.voted ? 'Full' : 'A quarter', tone: w.voted ? 'good' : 'warn' },
       ].filter(Boolean) },
       { type: 'steps', title: 'On the ballot for next week', note: 'Vote for the one that helps what you push.', items: b.slice(1).map((i) => ({ title: say(...D.ballot[i]), state: 'open' })) },
       { type: 'steps', title: 'Up for the next Meritocracy', items: meritVote.map((i) => ({ title: say(...D.merit[i]), state: 'open' })) },
-      !b.length && { type: 'tips', items: [{ title: 'This week\'s ballot is not in your save', text: 'The game keeps it on its server. A save read by the desktop app or exported by a tool that adds server data shows it here. Meritocracy is in every save.' }] },
       { type: 'table', title: 'Every ballot bonus', note: 'Base strength. Your own multipliers come on top.', cols: ['Bonus'], rows: D.ballot.map((v, i) => [row(D.ballot, i, i === b[0] ? 'good' : '')]) .slice(1) },
       { type: 'table', title: 'Every Meritocracy bonus', cols: ['Bonus'], rows: D.merit.map((v, i) => [row(D.merit, i, i === w.meritNow ? 'good' : '')]).slice(1) },
     ].filter(Boolean) };

@@ -416,3 +416,10 @@ body { --ol: #17110c; } main:focus-visible { outline: 0; } .inner .welcome .eye 
 .whois li { display: flex; align-items: center; gap: 14px; padding: 10px 14px 10px 10px; background: #2b2017; border: 3px solid #120d09; box-shadow: inset 0 3px 0 #54402d; } .whois li > span:not(.portrait) { flex: 1; min-width: 0; } .whois li b { display: block; font: 400 18px/1.3 Stage, var(--disp); } .whois li small { color: var(--ink2); }
 .whois select, .whois input { box-sizing: border-box; width: 46%; max-width: 190px; min-height: 44px; font-size: 16px; } .whois .portrait { width: 58px; height: 58px; }
 @media (max-width: 560px) { .whois li { flex-wrap: wrap; gap: 8px 14px; } .whois select, .whois input { width: 100%; max-width: none; } }
+/* damage: what multiplies, and the weekly vote */
+.vh { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+.hits em small { display: block; color: var(--ink2); } .hits li { min-height: 62px; } .tipl { margin: 8px 0 14px; padding-left: 20px; } .tipl li { margin: 5px 0; max-width: 70ch; }
+.vote select { width: 100%; max-width: 620px; padding: 11px 12px; } .vote > p { margin: 4px 0 10px; } .voteuse { margin-top: 14px !important; } .voteuse b { display: block; font: 400 18px/1.3 Stage, var(--disp); }
+.steam { margin-top: 10px; } .steam summary { cursor: pointer; text-decoration: underline; text-underline-offset: 3px; } .steam p { margin: 6px 0 0; }
+@media (max-width: 860px) { .hits em small { display: inline; margin-left: 8px; } .vote select { font-size: 16px; } }
+@media (max-width: 860px) { .sheet .hits li > .slot ~ em { flex: 1 1 60%; } .hits em:empty { display: none; } }
