@@ -183,11 +183,11 @@ const stoneWins = (x, i) => x.num(x.s.KRbest?.[`SummzTrz${i}`]);
 const sumLv = (x, i) => Math.max(0, x.num(x.s.Summon?.[0]?.[i]));
 // a Summoning doubler (Gambit cavern) more than doubles an upgrade once Allstar has levels
 const doubled = (x, i) => (x.list(x.s.Holes?.[28]).some((v) => x.num(v, -1) === i) ? 2 + (i === 78 ? 0 : supVal(x, 78) / 100) : 1);
-const supVal = (x, i) => sumLv(x, i) * SUP[i][7] * (SUP[i][6] && stoneWins(x, SUP[i][1]) > 0 ? 1 + stoneWins(x, SUP[i][1]) : 1) * doubled(x, i);
+export const supVal = (x, i) => sumLv(x, i) * SUP[i][7] * (SUP[i][6] && stoneWins(x, SUP[i][1]) > 0 ? 1 + stoneWins(x, SUP[i][1]) : 1) * doubled(x, i);
 // Upper limit: bonus levels of Essential Essence and the Menagerie make it cheaper still.
 const supCost = (x, i) => { const tot = x.sum(x.s.Summon?.[0]); return summonCut(x) * Math.min(1e200, SUP[i][2] * Math.pow(SUP[i][3], sumLv(x, i))) / (1 + supVal(x, 49) / 100) / (1 + supVal(x, 57) / 100) / (1 + supVal(x, 72) / 100) / (1 + supVal(x, 75) * Math.max(0, Math.floor(tot / 100)) / 100); };
 const essence = (x, c) => x.num(x.s.Summon?.[2]?.[c]);
-const tealOn = (x) => lore(x, 4) || sumLv(x, 71) > 0;
+export const tealOn = (x) => lore(x, 4) || sumLv(x, 71) > 0;
 const supOpen = (x, i) => (SUP[i][1] === 7 && !tealOn(x) ? false : SUP[i][5] < 0 || SUP[i][5] === i || sumLv(x, SUP[i][5]) >= 1);
 const supText = (x, i) => { const v = supVal(x, i), tot = Math.max(0, Math.floor(x.sum(x.s.Summon?.[0]) / 100)), cut = 100 * (1 - 1 / (1 + v * (i === 75 ? tot : 1) / 100)), s = [49, 57, 72].includes(i) ? small(cut) : v >= 1e4 ? x.fmt(v) : small(v); return i === 75 ? `Cheaper upgrades per 100 levels bought, ${small(cut)}% off now` : [49, 57, 72].includes(i) ? `All Summoning upgrades cost ${s}% less Essence` : bonusText(SUP[i][8].replace('>x', `${small(1 + v / 100)}x`), s, (q) => q).replace(/[{}|]/g, '').replace('compeition', 'competition'); };
 const supKind = (i) => { const n = SUP[i][0], t = SUP[i][8]; return /^Familiar/.test(n) ? 'fam' : /^(Luck of|Allstar|Endless)/.test(n) ? 'unit' : /Essence generated|Essence per hour|Essence generation|generation of all essence/i.test(t) ? 'ess' : /cost .*less Essence|Reduces the cost/i.test(t) ? 'cost' : /mana/i.test(t) && !/chance to draw/.test(t) ? 'mana' : /chance to draw|dodge|duplicate|Slot|redraw|Cards|cards/i.test(t) ? 'unit' : /HP of all|health by/i.test(t) ? 'hp' : 'dmg'; };

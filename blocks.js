@@ -12,6 +12,8 @@ const trim = (b) => { const c = b.cols || 10, k = b.cells.findIndex(Boolean); re
 const DRAW = {
   stats: (b) => `<div class="stats">${b.items.map((s) => `<${tag(s.id)} class="stat ${s.tone || ''}"${open(s.id)}>${s.icon ? pic(s.icon, kindOf(s.id)) : ''}<span><b>${val(s.value)}</b><em>${esc(s.label)}</em>${s.sub ? `<small>${esc(s.sub)}</small>` : ''}</span></${tag(s.id)}>`).join('')}</div>`,
 
+  ballot: (b) => `<div class="vote"><p>${b.cur ? 'The winner counts for everybody until the week is over.' : 'The game keeps this on its server, so a pasted save does not know it. Look at the voting slime in the World 2 town and pick it here.'}</p><label><span class="vh">This week\'s Bonus Ballot</span><select data-ballot><option value="0">${b.cur ? 'I do not know' : 'Pick the bonus'}</option>${b.items.map(({ i, name: n }) => `<option value="${i}" ${i === b.cur ? 'selected' : ''}>${esc(n)}</option>`).join('')}</select></label>${b.use ? `<p class="voteuse"><b>Make the most of it</b>${esc(b.use.text)} <a class="lnk" href="${b.use.page === 'damage' || b.use.page === 'bag' ? '#/' : '#/board/'}${b.use.page}">Open</a></p>` : ''}</div>`,
+
   tiles(b) {
     const counts = {}; b.items.forEach((t) => (counts[t.state || 'open'] = (counts[t.state || 'open'] || 0) + 1));
     const keys = Object.keys(STATE).filter((k) => counts[k]);

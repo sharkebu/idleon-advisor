@@ -159,21 +159,43 @@ function levelTool(id) {
 const X = (v) => (v == null ? '' : `\u00d7${v < 10 ? v.toFixed(1) : v < 1000 ? Math.round(v) : fmt(v)}`);
 const big = (v) => (v >= 1e9 ? `${(v / 1e9).toFixed(1)}B` : v >= 1e7 ? `${Math.round(v / 1e6)}M` : v >= 1e6 ? `${(v / 1e6).toFixed(1)}M` : fmt(Math.round(v)));
 const who = (i) => esc(S.R.characters?.[i]?.name || `Character ${i + 1}`);
-export function damage(id) { open('damage', () => fights(id)); }
+// no address: what multiplies the damage. With a character: the maps it can fight on, which needs the installed game.
+export function damage(id) { open('damage', () => (id != null && id !== '' ? fights(id) : hits())); }
+const times = (v) => `\u00d7${v >= 100 ? fmt(Math.round(v)) : +v.toFixed(2)}`;
+function hits() {
+  const h = S.R.brief?.hits, maps = S.R.brief?.damage;
+  if (!h) { view().innerHTML = '<h1>Damage</h1><p>This page could not be worked out from your save.</p>'; return; }
+  const row = (v) => { const now = v.now, next = v.to && now && v.to > now + 0.004 ? v.to : null;
+    return `<li><span class="slot">${pic(v.icon, 'system')}</span><span><b>${esc(v.name)}</b>${v.world > 1 ? `<i>World ${v.world}</i>` : ''}<small>${esc(v.how)}</small></span>${now == null ? '<em></em>' : now === 1 ? `<em>${next ? times(next) : ''}${next ? '<small>when you have it</small>' : ''}</em>` : `<em>${times(now)}${v.least ? '<small>or more, now</small>' : next ? `<small>next ${times(next)}</small>` : v.top > now ? `<small>up to ${times(v.top)}</small>` : ''}</em>`}<a class="go" href="#/board/${v.page}" aria-label="Open ${esc(v.name)}">${glyph('arrow')}</a></li>`; };
+  const list = (t, l, p = '') => (l.length ? `<h2 class="th">${t}</h2>${p ? `<p class="small">${p}</p>` : ''}<ul class="lifts hits">${l.map(row).join('')}</ul>` : '');
+  const have = [...h.grow, ...h.full, ...h.week].filter((v) => v.now > 1).sort((a, b) => b.now - a.now), wide = Math.log(have[0]?.now || 2), first = h.missing.slice(0, 6), rest = h.missing.slice(6);
+  const lates = Object.entries(Object.groupBy ? Object.groupBy(h.later, (v) => v.world) : h.later.reduce((o, v) => ((o[v.world] ||= []).push(v), o), {}));
+  view().innerHTML = `<h1>Damage</h1><p>Most damage bonuses are added together first, so one more of them hardly shows. The ones on this page multiply everything you have. If your damage feels stuck, look for one that is still missing.</p>
+    <div class="gauge"><div><small>These multiply your damage by</small><b>${times(h.made)}</b></div><div><small>Still missing</small><b class="${h.missing.length ? 'good' : 'off'}">${h.missing.length || 'none for now'}</b></div></div>
+    ${maps ? `<p><a class="btn" href="#/damage/0">See where each character can fight</a></p>` : ''}
+    ${list('Missing', first, 'Most useful first. Late in the game some of these are squeezed, so a smaller number can stand above a bigger one.')}${rest.length ? `<details class="easy"><summary>${rest.length} more that start small</summary><ul class="lifts hits">${rest.map(row).join('')}</ul></details>` : ''}
+    ${list('You can raise these', h.grow)}
+    ${have.length ? `<h2 class="th">What you have</h2><ol class="mades">${have.map((v) => `<li><span>${esc(v.name)}</span><i><u style="width:${Math.max(2, Math.log(v.now) / wide * 100).toFixed(1)}%"></u></i><b>${times(v.now)}</b></li>`).join('')}</ol>` : ''}
+    ${list('This week', h.week)}
+    ${h.pots.length ? `<details class="easy"><summary>${h.pots.length} smaller bonuses you do not have yet</summary><p class="small">These are added to others before they multiply. Take them along when they are easy.</p><ul class="lifts hits">${h.pots.map((v) => `<li><span><b>${esc(v.name)}</b><small>${esc(v.how)}</small></span><em>${esc(v.plus)}</em><a class="go" href="#/board/${v.page}" aria-label="Open ${esc(v.name)}">${glyph('arrow')}</a></li>`).join('')}</ul></details>` : ''}
+    ${h.later.length ? `<details class="easy"><summary>${h.later.length} that open later</summary><ul class="lifts hits">${lates.flatMap(([, l]) => l).map(row).join('')}</ul></details>` : ''}
+    <h2 class="th">Good to know</h2><ul class="tipl"><li>Once your multipliers add up to a lot, the game squeezes many of them. In the last worlds only part of an extra multiplier reaches your hits.</li><li>Weapons and gear with % Damage Multi or % Damage Bonus multiply on their own too, outside of that squeeze.</li><li>Crit damage above 500% is turned into plain damage, so it is never wasted.</li></ul>
+    <p class="small">Read from your save. Gear, talents, stats and pets are not counted here. How the game multiplies was checked with the damage formula of <a href="https://github.com/Morta1/IdleonToolbox" target="_blank" rel="noreferrer">Idleon Toolbox</a>.</p>`;
+}
 function gains(c, n) {
   const mine = ME?.talents?.[c.i], l = c.talents.filter(([i, g]) => G.k.talent[i] && g >= 0.05).slice(0, n); if (!l.length) return '';
   return `<ul class="gains">${l.map(([i, g]) => { const lv = +mine?.lv[i] || 0, room = (+mine?.max[i] || 0) - lv; return `<li><a href="#/wiki/talent/${i}">${img('talent', i, G.k.talent[i])}<b>${esc(G.k.talent[i].n)}</b></a><span>Level ${fmt(lv)}${room > 0 ? `, ${fmt(room)} more allowed` : ', at its max'}</span><em>+${g.toFixed(g < 1 ? 2 : 1)}%</em></li>`; }).join('')}</ul>`;
 }
 function fights(id) {
   const d = S.R.brief?.damage;
-  if (!d) { view().innerHTML = '<h1>Damage</h1><p>This page asks the damage formula of the game itself, so it needs IdleOn from Steam on the same PC as the tracker. The web version cannot do it.</p>'; return; }
+  if (!d) { view().innerHTML = '<a class="up" href="#/damage">Damage</a><h1>Where each character can fight</h1><p>This page asks the damage formula of the game itself, so it needs IdleOn from Steam on the same PC as the tracker. The web version cannot do it.</p>'; return; }
   const wait = d.state === 'busy' ? 'Working on your newest save. It takes about half a minute, longer when the PC is busy.' : d.state === 'failed' ? `The newest save could not be worked out: ${esc(d.error || '')}` : d.old ? 'These numbers are from an earlier save. They follow within 15 minutes.' : '';
-  if (!d.chars.length) { view().innerHTML = `<h1>Damage</h1><p>${wait || 'Starting. The first answer takes about half a minute.'}</p>`; return; }
+  if (!d.chars.length) { view().innerHTML = `<a class="up" href="#/damage">Damage</a><h1>Where each character can fight</h1><p>${wait || 'Starting. The first answer takes about half a minute.'}</p>`; return; }
   const c = d.chars[+id] || d.chars[0], end = c.maps.findIndex((v) => v.share < 0.001), rows = end < 0 ? c.maps : c.maps.slice(0, end + 1);
   // the edge of what this character can farm comes first; the maps it has long outgrown are folded away
   const from = Math.max(0, c.maps.findIndex((v) => v.m === c.deepest?.m) - 3), edge = rows.filter((v, k) => k >= from || v.here), past = rows.filter((v) => !edge.includes(v));
   const line = (v) => `<li class="${v.share >= 0.95 ? 'full' : v.share >= 0.2 ? 'part' : 'low'}"><div><button class="lnk" data-e="map:${v.m}">${esc(v.name)}</button>${v.here ? '<i>here now</i>' : ''}<small>${v.share >= 0.95 ? (v.step?.x <= 10 ? `${X(v.step.x)} damage gives ${Math.round(v.step.more * 100)}% more kills` : 'Full speed') : `Needs ${X(v.need)} damage for full speed`}</small></div><span class="rb"><i style="width:${Math.max(1, Math.round(v.share * 100))}%"></i></span><b>${big(v.perHour * 24)}</b></li>`;
-  view().innerHTML = `<h1>Damage</h1><p>Where everyone can fight. Full speed means the respawn sets the pace and a tougher map is open to them.</p>${wait ? `<p class="small">${wait}</p>` : ''}
+  view().innerHTML = `<a class="up" href="#/damage">Damage</a><h1>Where each character can fight</h1><p>Full speed means the respawn sets the pace and a tougher map is open to them.</p>${wait ? `<p class="small">${wait}</p>` : ''}
     <div class="reach"><nav class="rteam" aria-label="Characters">${d.chars.map((v) => `<a href="#/damage/${v.i}" ${v.i === c.i ? 'aria-current="true"' : ''}>${face(v.i)}<span><b>${who(v.i)}</b><small>${v.deepest ? `Full speed to ${esc(v.deepest.name)}` : 'No map at full speed'}</small></span>${v.next?.need > 1 ? `<em>${X(v.next.need)}<small>to go deeper</small></em>` : ''}</a>`).join('')}</nav>
     <section><h2>${who(c.i)}</h2><p class="small">Top hit ${fmt(c.max)}. Kills are for a day of claimed AFK.</p>
       <ol class="rmaps">${edge.map(line).join('')}</ol>${past.length ? `<details class="easy"><summary>${past.length} easier maps, all at full speed</summary><ol class="rmaps">${past.map(line).join('')}</ol></details>` : ''}

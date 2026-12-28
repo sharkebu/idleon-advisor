@@ -19,8 +19,10 @@ import { atlas } from './atlas.mjs';
 import { goalView } from './goal.mjs';
 import { damageView } from './damage.mjs';
 import { boostView } from './boost.mjs';
+import { buckets } from './buckets.mjs';
 import { portals, w7grid, w7help, goals as goalList } from './progress.mjs';
 
+const weekOf = (t) => Math.floor(t / 6048e5);
 const isObj = (v) => !!v && typeof v === 'object' && !Array.isArray(v);
 const entry = (v) => (Number.isFinite(v) ? { t: v } : isObj(v) && Number.isFinite(v.t) ? { t: v.t, title: String(v.title ?? '').slice(0, 240), minutes: Math.min(240, Math.max(0, Number(v.minutes) || 0)), kind: v.kind in HIDE ? v.kind : 'now', system: String(v.system ?? '').slice(0, 80) } : null);
 const aside = (v) => (Number.isFinite(v) ? { until: v, title: '' } : isObj(v) && Number.isFinite(v.until) ? { until: v.until, title: String(v.title ?? '').slice(0, 240) } : null);
@@ -30,7 +32,7 @@ export function tidyUser(u = {}, now = Date.now()) {
   for (const k in done) if (done[k].t < now - 60 * 864e5) delete done[k];
   for (const k in skip) if (skip[k].until < now) delete skip[k];
   const focus = Object.fromEntries(Object.entries(isObj(u.focus) ? u.focus : {}).filter(([, v]) => isObj(v) && Number.isFinite(v.since)));
-  return { done, skip, minutes: [15, 30, 60, 120].includes(u.minutes) ? u.minutes : 30, day: DAYS.includes(u.day) ? u.day : DAY, target: u.target === 0 || (Number.isInteger(u.target) && u.target > 300 && u.target < 327) ? u.target : null, auto: u.auto !== false, phone: typeof u.phone === 'boolean' ? u.phone : null, names: cleanNames(u.names), pc: Object.fromEntries(Object.entries(isObj(u.pc) ? u.pc : {}).filter(([k, v]) => /^[\w:.-]{1,80}$/.test(k) && typeof v === 'boolean')), focus, wins: Array.isArray(u.wins) ? u.wins.filter((w) => isObj(w) && w.key) : [], goals: Object.fromEntries(Object.entries(isObj(u.goals) ? u.goals : {}).filter(([k, v]) => /^[\w-]{1,60}$/.test(k) && Number.isFinite(v) && v > 0).slice(0, 30)) };
+  return { done, skip, minutes: [15, 30, 60, 120].includes(u.minutes) ? u.minutes : 30, day: DAYS.includes(u.day) ? u.day : DAY, target: u.target === 0 || (Number.isInteger(u.target) && u.target > 300 && u.target < 327) ? u.target : null, auto: u.auto !== false, phone: typeof u.phone === 'boolean' ? u.phone : null, ballot: isObj(u.ballot) && Number.isInteger(u.ballot.i) && u.ballot.i > 0 && u.ballot.i < 60 && u.ballot.w === weekOf(now) ? { i: u.ballot.i, w: u.ballot.w } : null, names: cleanNames(u.names), pc: Object.fromEntries(Object.entries(isObj(u.pc) ? u.pc : {}).filter(([k, v]) => /^[\w:.-]{1,80}$/.test(k) && typeof v === 'boolean')), focus, wins: Array.isArray(u.wins) ? u.wins.filter((w) => isObj(w) && w.key) : [], goals: Object.fromEntries(Object.entries(isObj(u.goals) ? u.goals : {}).filter(([k, v]) => /^[\w-]{1,60}$/.test(k) && Number.isFinite(v) && v > 0).slice(0, 30)) };
 }
 // counts come in whole steps: round a target up (or down for lower-is-better rows)
 const whole = (r, v) => (v == null || !Number.isInteger(r.q) ? v : r.curve === 3 ? Math.floor(v + 1e-9) : Math.ceil(v - 1e-9));
@@ -68,6 +70,8 @@ export function createService({ C, store, keep, extra = () => ({}), fight = () =
     const ids = [...new Set([n0, base, last, old].filter(Boolean).map((x) => x.id))];
     const r = analyse(ids.map((id) => ({ id, json: store.read(id) })), C, { names: find('names') || user.names, cut: find('cut'), companions: find('companions') });
     const n = r.now;
+    // a pasted save does not say what the weekly vote gave: what the player picked counts until the week is over
+    if (user.ballot?.w === weekOf(now())) n.s.servervars = { ...n.s.servervars, voteCategories: [user.ballot.i, ...(n.s.servervars?.voteCategories?.[0] === user.ballot.i ? n.s.servervars.voteCategories.slice(1) : [])] };
     // no save says what the characters are called: what the player set, or a guess to check
     const own = find('names') ? null : nameGuess(n.s), who = own && { set: !!user.names, found: own.found, names: user.names ? own.guess.map((_, i) => user.names[i] || '') : own.guess };
     // a baseline under two days old is too short to call a pace
@@ -103,6 +107,7 @@ export function createService({ C, store, keep, extra = () => ({}), fight = () =
     try { brief.goals = goalList(s, sums, user.goals); } catch (e) { brief.goals = []; brief.failed.push(`goals: ${e.message}`); }
     let dmg = null;
     try { dmg = fight(); brief.damage = damageView(dmg, sums, rep.characters.map((c) => c.mapId)); } catch (e) { brief.damage = null; brief.failed.push(`damage: ${e.message}`); }
+    try { brief.hits = buckets(x, brief.far); } catch (e) { brief.hits = null; brief.failed.push(`hits: ${e.message}`); }
     try { brief.boost = boostView(boost()); } catch (e) { brief.boost = null; brief.failed.push(`boost: ${e.message}`); }
     try { brief.goal = brief.far < 7 ? null : goalView(s, C, sums, user.target, dmg?.chars || null); if (brief.goal) brief.goal.chosen = user.target !== 0 && Number.isFinite(brief.goal.best); if (brief.goal) brief.goal.off = user.target === 0; } catch (e) { brief.goal = null; brief.failed.push(`goal: ${e.message}`); }
     try { brief.team = teamPlan({ s, C, rep, brief, x }); } catch (e) { brief.team = []; brief.failed.push(`team: ${e.message}`); }
@@ -168,6 +173,8 @@ export function createService({ C, store, keep, extra = () => ({}), fight = () =
     if (typeof u?.auto === 'boolean') user.auto = u.auto;
     if (typeof u?.phone === 'boolean') user.phone = u.phone;
     if (cleanNames(u?.names)) { user.names = cleanNames(u.names); cache = null; rev++; }
+    // the bonus that won this week's ballot, null takes it back
+    if (u?.ballot === null || Number.isInteger(u?.ballot)) { user.ballot = u.ballot > 0 ? { i: u.ballot, w: weekOf(now()) } : null; cache = null; rev++; }
     // { id: true } leaves a job for the PC, { id: false } keeps it on the phone
     if (isObj(u?.pc)) for (const [k, v] of Object.entries(u.pc)) { if (v === null) delete user.pc[k]; else user.pc[k] = v; }
     // the World 7 map to plan for; null leaves the choice to the planner, 0 turns the goal off
