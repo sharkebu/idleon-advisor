@@ -423,3 +423,9 @@ body { --ol: #17110c; } main:focus-visible { outline: 0; } .inner .welcome .eye 
 .steam { margin-top: 10px; } .steam summary { cursor: pointer; text-decoration: underline; text-underline-offset: 3px; } .steam p { margin: 6px 0 0; }
 @media (max-width: 860px) { .hits em small { display: inline; margin-left: 8px; } .vote select { font-size: 16px; } }
 @media (max-width: 860px) { .sheet .hits li > .slot ~ em { flex: 1 1 60%; } .hits em:empty { display: none; } }
+.results h2 { grid-column: 1 / -1; margin: 16px 0 4px; } .results h2:first-child { margin-top: 0; } .results .more { grid-column: 1 / -1; margin: 14px 0 0; } .results a.res { color: inherit; text-decoration: none; }
+/* the way in, on a phone */
+.tbkey { display: inline-grid; place-items: center; vertical-align: -6px; width: 34px; height: 24px; margin: 0 2px; border: 1px solid #8d7a66; border-radius: 12px; background: #20242b; } .tbkey .gl { width: 15px; height: 15px; color: #cfd6df; }
+.warnbox { max-width: 620px; margin-top: 16px; padding: 13px 16px 16px; background: #4a2412; border: 3px solid #120d09; box-shadow: inset 0 3px 0 #8a4a26; } .warnbox p { margin: 0 0 11px; text-shadow: none !important; }
+.start .steam + .steam { margin-top: 6px; } .elsewhere { margin: 14px 0 0; max-width: 620px; }
+.start.back [data-step="1"] { opacity: .55; } .start.back [data-step="2"] { border-color: #ffc53d; box-shadow: inset 0 3px 0 #54402d, 0 0 0 3px #120d09; } .start.back [data-step="2"] .chunk { display: block; width: 100%; font-size: 24px; padding: 15px; }

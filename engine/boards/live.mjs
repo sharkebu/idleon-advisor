@@ -118,13 +118,14 @@ export default [{
   },
   sources: ['https://idleon.wiki/wiki/Changelog/2026'],
 }, {
-  id: 'weekly-votes', name: 'Weekly votes', world: 9, icon: 'Timecandy1', tagline: 'Bonus Ballot in World 2, Meritocracy in World 7', books: [],
+  id: 'weekly-votes', name: 'Weekly votes', world: 9, also: [2, 7], icon: 'Timecandy1', tagline: 'Bonus Ballot in World 2, Meritocracy in World 7', books: [],
   how: [
     { title: 'Bonus Ballot', icon: 'ClassIcons1', text: 'Players vote each week on one of a few bonuses. The winner works for everybody for the next week, whoever you voted for.' },
     { title: 'Meritocracy', icon: 'ClassIcons30', text: 'A second vote in World 7 with much stronger bonuses. It pays a quarter for those who may not vote, and in full once you may.' },
     { title: 'Play to the week', icon: 'Timecandy1', text: 'Look at this week\'s winner first: on a Cooking or Breeding week push those, on an EXP or damage week push levels and bosses.' },
   ],
-  summary(x) { const w = week(x), m = D.merit[w.meritNow]; return m && w.meritNow > 0 ? { headline: 'Meritocracy is running', sub: say(m[0], m[1]).slice(0, 58) } : w.ballot.length ? { headline: 'Bonus Ballot', sub: say(...D.ballot[w.ballot[0]]).slice(0, 58) } : { headline: 'All possible bonuses', sub: 'The current winner is not in this save' }; },
+  // the ballot is the one that stands in World 2, so it speaks first; when nobody told us the winner, that is the thing to do
+  summary(x) { const w = week(x), m = w.meritNow > 0 && D.merit[w.meritNow], b = D.ballot[w.ballot[0]]; return b ? { headline: 'Bonus Ballot', sub: say(...b).slice(0, 58) } : { headline: 'Which bonus won the ballot?', sub: m ? `Meritocracy: ${say(m[0], m[1])}`.slice(0, 70) : 'Pick it here and see what to do with it' }; },
   build(x) {
     const w = week(x), b = w.ballot, m = w.meritNow > 0 ? D.merit[w.meritNow] : null, meritVote = w.merit.slice(1);
     const pay = m && (w.voted ? m[1] : m[1] / 4), short = ([d, v]) => (d.includes('}') ? `${(1 + v / 100).toFixed(2)}x` : `+${+v.toFixed(2)}%`);

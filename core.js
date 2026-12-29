@@ -35,14 +35,14 @@ import(${JSON.stringify(at)}).catch(() => import(${JSON.stringify(own)})).then((
   return new Promise((ok, no) => { waiting.set(id, { ok, no }); worker.postMessage({ id, method: opt?.method || 'GET', path: url.pathname.replace(/^.*\/api\//, '/api/'), params: Object.fromEntries(url.searchParams), body: opt?.body }); });
 }
 export const api = async (u, opt) => { if (WEB) return viaWorker(u, opt); const r = await fetch(u, opt && { ...opt, headers: { 'x-tracker': '1' } }); const j = await r.json(); if (!r.ok) throw new Error(j.error); return j; };
-export const toast = (m) => { const t = $('#toast'); t.textContent = m; t.hidden = false; clearTimeout(toast.t); toast.t = setTimeout(() => (t.hidden = true), 4500); };
+export const toast = (m) => { const t = $('#toast'); t.textContent = m; t.hidden = false; clearTimeout(toast.t); toast.t = setTimeout(() => (t.hidden = true), Math.max(4500, m.length * 65)); };
 
 // One shared store, so every module sees the newest report.
 export const S = { R: null, U: { done: {}, skip: {}, minutes: 30 }, SY: { state: 'offline', message: '', auto: true }, lex: null, lexRe: null };
 
 // ---- line icons for things the game has no picture for
 const P = {
-  phone: 'M7 2h10v20H7zM11 19h2',
+  phone: 'M7 2h10v20H7zM11 19h2', person: 'M12 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM5 21v-1a6 6 0 0 1 6-6h2a6 6 0 0 1 6 6v1',
   today: 'M4 5l2 2 3-4M4 13l2 2 3-4M4 21l2 2 3-4M13 5h8M13 13h8M13 21h8', calc: 'M5 3h14v18H5zM8 7h8M8 12h.01M12 12h.01M16 12h.01M8 16h.01M12 16h.01M16 16h.01', flag: 'M6 21V4h12l-3 4 3 4H6', chart: 'M4 20h16M6 16l4-5 4 3 5-8',
   home: 'M3 11l9-8 9 8M5 10v10h5v-6h4v6h5V10', bag: 'M6 8h12l1 12H5L6 8zM9 8V6a3 3 0 0 1 6 0v2', people: 'M8 11a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM2 20c0-4 3-6 6-6s6 2 6 6M16 11a3 3 0 1 0 0-6M17 14c3 0 5 2 5 6',
   book: 'M4 4h7a2 2 0 0 1 2 2v14a2 2 0 0 0-2-2H4V4zM20 4h-5a2 2 0 0 0-2 2M20 4v14h-5a2 2 0 0 0-2 2', sync: 'M4 12a8 8 0 0 1 14-5l2 2M20 4v5h-5M20 12a8 8 0 0 1-14 5l-2-2M4 20v-5h5', search: 'M11 4a7 7 0 1 0 0 14 7 7 0 0 0 0-14zM16 16l5 5',
