@@ -3,6 +3,7 @@ import { block } from './blocks.js';
 import { wiki, tools, builds, damage, askWiki, toolPages } from './library.js';
 import { notSave, inApp } from './paste.js';
 import { news, fresh, seen } from './news.js';
+import { back as wback, greets } from './back.js';
 import { phone, link, cloudBlock, phoneLine, pcList, pcButton, phoneAct, cloudSync, cloudTop } from './phone.js';
 
 import { count, SAVED } from './count.js';
@@ -17,8 +18,8 @@ window.__name = (i) => S.R?.characters?.[i]?.name;
 /* ---------------- shell ---------------- */
 function drawNav() {
   const cur = location.hash.replace(/^#\/?/, '').split('/')[0];
-  const MAIN = [['', 'home', 'Home', []], ['team', 'people', 'Team', ['characters']], ['worlds', 'map', 'Worlds', ['world', 'board', 'map', 'w7']], ['bag', 'bag', 'Items', []], ['more', 'list', 'More', ['clock', 'list', 'progress', 'actions', 'tome', 'saves', 'about', 'goal', 'damage', 'wiki', 'tools', 'builds', 'phone', 'news']]];
-  if (S.R?.empty) MAIN.splice(0, 5, ['guide', 'book', 'Guide', []], ['map', 'map', 'Map', []], ['wiki', 'scroll', 'Wiki', []], ['tools', 'calc', 'Calculators', ['builds']], ['saves', 'bag', 'Add a save', ['about', 'phone', 'link', 'news']]);
+  const MAIN = [['', 'home', 'Home', []], ['team', 'people', 'Team', ['characters']], ['worlds', 'map', 'Worlds', ['world', 'board', 'map', 'w7']], ['bag', 'bag', 'Items', []], ['more', 'list', 'More', ['clock', 'list', 'progress', 'actions', 'tome', 'saves', 'about', 'goal', 'damage', 'wiki', 'tools', 'builds', 'phone', 'news', 'back']]];
+  if (S.R?.empty) MAIN.splice(0, 5, ['guide', 'book', 'Guide', []], ['map', 'map', 'Map', []], ['wiki', 'scroll', 'Wiki', []], ['tools', 'calc', 'Calculators', ['builds']], ['saves', 'bag', 'Add a save', ['about', 'phone', 'link', 'news', 'back']]);
   else MAIN[4][3].push('guide');
   const html = MAIN.map(([h, g, n, own]) => `<a href="#/${h}" ${h === cur || own.includes(cur) ? 'aria-current="page"' : ''}>${glyph(g)}<span>${n}</span></a>`).join('');
   if (drawNav.last !== html) { $('#nav').innerHTML = $('#tabs').innerHTML = html; drawNav.last = html; }
@@ -206,7 +207,7 @@ async function drawRound() {
   const left = (c) => c.jobs.filter((v) => !isDone(v) && !isSkipped(v)), all = ROUND.reduce((t, c) => t + left(c).length, 0);
   el.innerHTML = `<h2>One round through the worlds</h2><p class="small">${all ? `${all} job${all === 1 ? '' : 's'} you can do right now, in walking order. None of them is a must.` : 'Everything here is done.'}</p>${ROUND.map((c) => { const l = left(c); return l.length ? `<details class="fold rw" data-id="round${c.w}"><summary>${c.w < 8 ? `World ${c.w}` : esc(wname(c.w))}<b>${l.length}</b></summary><div class="quests two">${l.map((v) => quest({ ...v, note: v.system })).join('')}</div></details>` : ''; }).join('')}`;
 }
-const morePages = () => [['clock', 'Timecandy1', 'Clock', 'What is ready to collect and what comes next'], ['guide', 'TalentBook5', 'Guide', 'What everything is, for new players'], ['list', 'Quest1', 'Full list', 'Everything the app would suggest, by reason'], ['map', 'ClassIcons29', 'World map', 'Every map, who stands there and what is there'], ...(S.R.brief.goal ? [['goal', 'Quest110', 'Goal', 'Pick a World 7 map, see when it opens']] : []), ...(S.R.brief.hits ? [['damage', 'WorshipSkull5', 'Damage', 'What multiplies your damage, and what is missing']] : []), ['wiki', 'TalentBook1', 'Wiki', 'Items, monsters, talents, quests'], ['tools', 'LootDice', 'Calculators', 'Drops, crafting, bonuses by level'], ['builds', 'TalentBook2', 'Builds', 'Your talents as a sheet you can plan on'], ['progress', 'Trophy6', 'Progress', 'Tome score, pace and every system'], ['characters', 'ClassIcons1', 'Characters', 'Class, map, food and skills'], ['actions', 'Quest69', 'All findings', 'Every rule that fired on your save'], ['tome', 'Quest84', 'Tome', 'All 124 scored rows'], ['saves', 'InvStorage1', 'Saves and sync', 'Add a save, backups, your data'], ...(WEB ? [] : [['phone', 'DeliveryBox', 'Phone', 'Follow your account without this PC']]), ['news', 'Quest1', 'What\'s new', 'What changed lately'], ['about', 'Quest52', 'How it works', 'Privacy, sources, credits']];
+const morePages = () => [['clock', 'Timecandy1', 'Clock', 'What is ready to collect and what comes next'], ['guide', 'TalentBook5', 'Guide', 'What everything is, for new players'], ['back', 'Timecandy6', 'Welcome back', 'What came to the game since you last played'], ['list', 'Quest1', 'Full list', 'Everything the app would suggest, by reason'], ['map', 'ClassIcons29', 'World map', 'Every map, who stands there and what is there'], ...(S.R.brief.goal ? [['goal', 'Quest110', 'Goal', 'Pick a World 7 map, see when it opens']] : []), ...(S.R.brief.hits ? [['damage', 'WorshipSkull5', 'Damage', 'What multiplies your damage, and what is missing']] : []), ['wiki', 'TalentBook1', 'Wiki', 'Items, monsters, talents, quests'], ['tools', 'LootDice', 'Calculators', 'Drops, crafting, bonuses by level'], ['builds', 'TalentBook2', 'Builds', 'Your talents as a sheet you can plan on'], ['progress', 'Trophy6', 'Progress', 'Tome score, pace and every system'], ['characters', 'ClassIcons1', 'Characters', 'Class, map, food and skills'], ['actions', 'Quest69', 'All findings', 'Every rule that fired on your save'], ['tome', 'Quest84', 'Tome', 'All 124 scored rows'], ['saves', 'InvStorage1', 'Saves and sync', 'Add a save, backups, your data'], ...(WEB ? [] : [['phone', 'DeliveryBox', 'Phone', 'Follow your account without this PC']]), ['news', 'Quest1', 'What\'s new', 'What changed lately'], ['about', 'Quest52', 'How it works', 'Privacy, sources, credits']];
 function more() { view.innerHTML = `<h1>More</h1><div class="sysgrid">${morePages().map(([h, g, n, d]) => `<a class="sys w9" href="#/${h}"><span class="slot big">${pic(g, 'system')}</span><span class="sysb"><b>${n}${h === 'news' && fresh() ? '<i class="todo" role="img" aria-label="New">!</i>' : ''}</b><em>${d}</em></span></a>`).join('')}</div>`; }
 function worlds() { if (painted()) { gates(view, WORLDS); return; } view.innerHTML = `<div class="sh"><h1>Worlds</h1><a class="btn ghost sm" href="#/map">${glyph('map')}World map</a></div><div class="wgrid">${WORLDS.map(([w, n]) => { const l = S.R.boards.filter((b) => b.world === w || b.also?.includes(w)); return `<a class="wcard w${w}" href="#/world/${w}">${strip(w) || `<span class="wstrip none"><span class="wi">${l.slice(0, 12).map((b) => pic(b.icon, 'system')).join('')}</span></span>`}<h2>${w < 8 ? `${w}. ` : ''}${n}</h2><small>${l.length} systems</small></a>`; }).join('')}</div>`; }
 function worldPage(w) {
@@ -277,7 +278,7 @@ async function boardPage(id) {
 
 /* ---------------- characters ---------------- */
 // a new save leads to the names first when it came without them and nobody has said yet who is who
-const landing = () => (S.R.who && !S.R.who.set ? '#/names' : '#/');
+const landing = () => (S.R.who && !S.R.who.set ? '#/names' : greets() ? '#/back' : '#/');
 // who is who, for a copied save that came without the names
 function namesPage() {
   const w = S.R.who, C = S.R.characters;
@@ -397,13 +398,14 @@ function backAgain() {
   count.step('back', TOUCH); l.classList.add('back'); $('[data-step="2"]', l).scrollIntoView({ block: 'center' });
 }
 document.addEventListener('visibilitychange', backAgain);
+let takePaste = null;
 function webSaves() {
   const R = S.R;
   const parts = [{ key: 'paste', title: R.empty ? 'Paste by hand' : 'Add a save', icon: 'Quest1', html: `${R.empty ? `<p class="note">Did the button not work? Paste into the box, on a phone by holding a finger on it. The save goes in by itself. <a class="link" href="https://www.idleonefficiency.com" target="_blank" rel="noreferrer">Idleon Efficiency</a> works too: open Raw Data, then Copy Raw JSON.</p>` : HOWTO}${DROP}<p class="note">Add a new save whenever you like. Each one is kept, so the app can show what moved.</p>${count.site === 'github' ? `<p class="note">The advisor now lives at <a class="link" href="https://www.astrocom.space/idleon/index.html">astrocom.space</a>. This address keeps working. To move, download a backup under Your data and restore it there.</p>` : ''}` },
     { key: 'account', title: 'Your game account', icon: 'DeliveryBox', html: `<div>${cloudBlock()}</div>` },
     ...(R.empty ? [] : [{ key: 'stored', title: 'Stored in this browser', icon: 'Quest84', html: storedRows(R) }]),
     { key: 'data', title: 'Your data', icon: 'InvStorage1', html: `<p class="note">Saves, ticks and settings are kept in this browser's storage on this device only. Clearing site data removes them.</p>${count.counted ? `<label class="tally"><input type="checkbox" data-count ${count.off ? '' : 'checked'}> Count my visits, without anything from my save</label>` : ''}<p class="acts"><button class="chunk dim" data-a="export">Download a backup</button> <button class="chunk dim" data-a="import">Restore a backup</button> <button class="chunk dim danger" data-a="wipe">Delete everything</button><input type="file" accept=".json" hidden data-restore="1"></p>` }];
-  view.innerHTML = `<div class="board">${R.empty ? `<section class="hero welcome"><div class="hl"><h1>Paste your IdleOn save to start</h1><p class="lead">See what to do next and where to park everyone. Free, no account.</p>${START}<p class="acts"><a class="chunk dim" href="#/guide">New here? Read the guide</a></p><p class="small"><a class="link" href="#/about">How it works and what we keep</a> <a class="link" href="#/news">What's new</a></p></div></section>` : `<header class="bh"><div class="bht"><span class="prop">${pic('InvStorage1', 'system')}</span><div><h1>Saves</h1><p class="bhn"><b>${(R.history || []).length} saves</b><small>newest ${day(R.time)}</small></p></div></div></header>`}${win('Saves', parts, 'saves')}</div>`; settle(); backAgain();
+  view.innerHTML = `<div class="board">${R.empty ? `<section class="hero welcome"><div class="hl"><h1>Paste your IdleOn save to start</h1><p class="lead">See what to do next and where to park everyone. Free, no account.</p>${START}<p class="acts"><a class="chunk dim" href="#/guide">New here? Read the guide</a> <a class="chunk dim" href="#/back">Been away? See what is new</a></p><p class="small"><a class="link" href="#/about">How it works and what we keep</a> <a class="link" href="#/news">What's new</a></p></div></section>` : `<header class="bh"><div class="bht"><span class="prop">${pic('InvStorage1', 'system')}</span><div><h1>Saves</h1><p class="bhn"><b>${(R.history || []).length} saves</b><small>newest ${day(R.time)}</small></p></div></div></header>`}${win('Saves', parts, 'saves')}</div>`; settle(); backAgain();
   const go = async (fn, b) => { if (b) b.disabled = true; try { const r = await fn(); toast(r.changed === false ? 'That save was already stored.' : `Saved. ${r.characters.length} characters, ${day(r.time)}.`); await load(); location.hash = landing(); route(); } catch (e) { toast(e.message); } finally { if (b) b.disabled = false; } };
   const post = (text) => api('api/import', { method: 'POST', body: text });
   view.onclick = async (e) => {
@@ -429,7 +431,13 @@ function webSaves() {
     go(() => post(t));
   };
   // a pasted save goes straight in: a phone would struggle to show that much text in the box
-  $('.drop textarea', view).onpaste = (e) => { const t = e.clipboardData?.getData('text')?.trim(); if (!t) return; const no = notSave(t); e.preventDefault(); if (S.R.empty) count.step(no ? 'wrong' : 'try', TOUCH); if (no) { toast(no); return; } toast('Reading your save.'); go(() => post(t)); };
+  // Some keyboards put the text in without a paste event, so a finished save in the box counts as well.
+  takePaste = (box) => {
+    const take = (t, e) => { const no = notSave(t); e?.preventDefault(); if (S.R.empty) { count.step(no ? 'wrong' : 'try', TOUCH); if (!no) count.step('hand', TOUCH); } if (no) { toast(no); return; } box.value = ''; toast('Reading your save.'); go(() => post(t)); };
+    box.onpaste = (e) => { const t = e.clipboardData?.getData('text')?.trim(); if (t) take(t, e); };
+    box.oninput = () => { const t = box.value.trim(); if (t.length > 2000 && t.endsWith('}') && !notSave(t)) take(t); };
+  };
+  takePaste($('.drop textarea', view)); if (R.empty && INAPP) count.step('inapp', TOUCH);
   const d = $('.drop', view);
   d.ondragover = (e) => { e.preventDefault(); d.classList.add('over'); }; d.ondragleave = () => d.classList.remove('over');
   d.ondrop = async (e) => { e.preventDefault(); d.classList.remove('over'); const f = e.dataTransfer.files[0]; if (f) { const t = await f.text(); go(() => post(t)); } };
@@ -567,7 +575,7 @@ document.addEventListener('pointermove', (e) => tipAt(e.target.closest?.('[data-
 document.addEventListener('focusin', (e) => { const t = e.target.closest?.('[data-tip]'); if (t && e.target.matches(':focus-visible')) { const r = t.getBoundingClientRect(); tipAt(t, r.left, r.bottom); } else tipAt(null); });
 
 // A long explanation folds away, a short one is simply there.
-const KEEPTEXT = new Set(['clock', 'map', 'wiki', 'tools', 'builds', 'damage', 'goal', 'saves', 'update', 'about', 'phone', 'link', 'guide', 'news']);
+const KEEPTEXT = new Set(['clock', 'map', 'wiki', 'tools', 'builds', 'damage', 'goal', 'saves', 'update', 'about', 'phone', 'link', 'guide', 'news', 'back']);
 function tidy() {
   if (KEEPTEXT.has(location.hash.replace(/^#\/?/, '').split('/')[0])) return;
   $$('.note', view).forEach((p) => { if (p.closest('details.info') || p.textContent.length < 130) return; const d = document.createElement('details'); d.className = 'info'; d.innerHTML = '<summary>What this means</summary>'; p.replaceWith(d); d.append(p); });
@@ -577,10 +585,10 @@ function route(quiet) {
   const [p, id, sub] = location.hash.replace(/^#\/?/, '').split('/');
   view.onclick = view.oninput = view.onchange = null; $('#tip').hidden = true;
   if (S.R.empty) seen(); // nothing to catch up on yet
-  if (S.R.empty && !['link', 'phone', 'saves', 'about', 'wiki', 'tools', 'builds', 'map', 'guide', 'news'].includes(p)) { location.hash = '#/saves'; return; }
+  if (S.R.empty && !['link', 'phone', 'saves', 'about', 'wiki', 'tools', 'builds', 'map', 'guide', 'news', 'back'].includes(p)) { location.hash = '#/saves'; return; }
   if (!quiet) { keep = null; closeDrawer(); delete view.dataset.b; }
   boardPage.t = null; drawNav();
-  const pages = { phone: () => (WEB ? saves() : phone()), link: () => (WEB ? link(id, async () => { await load(); location.hash = '#/'; route(); }) : phone()), wiki: () => wiki(id, sub == null ? null : decodeURIComponent(sub)), tools: () => tools(id, sub), builds: () => builds(id), damage: () => damage(id), news: () => news(view), map: () => mapPage(view, id, sub), w7, goal, clock: clockPage, guide: () => guide(view, id, win, settle), team: () => team(id === 'notes'), about, '': home, list: today, more, progress, characters, names: namesPage, bag, worlds, world: () => worldPage(id), board: () => boardPage(decodeURIComponent(id || '')), actions, tome: tomePage, saves, update: saves, plan: actions, standing: progress, systems: worlds };
+  const pages = { phone: () => (WEB ? saves() : phone()), link: () => (WEB ? link(id, async () => { await load(); location.hash = '#/'; route(); }) : phone()), wiki: () => wiki(id, sub == null ? null : decodeURIComponent(sub)), tools: () => tools(id, sub), builds: () => builds(id), damage: () => damage(id), news: () => news(view), back: () => wback(view), map: () => mapPage(view, id, sub), w7, goal, clock: clockPage, guide: () => guide(view, id, win, settle), team: () => team(id === 'notes'), about, '': home, list: today, more, progress, characters, names: namesPage, bag, worlds, world: () => worldPage(id), board: () => boardPage(decodeURIComponent(id || '')), actions, tome: tomePage, saves, update: saves, plan: actions, standing: progress, systems: worlds };
   if (p && !Object.hasOwn(pages, p)) { location.replace('#/'); return; } // an address nobody knows goes home
   document.body.classList.toggle('onmap', painted() && (!p || p === 'worlds'));
   const bw = p === 'guide' ? guideWorld(id) : p === 'world' ? +id : p === 'board' ? S.R.boards?.find((b) => b.id === decodeURIComponent(id || ''))?.world : p === 'w7' || p === 'goal' ? 7 : { list: 1, saves: 3, damage: 5, wiki: 6, tools: 4, tome: 8, bag: 2, builds: 8, characters: 8, names: 8 }[p] || 9, back = !document.body.classList.contains('onmap') ? placeUrl(S.R.empty && p !== 'guide' ? 6 : bw) : '';
@@ -595,7 +603,13 @@ addEventListener('hashchange', () => route());
 $('#paste').onclick = async (e) => {
   const b = e.currentTarget; b.disabled = true;
   // the box is the way in when the button is not: bring it into view, ready to paste
-  const byHand = (why) => { toast(why); const box = $('.drop textarea', view); if (!box) return; box.closest('.pane')?.hidden || (box.focus({ preventScroll: true }), box.scrollIntoView({ block: 'center' })); };
+  // On a first visit it opens right where the button was.
+  const byHand = (why) => {
+    const step = $('.start [data-step="2"] > div', view); let box = $('.here', step || view);
+    if (step && !box) { step.insertAdjacentHTML('beforeend', `<p class="byhand">Your browser keeps the button out. ${TOUCH ? 'Hold your finger on this box, then tap <em>Paste</em>.' : 'Click this box and press Ctrl+V.'}</p><textarea class="here" rows="3" aria-label="Paste your save here" placeholder="Paste here"></textarea>`); box = $('.here', step); takePaste?.(box); }
+    if (!box) { toast(why); box = $('.drop textarea', view); } if (!box) return;
+    box.closest('.pane')?.hidden || (box.focus({ preventScroll: true }), box.scrollIntoView({ block: 'center' }));
+  };
   try {
     if (S.R?.empty) count.step('try', TOUCH);
     // some browsers ask with a bubble of their own that is easy to miss
@@ -605,7 +619,7 @@ $('#paste').onclick = async (e) => {
     toast('Reading your save.');
     const r = await api('/api/import', { method: 'POST', body: text });
     toast(r.changed === false ? 'That save is already in.' : `Save added: ${day(r.time)}.`);
-    if (location.hash.startsWith('#/saves')) { await load(); location.hash = landing(); } else { await refresh(null, true); if (landing() !== '#/') location.hash = landing(); }
+    if (location.hash.startsWith('#/saves')) { await load(); location.hash = landing(); } else { await refresh(null, true); const to = landing(); if (to !== '#/') location.hash = to; }
   } catch (x) { toast(x.message); }
   finally { b.disabled = false; }
 };

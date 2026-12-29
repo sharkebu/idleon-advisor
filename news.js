@@ -4,6 +4,10 @@ import { S, esc, pic } from './core.js';
 
 export const DISCORD = ''; // an invite that opens on the advisor's own channel; empty hides the link
 export const NEWS = [
+  { day: '2026-12-30', name: 'Welcome back', icon: 'Timecandy6', list: [
+    ['Been away for months? Pick when you stopped and see what came since, starting with three things.', '#/back'],
+    ['If your browser blocks the Paste button, a box opens right there.', '#/saves'],
+  ] },
   { day: '2026-12-29', name: 'Easier to find, easier to paste', icon: 'Quest1', list: [
     ['Search finds pages and upgrades now, not only items. Type "scims" and it takes you to Equinox.', '#/bag'],
     ['Pasting a save on a phone is explained step by step. If you copied the wrong thing, it says what it was.', '#/saves'],
