@@ -24,6 +24,7 @@ each one is kept, so the app can show what moved and how fast.
 |---|---|
 | Flow | The jobs worth most in the time you have today, led by your goal. The full route waits below |
 | Clock | What is ready to collect, what fills up next and when, and one round through all worlds with everything you can do right now |
+| Welcome back | For players who were away: what came to the game since then, starting with three things |
 | Goal | Pick a World 7 map: when it opens and what brings the date closer |
 | Worlds | One page per system (111 in all): what to do next there, the collection as tiles, recipes, map spots, how it works |
 | Wiki | Items, monsters, maps, talents, quests and 30 more kinds, read from the game files |
