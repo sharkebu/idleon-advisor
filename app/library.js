@@ -41,6 +41,7 @@ const search = (kind, q, max = 60) => {
 /* ---------------- wiki ---------------- */
 export function wiki(kind, id) { open('wiki', () => (id != null && G.k[kind]?.[id] ? entry(kind, id) : browse(LABEL[kind] ? kind : ''))); }
 const Q = {};
+export const askWiki = (q) => { Q[''] = q; };
 function browse(kind) {
   const el = view(); let max = 60;
   el.innerHTML = `${kind ? `<a class="up" href="#/wiki">Wiki</a>` : ''}<h1>${kind ? LABEL[kind].n : 'Wiki'}</h1><label class="bigsearch">${glyph('search')}<input type="search" id="wq" placeholder="${kind ? `Search ${Object.keys(G.k[kind]).length} entries` : 'Name or effect, e.g. drop rate'}" aria-label="Search the wiki" value="${esc(Q[kind] || '')}" autocomplete="off"></label><div id="wr"></div>
@@ -107,6 +108,7 @@ const TOOLS = [['/board/weekly-battle', 'Weekly boss', 'Which button each charac
 const TPIC = { '/board/weekly-battle': 'Trophy2', '/board/random-events': 'CardsX7', '/board/event-shop': 'EventShopBuy9', 'stats/drop': 'LootDice', 'stats/exp': 'ClassIcons1', jelly: 'CardsJ17', cogs: 'ClassIcons49', shapes: 'ClassIcons61', '/board/research': 'CardsJ1', drops: 'InvStorage1', craft: 'SmithingHammerChisel', level: 'TalentBook1' };
 // every calculator carries the others above it, the way a system page carries its neighbours
 export const rack = (cur) => `<nav class="peers" aria-label="Calculators">${TOOLS.map(([h, n]) => `<a href="#${h[0] === '/' ? h : `/tools/${h}`}" ${h === cur ? 'aria-current="page"' : ''} aria-label="${n}" data-tip="${n}">${pic(TPIC[h], 'system').replace(' loading="lazy"', '')}</a>`).join('')}</nav>`;
+export const toolPages = () => TOOLS.map(([h, n, d]) => ({ page: `#${h[0] === '/' ? h : `/tools/${h}`}`, name: n, kind: d, icon: TPIC[h] }));
 function toolList() { const row = ([h, n, d, , f]) => { const v = f?.(); return `<li><a href="#${h[0] === '/' ? h : `/tools/${h}`}"><span class="slot">${pic(TPIC[h], 'system')}</span><span><b>${n}</b><small>${d}</small></span>${v ? `<em>${v[0]}<small>${v[1]}</small></em>` : ''}</a></li>`; };
   view().innerHTML = `<h1>Calculators</h1><h2 class="th">On your own account</h2><ul class="toolrows">${TOOLS.slice(0, 9).map(row).join('')}</ul><h2 class="th">For any item or bonus</h2><ul class="toolrows">${TOOLS.slice(9).map(row).join('')}</ul>`; }
 // a search field that lists matches and calls back with the chosen one

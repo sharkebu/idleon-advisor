@@ -7,7 +7,7 @@ any item it also shows who holds it and where it drops.
 
 **Private:** there is no server. Everything runs in your browser and your save stays in your browser's own storage on
 your device. You can download a backup or delete everything from the Saves page.
-The public site counts visits, opened pages, ticked jobs and answers to one question about time saved with [GoatCounter](https://www.goatcounter.com), without cookies and
+The public site counts visits, opened pages, ticked jobs, how far a first visit gets with pasting, and answers to one question about time saved with [GoatCounter](https://www.goatcounter.com), without cookies and
 without anything from your save. You can switch that off on the Saves page, and copies on other addresses count nothing.
 
 ## Getting your save JSON
@@ -30,7 +30,7 @@ each one is kept, so the app can show what moved and how fast.
 | World map | All seven world maps: what is where, who stands where, and the way to your goal |
 | Calculators | Your own Drop Rate and Class EXP with what raises them and by how much, the best Jelly Operator layout for your slots, the best cog board swap by swap, the best Research shape layout, drop chance, craft planner, any bonus by level |
 | Builds | Your talents as a sheet you can plan on |
-| Item finder | Any item, mob or map: who holds it, where it drops (AFK, crystals, bosses, Colosseum, crafting), what it is for |
+| Search | Any page or upgrade, and any item, mob or map: who holds it, where it drops (AFK, crystals, bosses, Colosseum, crafting), what it is for |
 | Characters | Class, map, AFK target, food, weakest skills |
 | Progress | Tome score against the server cutoffs, pace, every system on one scale |
 

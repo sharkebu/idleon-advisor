@@ -31,7 +31,7 @@ export function boardSummary(b, x, brief) {
   const steps = (b.books || []).flatMap((id) => brief?.steps?.[id] || []);
   const clean = (t) => (t && !bad.test(t) ? t : '');
   return {
-    id: b.id, name: b.name, world: b.world, icon: b.icon || '', books: b.books || [], tagline: b.tagline || '', headline: clean(r.headline), sub: clean(r.sub),
+    id: b.id, name: b.name, world: b.world, also: b.also || [], icon: b.icon || '', books: b.books || [], tagline: b.tagline || '', headline: clean(r.headline), sub: clean(r.sub),
     cur: Number.isFinite(r.cur) ? r.cur : null, goal: Number.isFinite(r.goal) && r.goal > 0 ? r.goal : null, locked: !!r.locked,
     stage: l ? l.stage : null, tier: l?.tier ?? null, tiers: l?.tiers ?? null, done: !!l?.done, todo: steps.length, ladder: b.ladder || null,
   };

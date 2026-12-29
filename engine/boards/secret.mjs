@@ -39,7 +39,7 @@ export function secretPath(x) {
 }
 
 export default [{
-  id: 'secret-class', name: 'Secret classes', world: 9, icon: 'ClassIcons4', tagline: 'Journeyman, Maestro and Voidwalker', books: [],
+  id: 'secret-class', name: 'Secret classes', world: 9, also: [1], icon: 'ClassIcons4', tagline: 'Journeyman, Maestro and Voidwalker', books: [],
   how: [
     { title: 'Stay a Beginner', text: 'Do not pick Warrior, Archer or Mage on this character. Picking a class takes the character off the path.', icon: 'ClassIcons1' },
     { title: 'Use a later character', text: 'It is slow at first and lives from what the others gather. A fifth or sixth character has the Peanuts, gear and stamps it needs.', icon: 'Peanut' },

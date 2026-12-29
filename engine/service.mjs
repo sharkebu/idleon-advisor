@@ -159,7 +159,23 @@ export function createService({ C, store, keep, extra = () => ({}), fight = () =
     if (q.length < 2) return [];
     const kinds = { item: 0, monster: 1, map: 2, npc: 3, meal: 4, vial: 5, bubble: 5, quest: 6, artifact: 6, achievement: 7 }, l = [];
     for (const [id, n] of Object.entries(WORLD.nodes)) { const k = kinds[id.split(':')[0]]; if (k == null) continue; const v = n.n.toLowerCase(), at = v.indexOf(q); if (at >= 0) l.push([v === q ? 0 : at === 0 ? 1 : v[at - 1] === ' ' ? 2 : 3, k, n.n.length, id]); }
-    return l.sort((a, b) => a[0] - b[0] || a[1] - b[1] || a[2] - b[2]).slice(0, 30).map((v) => ref(v[3]));
+    const things = l.sort((a, b) => a[0] - b[0] || a[1] - b[1] || a[2] - b[2]).slice(0, 30).map((v) => ref(v[3]));
+    return [...pagesFor(q, things.length ? 3 : 8), ...things];
+  }
+
+  // Pages by their name or tagline, then pages that show something of that name. The second kind needs built pages, so the
+  // page asks for those a part at a time (warm) and searches again.
+  const LISTS = new Set(['slab', 'greenstacks', 'cards', 'quests', 'characters', 'bags']); // these name nearly every item
+  function pagesFor(q, most) {
+    if (report().empty) return [];
+    const word = (t) => (' ' + String(t || '').toLowerCase().replace(/[^a-z0-9%']+/g, ' ')).includes(' ' + q), row = (b, has = '') => ({ page: '#/board/' + b.id, inside: !!has, name: b.name, kind: has ? 'has ' + has : b.tagline || '', icon: b.icon || '' });
+    const named = BOARDS.filter((b) => word(b.name)), told = BOARDS.filter((b) => !named.includes(b) && word(b.tagline)), first = [...named, ...told].slice(0, 6), inside = [];
+    if (q.length > 2 && all?.at === rev) for (const b of BOARDS) {
+      if (first.includes(b) || LISTS.has(b.id)) continue;
+      const hit = (all.by.get(b.id)?.blocks || []).flatMap((v) => v.items || v.cells || []).map((v) => v?.name || v?.title).filter((n) => n && n.length < 48 && word(n)).sort((a, c) => a.length - c.length)[0];
+      if (hit) inside.push([hit.length, row(b, hit)]);
+    }
+    return [...first.map((b) => row(b)), ...inside.sort((a, b) => a[0] - b[0]).slice(0, most).map((v) => v[1])];
   }
 
   // The page sends changes, not whole lists, so two open windows never overwrite each other. null removes an entry.

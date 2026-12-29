@@ -373,7 +373,7 @@ const greenRows = (x) => {
 
 export default [
   {
-    id: 'dungeons', name: 'Dungeons', world: 9, icon: 'LootDice', tagline: 'Credits, flurbos and boss achievements', books: ['dungeons'],
+    id: 'dungeons', name: 'Dungeons', world: 9, also: [1, 2], icon: 'LootDice', tagline: 'Credits, flurbos and boss achievements', books: ['dungeons'],
     how: [
       { title: 'Three dungeons', text: "Grandfrog's Gazebo (W1) is a party race for drops, the Crypt of Snakenhotep (Heaty Hole, W2) is a string of task rooms, the Glacial Basement (Inside the Igloo, W3) runs on jobs. W2 and W3 are usually done solo.", icon: 'DungeonA1' },
       { title: 'Boosted runs', text: 'You get 12 boosted runs a week and they stack. In Happy Hour up to 20 go in at once. With Vacuous Tissue on, a guide reports you need 40 banked for the bonus to apply.', icon: 'LootDice' },

@@ -7,6 +7,8 @@ const SITES = { 'www.astrocom.space': 'astrocom', 'astrocom.space': 'astrocom', 
 const PAGES = new Set(['home', 'guide', 'clock', 'list', 'goal', 'w7', 'team', 'worlds', 'world', 'board', 'map', 'wiki', 'tools', 'builds', 'bag', 'characters', 'progress', 'actions', 'tome', 'saves', 'about', 'more', 'link']);
 const KEY = 'advisor-count', DAY = 864e5, ASK_AFTER = 5;
 export const SAVED = [0, 5, 15, 30];
+// a first visit: to Toolbox, back again, pressed Paste, had something else copied, was not allowed to read the clipboard
+const STEPS = new Set(['out', 'back', 'try', 'wrong', 'blocked']);
 
 // `box` is the browser's storage, `send` gets the finished address: both are handed in so a test can watch them.
 export function counter({ host, box, send, from = '', robot = false, now = Date.now }) {
@@ -41,6 +43,7 @@ export function counter({ host, box, send, from = '', robot = false, now = Date.
       if (m.ids.includes(id)) return;
       m.ids.push(id); m.jobs = (m.jobs || 0) + 1; if (write(m)) hit('job-done', { every: true });
     },
+    step(name, phone) { if (on() && STEPS.has(name)) once(`step-${name}-${phone ? 'phone' : 'pc'}`); },
     asks() { const m = read(); return on() && !m.asked && (m.jobs || 0) >= ASK_AFTER; },
     answer(min) { if (!on()) return; const m = read(); if (m.asked) return; m.asked = now(); if (write(m) && SAVED.includes(min)) hit('saved-' + min); },
     get counted() { return !!site; },

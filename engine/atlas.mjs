@@ -5,7 +5,7 @@ import { num, list } from './parse.mjs';
 import { WORLD, node, outgoing, ref } from './world.mjs';
 
 // Systems you reach by walking up to something in a town. The boards say where the rest stand.
-const TOWN = { 0: ['smithing'], 50: ['bubbles', 'vials', 'cauldrons', 'sigils', 'arcade', 'post-office', 'killroy'], 100: ['refinery', 'buildings', 'cogs', 'printer', 'saltlick', 'atoms', 'prayers'], 120: ['equinox'], 150: ['cooking', 'kitchens', 'spices', 'breeding', 'breeding-arena', 'lab'], 166: ['rift'], 200: ['sailing', 'divinity', 'gaming', 'palette'] };
+const TOWN = { 0: ['smithing'], 50: ['bubbles', 'vials', 'cauldrons', 'sigils', 'arcade', 'post-office', 'killroy', 'weekly-votes'], 100: ['refinery', 'buildings', 'cogs', 'printer', 'saltlick', 'atoms', 'prayers'], 120: ['equinox'], 150: ['cooking', 'kitchens', 'spices', 'breeding', 'breeding-arena', 'lab'], 166: ['rift'], 200: ['sailing', 'divinity', 'gaming', 'palette'] };
 // Lists of many monsters say little about a place, and dungeons and quests have their own lines
 const SKIP = new Set(['quests', 'observations', 'compass-hunt', 'medallions', 'grimoire', 'tesseract', 'compass', 'spelunk-chapters', 'cards']);
 

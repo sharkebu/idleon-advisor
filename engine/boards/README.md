@@ -4,7 +4,7 @@ A module in this folder default-exports an array of boards. No imports, no side 
 
 ```js
 export default [{
-  id: 'cooking', name: 'Cooking', world: 4,          // world 1-7, 8 = master classes, 9 = account-wide
+  id: 'cooking', name: 'Cooking', world: 4,          // world 1-7, 8 = master classes, 9 = account-wide; also: [2] shows it in World 2 too
   icon: 'CookingM1',                                  // file name (no .png) that exists in data/icons, or ''
   tagline: 'Meals are permanent account bonuses',     // timeless, under 60 chars
   ladder: 'cooking',                                  // ladder id from engine/ladders.mjs, or omit
