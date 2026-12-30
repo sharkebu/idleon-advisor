@@ -56,7 +56,7 @@ export function teamPlan({ s, C, rep, brief, x }) {
   const days = (p) => (p?.eta == null ? null : Math.ceil(p.eta));
   const pushJob = (c) => {
     const p = P[c.i], d = days(p), per = p.rate?.perDay;
-    return { role: 'Open the next map', why: `${Math.round(p.next.left / 1e6)}M of ${Math.round(p.next.req / 1e6)}M kills left on ${p.mapName} to open ${p.next.toName}.${per > 0 ? ` At its pace (${(per / 1e6).toFixed(1)}M a day) that is about ${d} day${d === 1 ? '' : 's'}.` : p.rate ? ' No kills counted lately: they only count when you claim its AFK.' : ' Its pace shows after two saves on this map.'}${d > 45 ? ' That is slow: one stronger character opening it first and the rest following may be quicker.' : ''}`, task: `Keep it on ${c.target} (${p.mapName}) until ${p.next.toName} opens.`, detail: 'It also earns W7 EXP here.', place: null, board: null, kind: 'push', eta: d };
+    return { role: 'Working on the next map', why: `${Math.round(p.next.left / 1e6)}M of ${Math.round(p.next.req / 1e6)}M kills left on ${p.mapName} to open ${p.next.toName}.${per > 0 ? ` At its pace (${(per / 1e6).toFixed(1)}M a day) that is about ${d} day${d === 1 ? '' : 's'}.` : p.rate ? ' No kills counted lately: they only count when you claim its AFK.' : ' Its pace shows after two saves on this map.'}${d > 45 ? ' That is slow: one stronger character opening it first and the rest following may be quicker.' : ''}`, task: `Keep it on ${c.target} (${p.mapName}) until ${p.next.toName} opens.`, detail: 'It also earns W7 EXP here.', place: null, board: null, kind: 'push', eta: d };
   };
   const pushing = (c) => !!P[c.i]?.next && P[c.i].w === 7;
   const soon = (c) => pushing(c) && days(P[c.i]) != null && days(P[c.i]) <= 7;
@@ -115,7 +115,7 @@ export function teamPlan({ s, C, rep, brief, x }) {
     const text = `${st.do} ${st.detail}`, c = chars.find((v) => v.name && v.name.length >= 4 && says(st.do, v.name));
     if (!c) continue;
     if (st.when === 'active' || !free.has(c.i)) { (play[c.i] ||= []).push(st.do); continue; }
-    give(c, { role: book.replace(/^tome:(\d+)$/, (_, n) => (book === 'tome:117' ? 'Open the next map' : C.tome?.[n]?.name || 'Tome')).replace(/^\w/, (x) => x.toUpperCase()), why: st.detail || st.do, task: st.do, detail: '', place: placeIn(text), board: book.startsWith('tome:') ? null : book, kind: 'named' });
+    give(c, { role: book.replace(/^tome:(\d+)$/, (_, n) => (book === 'tome:117' ? 'Working on the next map' : C.tome?.[n]?.name || 'Tome')).replace(/^\w/, (x) => x.toUpperCase()), why: st.detail || st.do, task: st.do, detail: '', place: placeIn(text), board: book.startsWith('tome:') ? null : book, kind: 'named' });
   }
 
   // 3. the Voidwalker raises the gathering skill it trails most narrowly: Right Hand and Left Hand only help characters below it

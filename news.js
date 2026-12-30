@@ -8,6 +8,8 @@ export const NEWS = [
     ['Been away for months? Pick when you stopped and see what came since, starting with three things.', '#/back'],
     ['Pasting on a phone: hold your finger on the box and tap Paste.', '#/saves'],
     ['Nobody is sent to the Lab when all your characters already count as in it.', '#/team'],
+    ['New bubbles are only suggested when your stored brew should pay for one. The ? slots at the end no longer count.', '#/board/bubbles'],
+    ['A map that takes days of kills now says you are working on it, not that you should open it now.', '#/team'],
   ] },
   { day: '2026-12-29', name: 'Easier to find, easier to paste', icon: 'Quest1', list: [
     ['Search finds pages and upgrades now, not only items. Type "scims" and it takes you to Equinox.', '#/bag'],
