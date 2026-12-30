@@ -40,3 +40,17 @@ test('a parked character with a clearly better job gets a hint and still stays',
   assert.ok(plain.every((r) => !r.hint)); assert.equal(near[0].hint, null); assert.equal(near[2].hint, null);
   assert.match(near[1].detail, /^If it is not here for the weekly bonus, .+ more kills open .+ for it\.$/); assert.match(other[1].detail, /^The weekly bonus is a different one now/); assert.equal(own[1].hint, null);
 });
+test('nobody is sent to the Lab while everyone already counts as in it', real, () => {
+  const sent = (change) => view((s, j) => {
+    const P = (k) => (typeof s[k] === 'string' ? JSON.parse(s[k]) : s[k]), put = (k, f) => { const v = P(k); if (v) { f(v); s[k] = JSON.stringify(v); } };
+    for (let i = 0; i < 12; i++) { if (s[`AFKtarget_${i}`] === 'Laboratory') s[`AFKtarget_${i}`] = 'mushG'; put(`SL_${i}`, (v) => { v[505] = 0; }); }
+    put('Divinity', (v) => { for (let i = 12; i < 24; i++) v[i] = 0; }); put('Research', (v) => { v[0][173] = 0; }); put('Holes', (v) => { v[11][29] = v[11][30] = -1; }); put('OptLacc', (v) => { v[425] = 0; }); j.companion = undefined; delete s.companions; delete j.companions;
+    change(put, s, j);
+  }).brief.team.filter((r) => r.role === 'Laboratory').length;
+  assert.equal(sent(() => {}), 1);
+  assert.equal(sent((put) => put('Research', (v) => { v[0][173] = 1; })), 0, 'Divine Design');
+  assert.equal(sent((put) => put('Holes', (v) => { v[11][29] = 1; })), 0, 'Pocket Divinity');
+  assert.equal(sent((put) => put('OptLacc', (v) => { v[425] = 2; })), 0, 'Coral Kid');
+  assert.equal(sent((put) => put('Divinity', (v) => { v[14] = 1; })), 0, 'one Arctis link');
+  assert.equal(sent((put, s, j) => { j.companions = [{ id: 0, level: 1 }]; if (j.data) s.companions = j.companions; }), 0, 'King Doot');
+});
