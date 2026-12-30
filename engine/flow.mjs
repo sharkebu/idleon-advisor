@@ -8,6 +8,7 @@ import { fmt } from './coach.mjs';
 import { TITLES, TIPS, QUIET, PRIME } from './titles.mjs';
 import { ready } from './ready.mjs';
 import { reached } from './early.mjs';
+import { pays } from './pays.mjs';
 
 const PER_WORLD = { quest: 1, system: 2 };
 const ORDER = { once: 60, daily: 52, active: 44, weekly: 34 };
@@ -101,7 +102,7 @@ export function flow({ s, x, brief, boards, rep, books, now, aside = () => false
     }
     const of = (k) => l.filter((v) => v.kind === k);
     const items = [...of('way').sort((a, b) => b.value - a.value), ...of('ready').sort((a, b) => b.value - a.value), ...of('quest').slice(0, left('quest', PER_WORLD.quest)), ...systems.filter((v) => v.kind === 'system'), ...of('boss'), ...systems.filter((v) => v.kind === 'fight')];
-    return { w, done: past.length, past: past.map(({ id, kind, when, minutes }) => ({ id, kind, when, minutes })), items: items.map((v) => ({ ...v, items: v.kind === 'quest' ? [] : itemsIn(v.why, 3) })) };
+    return { w, done: past.length, past: past.map(({ id, kind, when, minutes }) => ({ id, kind, when, minutes })), items: items.map((v) => ({ ...v, pays: pays(v), items: v.kind === 'quest' ? [] : itemsIn(v.why, 3) })) };
   }).filter((c) => c.items.length || c.done);
   const first = lap(false);
   return first.some((c) => c.items.length) ? first : lap(true);

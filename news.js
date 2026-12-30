@@ -5,6 +5,7 @@ import { S, esc, pic } from './core.js';
 export const DISCORD = ''; // an invite that opens on the advisor's own channel; empty hides the link
 export const NEWS = [
   { day: '2026-12-30', name: 'Welcome back', icon: 'Timecandy6', list: [
+    ['Every job now says why it is worth doing and what it gets you.', '#/list'],
     ['What raises it? Pick mining efficiency, drop rate or another stat and see every source, gear included, what it gives, which ones multiply and which you miss.', '#/raise'],
     ['Been away for months? Pick when you stopped and see what came since, starting with three things.', '#/back'],
     ['Pasting on a phone: hold your finger on the box and tap Paste.', '#/saves'],
