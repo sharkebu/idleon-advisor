@@ -60,7 +60,7 @@ const CONSTELLATIONS = [
   ["F-9",62,264,8,9,"Defeat 100 Samurai Guardians within 100 seconds of entering the map, on 8 players","Middle of the bottom left platform"],
 ];
 // [save key, cost, page, bonus]
-const STAR_SIGNS = [
+export const STAR_SIGNS = [
   ["The_Buff_Guy",0,"c","+1% Total Damage, +3 STR"],
   ["Flexo_Bendo",0,"c","+2% Movement Speed, +3 AGI"],
   ["The_Book_Worm",0,"c","+1% Class EXP Gain, +3 WIS"],

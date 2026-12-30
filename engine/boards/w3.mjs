@@ -132,7 +132,7 @@ const who = (x, n) => (/^Player_/.test(String(n)) ? x.chars.find((c) => c.name =
 // ---- shrines: effect, base, per level, icon
 const SHRINE = [['total damage', 12, 3, 'EquipmentStatues1'], ['max HP and defence', 12, 3, 'EquipmentStatues5'], ['shrine EXP', 20, 4, 'EquipmentStatues14'], ['carry capacity', 10, 2, 'InvBag7'], ['drop rate', 15, 3, 'EquipmentStatues10'], ['all EXP', 6, 1, 'XP'], ['crystal and giant spawn', 50, 7.5, 'Timecandy5'], ['respawn rate', 5, 1, 'WorshipSkull5'], ['AFK gain rate', 1, 0.1, 'DoubleAFKtix']];
 const shrineHours = (lv) => Math.floor(20 * (lv - 1) + 6 * lv * Math.pow(1.63, lv - 1));
-const shrines = (x) => SHRINE.map(([eff, base, per, icon], k) => {
+export const shrines = (x) => SHRINE.map(([eff, base, per, icon], k) => {
   const r = x.list(x.s.Shrine?.[k]), lv = Math.min(200, x.num(r[3]));
   return { k, eff, icon, name: x.C.towers[18 + k]?.name || 'Shrine', map: x.num(r[0]), placed: lv > 0 && !(x.num(r[0]) === 0 && x.num(r[1]) === 0), lv, prog: x.num(r[4]), req: lv > 0 ? Math.max(1, shrineHours(lv)) : 1, bonus: lv > 0 ? base + (lv - 1) * per : 0, next: base + lv * per, tower: tower(x, 18 + k) };
 });

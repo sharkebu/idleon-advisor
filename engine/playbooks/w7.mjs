@@ -160,6 +160,9 @@ const walkers = (x) => roads(x).filter((r) => !x.parked(r.c.i));
 const portalChar = (x) => { const r = walkers(x)[0]; return r && r.n >= 1 && tomeLeft(x, 117) && !buttonReached(x) ? r.c.i : -1; };
 // how many Chapter Two pages to collect, and for which bonus: POW reads from 10,000, amber from 200,000
 const pageGoal = (x) => { const pow = x.num(sp(x, 8)[6]), amber = x.num(sp(x, 8)[7]), first = !pow; return { goal: first ? 1e4 : 2e5, what: first ? 'POW' : 'amber', lv: first ? pow : amber, have: x.own('Spelunking1').total }; };
+// Who can walk to the Chapter Two tunnel. The game sets no level for it: Fearful Tunnel asks 100 Spelunking efficiency and
+// Decaying Crevasse 2,500, and efficiency comes from the account (pages, stamps, shop), not from the Spelunking level.
+export const atCrevasse = (x) => x.chars.filter((c) => [[301, 0], [302, 0], [303, 1]].every(([m, d]) => x.num(x.list(x.s[`KLA_${c.i}`]?.[m])[d], 1) <= 0));
 const chapterChar = (x) => (x.num(sp(x, 8)[8]) > 0 ? -1 : x.chars.map((c) => ({ i: c.i, left: x.num(x.list(x.s[`KLA_${c.i}`]?.[307])[0], NaN) })).filter((r) => Number.isFinite(r.left) && r.i !== portalChar(x) && !x.parked(r.i)).sort((a, b) => a.left - b.left)[0]?.i ?? -1);
 function glimboRows(x) {
   const done = res(x, 12);
@@ -230,8 +233,9 @@ export default [
         if (pow >= 1000 && amber >= 1000) return null;
         const g = pageGoal(x), there = x.chars.filter((c) => x.num(x.s[`CurrentMap_${c.i}`]) === 304).length;
         if (g.have >= g.goal) return null; // enough for a read: the next step says so
+        if (!there && g.have < 100 && !x.num(sp(x, 8)[1])) return x.own('Spelunking0').total >= 2000 ? null : { do: `Farm 2,000 Chapter One pages: send 2 to 4 characters to the Spelunking tunnel in ${map(x, 301)}`, detail: `You hold ${f(x, x.own('Spelunking0').total)} now. A read at 2,000 in one stack can raise your total efficiency. The Chapter Two tunnel is built for 2,500 Spelunking efficiency and this one for 100, so start here.` };
         return { do: there >= 2 ? `Keep ${there} characters in the Barnacle Curb tunnel until you hold ${f(x, g.goal)} Chapter Two pages` : `Farm ${f(x, g.goal)} Chapter Two pages: send 2 to 4 characters to the Spelunking tunnel in Barnacle Curb`,
-          detail: `You hold ${f(x, g.have)} now.${there >= 2 ? '' : ' Once they are there, press Done.'} At ${f(x, g.goal)} in one stack, hold down on it to read it: each read has a chance to raise your ${g.what} bonus, now LV ${g.lv}. LV 1,000 gives 3x.` };
+          detail: `You hold ${f(x, g.have)} now.${there >= 2 ? '' : ` Once they are there, press Done. That tunnel is built for 2,500 Spelunking efficiency: if someone gains nothing there, use the one in ${map(x, 301)} first.`} At ${f(x, g.goal)} in one stack, hold down on it to read it: each read has a chance to raise your ${g.what} bonus, now LV ${g.lv}. LV 1,000 gives 3x.` };
       } },
       { id: 'page-reads', when: 'daily', minutes: 2, show(x) {
         const left = 5 - x.num(x.o[410]), lv = sp(x, 8), deep = x.chars.some((c) => x.num(x.list(x.s[`KLA_${c.i}`]?.[307])[0], 1) <= 0);
