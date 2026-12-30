@@ -32,6 +32,7 @@ export function unwrap(json) {
   let j = typeof json === 'string' ? JSON.parse(json) : json;
   if (j && j.data && (j.data.OptLacc || j.data.TimeAway))
     j = { ...j, ...j.data, playerNames: j.charNames || j.playerNames || j.data.playerNames };
+  if (j && j.rawData?.OptLacc) j = { ...j.rawData, playerNames: j.playerNames || j.rawData.playerNames }; // an upload as Efficiency sends it
   if (j && j.charNames && !j.playerNames) j.playerNames = j.charNames;
   // toolbox-style wrappers keep server data and companions beside the save
   if (j && !j.servervars && (j.serverVars || j.data?.serverVars)) j.servervars = j.serverVars || j.data.serverVars;

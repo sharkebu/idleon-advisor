@@ -9,7 +9,7 @@ export function notSave(text) {
   if (/legendsofidleon\.com\/steamsso/i.test(t)) return 'That is your Steam sign-in address. Paste it into Toolbox, not here. Then press Copy raw data there.';
   if (/^https?:\/\/\S+$/i.test(t)) return 'That is a link, not your save. Press Copy raw data in Idleon Toolbox, then come back.';
   if (t[0] !== '{') return 'What you copied is not a save. Press Copy raw data in Idleon Toolbox, then come back.';
-  try { JSON.parse(t); } catch { return 'The end of your save is missing, so it was cut off while copying. Copy it once more, or do it on a computer.'; }
+  try { JSON.parse(t); } catch { return 'The end of your save is missing, so it was cut off while copying. Get it by character name instead.'; }
   return '';
 }
 
