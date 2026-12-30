@@ -8,8 +8,9 @@ const PAGES = new Set(['home', 'guide', 'clock', 'list', 'goal', 'w7', 'team', '
 const KEY = 'advisor-count', DAY = 864e5, ASK_AFTER = 5;
 export const SAVED = [0, 5, 15, 30];
 // a first visit: to Toolbox, back again, pressed Paste, had something else copied, was not allowed to read the clipboard,
-// got it in by hand, came inside the small browser of another app
-const STEPS = new Set(['out', 'back', 'try', 'wrong', 'blocked', 'hand', 'inapp']);
+// got it in by hand, came inside the small browser of another app,
+// had a save that was cut off, got it in by character name
+const STEPS = new Set(['out', 'back', 'try', 'wrong', 'blocked', 'hand', 'inapp', 'cut', 'name']);
 
 // `box` is the browser's storage, `send` gets the finished address: both are handed in so a test can watch them.
 export function counter({ host, box, send, from = '', robot = false, now = Date.now }) {

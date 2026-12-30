@@ -389,8 +389,11 @@ function saves() {
 const out = (url, name) => `<a href="${url}" target="_blank" rel="noreferrer">${name}</a>`;
 const HOWTO = `<ol class="steps"><li>Open ${out('https://idleontoolbox.com', 'Idleon Toolbox')} and sign in. Press the account button at the top right there, then <em>Copy raw data</em>.</li><li>Come back here and press <b>Paste save</b>.</li></ol><p class="alt">Using ${out('https://www.idleonefficiency.com', 'Idleon Efficiency')}? Open <em>Raw Data</em>, then <em>Copy Raw JSON</em>.</p><p class="alt">Playing through Steam? Sign in with Steam there. Press nothing on the page it opens: copy the address of that page and paste it into Toolbox.</p>`;
 // First visit: get a save there, bring it here. In that order, because nobody arrives with one copied.
+// Phones get a box instead of a button: most of them do not let a button read what was copied.
 const TOUCH = matchMedia('(pointer: coarse)').matches, INAPP = WEB && inApp(navigator.userAgent), MENU = `<span class="tbkey" role="img" aria-label="account button">${glyph('person')}</span>`;
-const START = `${INAPP ? `<div class="warnbox"><p>You are in the small browser of another app. Copying a save often fails here. Open this page in ${/iPhone|iPad/.test(navigator.userAgent) ? 'Safari' : 'Chrome'} first.</p><button class="chunk" data-a="link">Copy the link</button></div>` : ''}<ol class="gsteps start"><li data-step="1"><i>1</i><div><b>Copy your save</b><p>Sign in there. Then tap ${MENU} at the top right and choose <em>Copy raw data</em>.</p><a class="chunk" href="https://idleontoolbox.com" target="_blank" rel="noreferrer" data-out>Open Idleon Toolbox</a><details class="steam"><summary>I sign in with Google</summary><p>Toolbox shows a code and opens a Google page. Enter the code there. Then go back to the Toolbox tab, not to this one.</p></details><details class="steam"><summary>I play through Steam</summary><p>Choose Steam there. Press nothing on the page it opens. Copy the address of that page and paste it into Toolbox.</p></details></div></li><li data-step="2"><i>2</i><div><b>Come back and paste</b><p>Your save stays in this browser.${TOUCH ? ' If a small <em>Paste</em> bubble shows up, tap it.' : ''}</p><button class="chunk" data-a="clip">Paste save</button></div></li></ol>${TOUCH ? '<p class="elsewhere">Copying does not work, or you play on a computer? <button class="lnk" data-a="link">Send this page to your computer</button></p>' : ''}`;
+// A phone's clipboard holds about a megabyte and a grown save can be longer. This way never touches the clipboard.
+const byName = (name = '') => `<p>Open <a class="lnk" href="https://www.idleonefficiency.com/profile/upload" target="_blank" rel="noreferrer">Idleon Efficiency</a> and sign in. In the account menu choose <em>Public Profile</em>, then press <em>Upload</em>.</p><p>Come back and type the name of your first character.</p><form class="named"><input name="who" aria-label="Name of your first character" placeholder="First character" value="${esc(name)}" autocomplete="off" autocapitalize="off" spellcheck="false" maxlength="80"><button class="chunk">Get my save</button></form><p class="small">Anybody can look up a public profile. Efficiency leaves out how many gems you bought. You can upload again every 4 hours.</p>`;
+const START = `${INAPP ? `<div class="warnbox"><p>You are in the small browser of another app. Copying a save often fails here. Open this page in ${/iPhone|iPad/.test(navigator.userAgent) ? 'Safari' : 'Chrome'} first.</p><button class="chunk" data-a="link">Copy the link</button></div>` : ''}<ol class="gsteps start"><li data-step="1"><i>1</i><div><b>Copy your save</b><p>Sign in there. Then tap ${MENU} at the top right and choose <em>Copy raw data</em>.</p><a class="chunk" href="https://idleontoolbox.com" target="_blank" rel="noreferrer" data-out>Open Idleon Toolbox</a><details class="steam"><summary>I sign in with Google</summary><p>Toolbox shows a code and opens a Google page. Enter the code there. Then go back to the Toolbox tab, not to this one.</p></details><details class="steam"><summary>I play through Steam</summary><p>Choose Steam there. Press nothing on the page it opens. Copy the address of that page and paste it into Toolbox.</p></details></div></li><li data-step="2"><i>2</i><div><b>Come back and paste</b>${TOUCH ? '<p>Hold your finger on this box, then tap <em>Paste</em>. Your save stays in this browser.</p><textarea class="here" rows="3" aria-label="Paste your save here" placeholder="Hold here"></textarea>' : '<p>Your save stays in this browser.</p><button class="chunk" data-a="clip">Paste save</button>'}<details class="steam byname"><summary>${TOUCH ? 'It comes in cut off' : 'My save is too long to copy'}</summary>${WEB ? byName() : ''}</details></div></li></ol>${TOUCH ? '<p class="elsewhere">Copying does not work, or you play on a computer? <button class="lnk" data-a="link">Send this page to your computer</button></p>' : ''}`;
 // Coming back from Toolbox, the second step is the only one left. Remembered for the tab, because phones drop pages in the background.
 const wentOut = (v) => { try { if (v) sessionStorage.setItem('advisor-out', '1'); return !!sessionStorage.getItem('advisor-out'); } catch { return false; } };
 function backAgain() {
@@ -399,9 +402,16 @@ function backAgain() {
 }
 document.addEventListener('visibilitychange', backAgain);
 let takePaste = null;
+// A save that came in half shows the way that needs no copying. So does an empty clipboard on a phone that was at Toolbox:
+// a copy that is too long can fail without a word.
+function tooLong(no) {
+  const half = /cut off/.test(no); if (!half && !(TOUCH && wentOut() && /^Nothing is copied/.test(no))) return; if (half && S.R?.empty) count.step('cut', TOUCH);
+  const d = $('.byname', view); if (d) { d.open = true; d.scrollIntoView({ block: 'center' }); }
+}
 function webSaves() {
   const R = S.R;
   const parts = [{ key: 'paste', title: R.empty ? 'Paste by hand' : 'Add a save', icon: 'Quest1', html: `${R.empty ? `<p class="note">Did the button not work? Paste into the box, on a phone by holding a finger on it. The save goes in by itself. <a class="link" href="https://www.idleonefficiency.com" target="_blank" rel="noreferrer">Idleon Efficiency</a> works too: open Raw Data, then Copy Raw JSON.</p>` : HOWTO}${DROP}<p class="note">Add a new save whenever you like. Each one is kept, so the app can show what moved.</p>${count.site === 'github' ? `<p class="note">The advisor now lives at <a class="link" href="https://www.astrocom.space/idleon/index.html">astrocom.space</a>. This address keeps working. To move, download a backup under Your data and restore it there.</p>` : ''}` },
+    ...(R.empty ? [] : [{ key: 'name', title: 'By character name', icon: 'ClassIcons1', html: `<p class="note">For phones that cannot copy a long save.</p>${byName(S.SY.profile)}` }]),
     { key: 'account', title: 'Your game account', icon: 'DeliveryBox', html: `<div>${cloudBlock()}</div>` },
     ...(R.empty ? [] : [{ key: 'stored', title: 'Stored in this browser', icon: 'Quest84', html: storedRows(R) }]),
     { key: 'data', title: 'Your data', icon: 'InvStorage1', html: `<p class="note">Saves, ticks and settings are kept in this browser's storage on this device only. Clearing site data removes them.</p>${count.counted ? `<label class="tally"><input type="checkbox" data-count ${count.off ? '' : 'checked'}> Count my visits, without anything from my save</label>` : ''}<p class="acts"><button class="chunk dim" data-a="export">Download a backup</button> <button class="chunk dim" data-a="import">Restore a backup</button> <button class="chunk dim danger" data-a="wipe">Delete everything</button><input type="file" accept=".json" hidden data-restore="1"></p>` }];
@@ -424,6 +434,10 @@ function webSaves() {
     if (a === 'export') { const d = await api('api/export'); const url = URL.createObjectURL(new Blob([JSON.stringify(d)], { type: 'application/json' })); const l = document.createElement('a'); l.href = url; l.download = `idleon-advisor-backup-${new Date().toISOString().slice(0, 10)}.json`; l.click(); setTimeout(() => URL.revokeObjectURL(url), 2000); }
     if (a === 'wipe' && confirm('Delete every save, tick and setting this site keeps in this browser? This cannot be undone.')) { await api('api/wipe', { method: 'POST' }); S.lex = null; S.lexRe = null; await load(); toast('Everything is deleted.'); route(); }
   };
+  $$('.named', view).forEach((f) => (f.onsubmit = (e) => {
+    e.preventDefault(); const first = S.R.empty; toast('Reading your save from Efficiency.');
+    go(async () => { const r = await api('api/profile', { method: 'POST', body: JSON.stringify({ name: f.who.value }) }); if (first) count.step('name', TOUCH); return r; }, $('button', f));
+  }));
   view.onchange = async (e) => {
     if (e.target.hasAttribute('data-count')) { count.off = !e.target.checked; return; }
     const f = e.target.files?.[0]; if (!f) return; const t = await f.text(); e.target.value = '';
@@ -433,18 +447,18 @@ function webSaves() {
   // a pasted save goes straight in: a phone would struggle to show that much text in the box
   // Some keyboards put the text in without a paste event, so a finished save in the box counts as well.
   takePaste = (box) => {
-    const take = (t, e) => { const no = notSave(t); e?.preventDefault(); if (S.R.empty) { count.step(no ? 'wrong' : 'try', TOUCH); if (!no) count.step('hand', TOUCH); } if (no) { toast(no); return; } box.value = ''; toast('Reading your save.'); go(() => post(t)); };
+    const take = (t, e) => { const no = notSave(t); e?.preventDefault(); if (S.R.empty) { count.step(no ? 'wrong' : 'try', TOUCH); if (!no) count.step('hand', TOUCH); } if (no) { toast(no); tooLong(no); return; } box.value = ''; toast('Reading your save.'); go(() => post(t)); };
     box.onpaste = (e) => { const t = e.clipboardData?.getData('text')?.trim(); if (t) take(t, e); };
     box.oninput = () => { const t = box.value.trim(); if (t.length > 2000 && t.endsWith('}') && !notSave(t)) take(t); };
   };
-  takePaste($('.drop textarea', view)); if (R.empty && INAPP) count.step('inapp', TOUCH);
+  takePaste($('.drop textarea', view)); if ($('.start .here', view)) takePaste($('.start .here', view)); if (R.empty && INAPP) count.step('inapp', TOUCH);
   const d = $('.drop', view);
   d.ondragover = (e) => { e.preventDefault(); d.classList.add('over'); }; d.ondragleave = () => d.classList.remove('over');
   d.ondrop = async (e) => { e.preventDefault(); d.classList.remove('over'); const f = e.dataTransfer.files[0]; if (f) { const t = await f.text(); go(() => post(t)); } };
 }
 function about() {
   view.innerHTML = `<h1>How it works</h1><div class="how">${[
-    ['Private by design', 'There is no server. The page runs in your browser and keeps your saves in its own storage on this device. If you connect your game account, this device reads your save straight from the game\'s server. Your save never comes to us, and there are no ads.'],
+    ['Private by design', 'There is no server. The page runs in your browser and keeps your saves in its own storage on this device. If you connect your game account, this device reads your save straight from the game\'s server. If you ask for a save by character name, only that name goes to Idleon Efficiency. Your save never comes to us, and there are no ads.'],
     ...(count.counted ? [['What we count', 'How many people come, which site sent them, which pages they open, how many jobs get ticked, how far a first visit gets (Toolbox opened, came back, pressed Paste, did it work) and your answer if we ask how much time it saved. It runs on GoatCounter, without cookies. Never your save, your names or which job it was. You can switch it off on the Saves page.']] : []),
     ['What it reads', 'The raw save JSON that IdleOn tools export. It reads it the way the community tools do, and never changes anything in your game.'],
     ['What it tells you', 'Where your account is behind, three systems to focus on, one route to follow world by world, and for any item who holds it and where it drops.'],
@@ -615,7 +629,7 @@ $('#paste').onclick = async (e) => {
     // some browsers ask with a bubble of their own that is easy to miss
     const ask = setTimeout(() => toast('Your browser asks first: tap Paste in the small bubble.'), 900);
     let text; try { text = (await navigator.clipboard.readText()).trim(); } catch { if (S.R?.empty) count.step('blocked', TOUCH); byHand($('.drop textarea', view) ? `This browser does not let the button read what you copied. ${TOUCH ? 'Hold your finger on this box and choose Paste.' : 'Paste it into this box.'}` : 'This browser does not let the button read what you copied. Paste it into the box on the Saves page.'); return; } finally { clearTimeout(ask); }
-    const no = notSave(text); if (no) { if (S.R?.empty && text) count.step('wrong', TOUCH); toast(no); return; }
+    const no = notSave(text); if (no) { if (S.R?.empty && text) count.step('wrong', TOUCH); toast(no); tooLong(no); return; }
     toast('Reading your save.');
     const r = await api('/api/import', { method: 'POST', body: text });
     toast(r.changed === false ? 'That save is already in.' : `Save added: ${day(r.time)}.`);

@@ -3,6 +3,7 @@
 import { createService } from './engine/service.mjs';
 import { loadSave, unwrap } from './engine/parse.mjs';
 import { readCloud, unlock } from './engine/cloud.mjs';
+import { readProfile } from './engine/profile.mjs';
 import C from './catalog.json' with { type: 'json' };
 
 const DB = 'idleon-advisor', KEEP_SAVES = 90;
@@ -49,7 +50,7 @@ const store = {
 };
 const kvKeep = (k) => ({ load: () => kv.get(k), save: (v) => { kv.set(k, v); persist(() => tx(db, 'kv', 'readwrite', (o) => o.put(v, k))); } });
 
-const fresh = () => createService({ C, store, keep: { user: kvKeep('user'), history: kvKeep('history') }, extra: () => ({ sync: { state: 'web', message: failed || '', auto: false, cloud: cloudState() } }) });
+const fresh = () => createService({ C, store, keep: { user: kvKeep('user'), history: kvKeep('history') }, extra: () => ({ sync: { state: 'web', message: failed || '', auto: false, cloud: cloudState(), profile: kv.get('profile') || '' } }) });
 async function reload() { [saves, kv] = await Promise.all([all(db, 'saves'), all(db, 'kv')]); svc = fresh(); }
 // The game account of this phone, if one was connected. The page only ever learns that there is one, never the sign-in itself.
 const cloudState = () => { const c = kv.get('cloud'); return c ? { last: c.last || null, error: c.error || null, out: !!c.out } : null; };
@@ -96,6 +97,9 @@ self.onmessage = async ({ data: { id, method, path, params, body } }) => {
       r = await cloudRead();
     } else if (path === '/api/cloud/out') {
       keepCloud(null); r = { ok: true };
+    } else if (path === '/api/profile') {
+      const p = await readProfile(JSON.parse(body).name);
+      r = svc.add(p.save); kv.set('profile', p.name); persist(() => tx(db, 'kv', 'readwrite', (o) => o.put(p.name, 'profile')));
     } else if (path === '/api/export') {
       r = { app: 'idleon-advisor', v: 1, saves: store.ids().map((k) => ({ id: k, json: saves.get(k).json })), user: kv.get('user') || null };
     } else {
