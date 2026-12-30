@@ -89,6 +89,13 @@ const newMulti = (x, c) => {
 const newChance = (x, c, n, t = 1) => Math.min(1, ((139 * Math.pow(0.73, n + 1)) / Math.max(0.1 * n + 1, 1) / 100) * newMulti(x, c) * t);
 // average new bubbles the stored brew pays for: each unlock raises the brew per try and lowers the odds (IdleonToolbox getExpectedNewBubbles)
 const expNew = (x, c, brew, k, t = 1) => { let e = 0, n = k, left = brew; while (e < 50) { const req = brewPerTry(n), ch = newChance(x, c, n, t), a = Math.floor(left / req); if (a <= 0 || ch <= 0) break; if (a < 1 / ch) { e += a * ch; break; } e++; left -= req / ch; n++; } return e; };
+// bubbles the game has given a bonus so far; the last slots of a cauldron are placeholders, drawn as "?" in the game
+const realBubbles = (x, c) => x.list(x.C.bubbles?.[c]).filter((b) => b.item !== 'Not Yet').length;
+// what rolling now is worth in each cauldron, with the best Bubble Breakthrough on the account brewing there
+export const bubbleRolls = (x) => {
+  const bb = Math.max(0, ...x.chars.map((c) => x.num(x.s[`SL_${c.i}`]?.[492])));
+  return [0, 1, 2, 3].map((c) => { const k = bubblesOpen(x, c), left = realBubbles(x, c) - k, st = x.num(x.s.CauldronInfo?.[5]?.[c]); return { c, k, left, tries: Math.floor(st / brewPerTry(k)), e: left > 0 ? Math.min(left, expNew(x, c, st, k, 1 + bb / 100)) : 0 }; });
+};
 // Material cost of one level (game CauldronCosts). Discounts read from the save: the cauldron Cost boost, Undeveloped Costs,
 // the Barley Brew vial (vial multipliers left out), the cauldron Bargain and colour multi bubbles, and the Smart Boi achievement.
 // Class multi bubbles only apply to some characters, so they are left out too: the result is an upper estimate.
