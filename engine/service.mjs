@@ -20,6 +20,8 @@ import { goalView } from './goal.mjs';
 import { damageView } from './damage.mjs';
 import { boostView } from './boost.mjs';
 import { buckets } from './buckets.mjs';
+import { raise } from './raise.mjs';
+import { farOf } from './early.mjs';
 import { portals, w7grid, w7help, goals as goalList } from './progress.mjs';
 
 const weekOf = (t) => Math.floor(t / 6048e5);
@@ -217,6 +219,7 @@ export function createService({ C, store, keep, extra = () => ({}), fight = () =
     if (at === 'GET /api/guide') return Object.fromEntries(BOARDS.map((b) => [b.id, b.how || []]));
     if (at === 'GET /api/entity') return entity(params.id || '', emptyS(), C) || Promise.reject(Object.assign(new Error('Nothing found under that name.'), { status: 404 }));
     if (at === 'GET /api/atlas') return worldMaps();
+    if (at === 'GET /api/raise') { const rep = report(); if (rep.empty) return { empty: true }; const x = boardContext(rep.raw.now.s, C, rep.raw.now.tome, rep.raw.now.ladders, now()); return raise(x, params.stat, farOf(x)); }
     if (at === 'GET /api/round') return params.part != null ? warm(+params.part, params.map) : rounds();
     if (at === 'GET /api/search') return search(params.q);
     if (at === 'GET /api/lexicon') { const s = emptyS(); return lexicon(s ? s.names : []); }

@@ -208,6 +208,44 @@ function fights(id) {
   fights.at = location.hash;
 }
 
+/* ---------------- what raises a stat: every source of it, and which ones really multiply ---------------- */
+export const RAISE = [['mining', 'Mining efficiency', 'ClassIcons42'], ['choppin', 'Choppin efficiency', 'ClassIcons44'], ['fishing', 'Fishing efficiency', 'ClassIcons45'], ['catching', 'Catching efficiency', 'ClassIcons47'], ['trapping', 'Trapping efficiency', 'ClassIcons48'], ['worship', 'Worship efficiency', 'ClassIcons50'], ['spelunking', 'Spelunking efficiency', 'ClassIcons60'], ['drop', 'Drop Rate', 'LootDice'], ['exp', 'Class EXP', 'ClassIcons1'], ['skillexp', 'Skill EXP', 'ClassIcons43'], ['afk', 'AFK gains', 'Timecandy1'], ['multikill', 'Multikill', 'CardsG12'], ['coins', 'Coins from monsters', 'Coins5']];
+export const raisePages = () => RAISE.map(([id, n, icon]) => ({ page: `#/raise/${id}`, name: n, kind: 'Everything that raises it', icon }));
+export function raise(id) { open('raise', () => raised(RAISE.find((v) => v[0] === id) || RAISE[0])); }
+const POT = { one: 'Everything else', m1: 'A small group that multiplies', flat: 'Added at the very end', stat: 'Through your main stat', other: 'Others' };
+const potName = (k, skill, all) => POT[k] || `${k[0] === 'a' ? 'Every skill, group' : skill ? `${skill}, group` : 'Group'} ${all.filter((v) => v[0] === k[0] && !POT[v]).indexOf(k) + 1}`;
+async function raised([id, name]) {
+  const at = location.hash, r = await api(`/api/raise?stat=${id}`).catch(() => null); if (location.hash !== at) return;
+  const nav = `<nav class="whos" aria-label="Stats">${RAISE.map(([k, n, g]) => `<a href="#/raise/${k}" ${k === id ? 'aria-current="true"' : ''}>${pic(g, 'system').replace(' loading="lazy"', '')}<span>${n.replace(' efficiency', '').replace(' from monsters', '')}</span></a>`).join('')}<a href="#/damage">${pic('WorshipSkull5', 'system').replace(' loading="lazy"', '')}<span>Damage</span></a></nav>`;
+  if (!r?.groups) { view().innerHTML = `<h1>What raises it?</h1>${nav}<p>This page could not be worked out from your save.</p>`; return; }
+  const level = (v) => (v.unit === 'yes' ? 'have it' : v.max && v.lv >= v.max ? 'max' : v.unit === 'card level' || v.unit === 'set level' ? `${v.unit} ${fmt(v.lv)}` : v.unit ? `${fmt(v.lv)}${v.max ? ` of ${fmt(v.max)}` : ''} ${v.unit}` : `level ${fmt(v.lv)}${v.max ? ` of ${fmt(v.max)}` : ''}`);
+  const cell = (big, small, cls = '') => `<em${cls && ` class="${cls}"`}>${big}${small ? `<small>${small}</small>` : ''}</em>`;
+  const state = (v) => (v.lv == null ? cell(v.ask ? 'See its page' : 'Not in your save', v.gives && `gives ${v.gives}`, 'na') : v.lv === 0 ? cell(v.paid ? 'Real money' : 'Missing', v.gives && `${v.unit === 'yes' ? 'gives' : 'starts at'} ${v.gives}`, v.paid ? 'na' : 'no') : v.gives ? cell(v.gives, level(v)) : cell(level(v).replace(/^./, (c) => c.toUpperCase()), ''));
+  const row = (v) => `<li><span class="slot">${pic(v.icon, 'system')}</span><span><b>${esc(v.name)}</b>${v.world ? `<i>World ${v.world}</i>` : ''}<small>${esc(v.text)}${v.how && !(v.lv > 0) ? `${/[.!?]$/.test(v.text) ? '' : '.'} ${esc(v.how)}` : ''}</small></span>${state(v)}<a class="go" href="#/board/${v.page}" aria-label="Open ${esc(v.name)}">${glyph('arrow')}</a></li>`;
+  const ul = (l, f = row) => `<ul class="lifts hits rais">${l.map(f).join('')}</ul>`, head = (t, p) => `<h2 class="th">${t}</h2><p class="small">${p}</p>`;
+  const fold = (l) => { const long = l.length > 16, top = long ? l.filter((v) => v.lv === 0 && !v.paid) : l, rest = long ? l.filter((v) => !top.includes(v)) : []; return `${top.length ? ul(top) : ''}${rest.length ? `<details class="easy"><summary>${top.length ? `The ${rest.length} others` : `All ${rest.length}, none missing`}</summary>${ul(rest)}</details>` : ''}`; };
+  const part = (k, t, p) => (r.groups[k]?.length ? head(t, p) + fold(r.groups[k]) : '');
+  // a group of bonuses that are added up: the more it holds, the less one more of it does
+  const adds = !['afk', 'multikill'].includes(id), least = (n) => `at least +${fmt(n)}%`, lift = (n) => { const v = 1000 / (100 + n); return v >= 1 ? v.toFixed(1).replace('.0', '') : v.toFixed(2); };
+  const pot = (k) => { const l = r.groups.shared.filter((v) => v.pot === k), n = adds && !['stat', 'other', 'flat'].includes(k) ? r.sums[k] : 0, miss = l.filter((v) => v.lv === 0 && !v.paid).length;
+    return `<details class="easy" ${miss || l.length === r.groups.shared.length ? 'open' : ''}><summary>${potName(k, r.skill, order)}: ${l.length} ${l.length === 1 ? 'source' : 'sources'}${miss ? `, ${miss} missing` : ''}${n ? `, you have ${least(n)}` : ''}</summary>${n >= 20 ? `<p class="small">Another +10% in this group raises your total by ${lift(n)}% at most.</p>` : ''}${fold(l)}</details>`; };
+  const order = ['s1', 's2', 's3', 's4', 'm1', 'one', 'a1', 'a2', 'a3', 'a4', 'a5', 'stat', 'flat', 'other'].filter((k) => r.groups.shared.some((v) => v.pot === k));
+  const shared = !order.length ? '' : head(r.skill ? 'These are added to each other first' : 'The other sources', id === 'afk' ? 'AFK gains are simply added up, so every one of these helps the same, early and late.' : r.skill || order.length > 1 ? 'Inside a group everything is added, then the groups multiply each other. So a bonus in a small group does more than the same bonus in a big one.' : 'All of these are added together, so each one does less the more you have.') + order.map(pot).join('');
+  const g = r.gear, item = (v) => `<li><span class="slot">${pic(v.icon, 'item')}</span><span><b>${esc(v.name)}</b>${v.lv > 1 ? `<i>Level ${v.lv}</i>` : ''}<small>${esc(v.text)}.${v.alone ? ' Multiplies on its own.' : ''}${v.own ? '' : ` ${esc(v.from)}`}</small></span>${v.by ? cell('Worn', v.by > 1 ? `${v.by} times` : '') : v.own ? cell('Not worn', 'you own it', 'no') : cell('Missing', '', 'no')}<button class="go" type="button" data-e="item:${esc(v.raw)}" aria-label="Open ${esc(v.name)}">${glyph('arrow')}</button></li>`;
+  const best = g?.worn[0], low = g?.worn.at(-1);
+  const wears = !g ? '' : head('Gear and obols', `${best?.n ? `Most worn now: +${fmt(best.n)}% on ${esc(best.name)}${low.n < best.n ? `, least +${fmt(low.n)}% on ${esc(low.name)}` : ''}. ` : 'Nobody wears any of it now. '}Stones you added to an item are not counted here.`) + (g.get.length ? ul(g.get, item) : '') + (g.have.length ? `<details class="easy" ${g.get.length ? '' : 'open'}><summary>The best ${g.have.length} you own</summary>${ul(g.have, item)}</details>` : '') + (g.rare.length ? `<details class="easy"><summary>${g.rare.length} from events, packs or a place we do not know</summary><p class="small">${g.rare.map(esc).join(', ')}.</p></details>` : '') + (g.high ? `<p class="small">${g.high} more ${g.high === 1 ? 'needs' : 'need'} a higher level or a later world.</p>` : '');
+  const miss = r.groups.alone.filter((v) => v.lv === 0 && !v.paid).length;
+  view().innerHTML = `<h1>What raises it?</h1><p>Pick a stat to see everything in the game that raises it, what you have and what it gives.</p>${nav}
+    <div class="gauge"><div><small>${esc(name)}, sources you have</small><b>${r.have}</b></div><div><small>Still missing</small><b class="${r.missing ? 'good' : 'off'}">${r.missing || 'none for now'}</b></div>${miss ? `<div><small>Missing ones that multiply</small><b class="good">${miss}</b></div>` : ''}</div>
+    ${part('alone', 'These multiply everything', 'Each one multiplies all the rest, so start with the ones you are missing.')}
+    ${r.skill ? part('power', `${r.skill} power counts twice`, 'It sets your base and then multiplies as well. Tools, statues and these bubbles are the steady way up.') : ''}
+    ${wears}${shared}
+    ${part('base', 'These raise the base', 'Flat numbers that go in before everything else multiplies.')}
+    ${r.later.length ? `<details class="easy"><summary>${r.later.length} that open later</summary>${ul(r.later)}</details>` : ''}
+    <p class="small">Each number is what the source gives by itself. Boosts from the Lab, exalted stamps and the like come on top, so your real value can be higher. ${r.skill ? `${esc(r.skill)} efficiency also grows with your skill level and main stat. ` : id === 'spelunking' ? 'A twentieth of your all-skill efficiency counts here too. ' : ''}Where a bonus scales with something else, only its level is shown. What multiplies and what is added was read from the formulas in <a href="https://github.com/Morta1/IdleonToolbox" target="_blank" rel="noreferrer">Idleon Toolbox</a>.</p>`;
+  $('.whos [aria-current]', view())?.scrollIntoView({ block: 'nearest', inline: 'center' });
+}
+
 /* ---------------- builds: your talents as a sheet you can change ---------------- */
 export function builds(who) { open('builds', () => sheet(who)); }
 function sheet(who) {

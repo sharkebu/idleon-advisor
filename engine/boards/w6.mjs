@@ -75,7 +75,7 @@ const GOLD_HOW = {
 const opt = (x, i) => x.num(x.o?.[i]);
 const LETTERS = '_abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ';
 const jadeStr = (x) => String(x.s.Ninja?.[102]?.[9] ?? '');
-const hasJade = (x, i) => !!LETTERS[i] && jadeStr(x).includes(LETTERS[i]);
+export const hasJade = (x, i) => !!LETTERS[i] && jadeStr(x).includes(LETTERS[i]);
 const jadeCost = (i) => { const k = JADE_ROWS.indexOf(i), r = k >= 0 ? k : i; return (300 + 500 * r + r ** 3) * 2.52 ** r * 3.07 ** Math.max(0, r - 28) * 160 ** Math.max(0, r - 38) * 300 ** Math.max(0, r - 44); };
 const lore = (x, i) => x.num(x.s.Spelunk?.[0]?.[i]) > 0;
 const best = (x, k) => x.maxOf(x.chars.map((c) => c.lv(k)));

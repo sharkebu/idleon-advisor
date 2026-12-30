@@ -69,7 +69,7 @@ const gridMax = (x, i) => x.num(x.C.grid?.[i]?.max, 1);
 const gridReach = (x, i) => grid(x, i) > 0 || (i % 20 >= 9 && i % 20 <= 10 && i >= 100 && i <= 140) || grid(x, i - 20) > 0 || grid(x, i + 20) > 0 || (i % 20 > 0 && grid(x, i - 1) > 0) || (i % 20 < 19 && grid(x, i + 1) > 0);
 const coord = (i) => `${String.fromCharCode(65 + (i % 20))}${12 - Math.floor(i / 20)}`;
 const gname = (x, i) => x.C.grid?.[i]?.name || 'a square';
-const gpic = (x, i) => pic(gname(x, i) + ' ' + (x.C.grid?.[i]?.desc || ''));
+export const gpic = (x, i) => pic(gname(x, i) + ' ' + (x.C.grid?.[i]?.desc || ''));
 const f = (x, v) => x.fmt(v);
 const pl = (n, w, many = w + 's') => `${n} ${n === 1 ? w : many}`;
 const cut = (t, n = 150) => (t.length <= n ? t : t.slice(0, Math.max(1, t.lastIndexOf(' ', n - 3))).replace(/[,.;:]$/, '') + '...');

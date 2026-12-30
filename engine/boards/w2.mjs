@@ -34,7 +34,7 @@ const r2 = (n) => Math.round(n * 100) / 100;
 const say = (t, v) => String(t ?? '').replace('{', v).replace(/[{}$]/g, '...').replace(/\.{4,}/g, '...').replace(/[.!\s]+$/, '');
 const pl = (n, w) => `${n} ${w}${n === 1 ? '' : 's'}`;
 const upTo = (arr, max, sep = ', ') => { let o = ''; for (const t of arr) { const n = o ? o + sep + t : t; if (n.length > max) break; o = n; } return o; };
-const growth = (f, lv, a, b) => (lv <= 0 ? 0 : f === 'decay' ? (a * lv) / (lv + b) : f === 'decayMulti' ? 1 + (a * lv) / (lv + b) : f === 'bigBase' ? a + b * lv : f === 'intervalAdd' ? a + Math.floor(lv / b) : f === 'addDECAY' ? (lv < 50001 ? a * lv : a * 5e4 + ((lv - 5e4) / (lv + 1e5)) * a * 5e4) : a * lv);
+export const growth = (f, lv, a, b) => (lv <= 0 ? 0 : f === 'decay' ? (a * lv) / (lv + b) : f === 'decayMulti' ? 1 + (a * lv) / (lv + b) : f === 'bigBase' ? a + b * lv : f === 'intervalAdd' ? a + Math.floor(lv / b) : f === 'addDECAY' ? (lv < 50001 ? a * lv : a * 5e4 + ((lv - 5e4) / (lv + 1e5)) * a * 5e4) : a * lv);
 const missing = (x, id) => x.list(x.ladder(id)?.missing).filter((m) => m && m.label);
 const nextUp = (x, id) => x.list(x.ladder(id)?.toNextStage).filter((m) => m && m.label);
 const uniq = (arr) => { const m = new Map(); for (const r of arr) { const o = m.get(r.label); if (!o || r.goal < o.goal) m.set(r.label, r); } return [...m.values()]; };

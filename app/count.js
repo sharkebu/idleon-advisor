@@ -4,7 +4,7 @@
 // Copies of this project on another address count nothing.
 const TO = 'https://idleon-advisor.goatcounter.com/count';
 const SITES = { 'www.astrocom.space': 'astrocom', 'astrocom.space': 'astrocom', 'sharkebu.github.io': 'github' };
-const PAGES = new Set(['home', 'guide', 'clock', 'list', 'goal', 'w7', 'team', 'worlds', 'world', 'board', 'map', 'wiki', 'tools', 'builds', 'bag', 'characters', 'progress', 'actions', 'tome', 'saves', 'about', 'more', 'link', 'news', 'back', 'damage']);
+const PAGES = new Set(['home', 'guide', 'clock', 'list', 'goal', 'w7', 'team', 'worlds', 'world', 'board', 'map', 'wiki', 'tools', 'builds', 'bag', 'characters', 'progress', 'actions', 'tome', 'saves', 'about', 'more', 'link', 'news', 'back', 'damage', 'raise']);
 const KEY = 'advisor-count', DAY = 864e5, ASK_AFTER = 5;
 export const SAVED = [0, 5, 15, 30];
 // a first visit: to Toolbox, back again, pressed Paste, had something else copied, was not allowed to read the clipboard,

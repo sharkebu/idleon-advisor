@@ -54,3 +54,12 @@ test('nobody is sent to the Lab while everyone already counts as in it', real, (
   assert.equal(sent((put) => put('Divinity', (v) => { v[14] = 1; })), 0, 'one Arctis link');
   assert.equal(sent((put, s, j) => { j.companions = [{ id: 0, level: 1 }]; if (j.data) s.companions = j.companions; }), 0, 'King Doot');
 });
+test('nobody is sent to the Barnacle Curb tunnel without a way there, and beginners start in the first one', real, () => {
+  const go = (shut) => view((s) => {
+    const put = (k, f) => { const v = typeof s[k] === 'string' ? JSON.parse(s[k]) : s[k]; if (v) { f(v); s[k] = JSON.stringify(v); } };
+    put('Spelunk', (v) => { v[8][1] = 1; v[8][6] = 5; v[8][7] = 0; });
+    for (let i = 0; i < 12; i++) { if (!s[`KLA_${i}`]) continue; s[`AFKtarget_${i}`] = 'mushG'; s[`CurrentMap_${i}`] = 1; put(`Lv0_${i}`, (v) => { v[19] = i === 0 ? 40 : 1; }); put(`KLA_${i}`, (v) => { for (const m of [301, 302, 303]) v[m] = v[m].map(() => (shut ? 5e6 : 0)); for (let m = 304; m < 330; m++) if (v[m]) v[m] = v[m].map(() => 0); }); }
+  }).brief.team.filter((r) => r.role === 'Spelunking');
+  assert.ok(go(true).every((r) => r.place?.map !== 304));
+  for (const r of go(false)) assert.equal(r.place?.map, r.i === 0 ? 304 : 301, `${r.i}: ${r.task}`);
+});

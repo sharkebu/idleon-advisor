@@ -11,6 +11,7 @@ import { farOf, nextDoor } from './early.mjs';
 import { loose } from './loose.mjs';
 import { fmt } from './coach.mjs';
 import { mainframe } from './boards/w4.mjs';
+import { atCrevasse } from './playbooks/w7.mjs';
 
 const SKILL = { 1: 'Mining', 3: 'Choppin', 4: 'Fishing', 6: 'Catching' };
 let MOBS = null;
@@ -142,8 +143,11 @@ export function teamPlan({ s, C, rep, brief, x }) {
   // Spelunking tunnels want the best Spelunkers
   const sp = step('spelunking', 'chapter-two') || step('spelunking', 'low-levels');
   if (sp) for (let k = 0; k < 2; k++) {
-    const c = pick((v) => (pushing(v) ? 0 : v.lv[19]));
-    if (!c || c.lv[19] <= 0) break;
+    const deep = placeIn(sp.do)?.map === 304, ok = deep ? new Set(atCrevasse(x).map((v) => v.i)) : null, top = Math.max(...chars.map((v) => v.lv[19]));
+    const c = pick((v) => (pushing(v) ? 0 : v.lv[19]), chars.filter((v) => !ok || ok.has(v.i)));
+    if (!c || c.lv[19] <= 0 || pushing(c)) break;
+    // a beginner next to grown Spelunkers starts in the first tunnel, which asks 25 times less efficiency
+    if (c.lv[19] < top / 2 && deep) { give(c, { role: 'Spelunking', why: `Spelunking LV ${c.lv[19]}, your best is ${top}. The first tunnel asks for far less efficiency than the next one.`, task: `AFK it in the Spelunking tunnel in ${WORLD.mapNames[301]}.`, detail: '', place: { id: 'map:301', name: WORLD.mapNames[301], raw: null, map: 301, w: 7 }, board: 'spelunking', kind: 'skill' }); continue; }
     give(c, { role: 'Spelunking', why: `Spelunking LV ${c.lv[19]}, one of your best. Tunnels earn the pages that power your chapters.`, task: sp.do, detail: sp.detail, place: placeIn(sp.do), board: 'spelunking', kind: 'skill' });
   }
 
