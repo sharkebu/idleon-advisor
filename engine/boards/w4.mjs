@@ -474,7 +474,8 @@ const dist = (ax, ay, bx, by) => 0.9604339 * Math.max(Math.abs(ax - bx), Math.ab
 // Which tubes connect. Uses only bonuses the save shows plainly, so it can miss range but not invent it.
 export const mainframe = (x) => keep(x, 'lab', () => {
   const L = x.s.Lab, owned = JEWEL.map((_, i) => x.num(L[14]?.[i]) === 1), chipsOf = (i) => x.list(L[1 + i]).map((v) => x.num(v, -1));
-  const everyone = x.num(x.s.Research?.[0]?.[173]) >= 1 || [29, 30].some((k) => x.num(x.s.Holes?.[11]?.[k], -1) === 1) || x.num(x.o[425]) === 2;
+  const everyone = x.num(x.s.Research?.[0]?.[173]) >= 1 || [29, 30].some((k) => x.num(x.s.Holes?.[11]?.[k], -1) === 1) || x.num(x.o[425]) === 2
+    || (x.list(x.s.companions).some((c) => x.num(c?.id, -1) === 0) && x.chars.some((c) => c.lv(14) >= 2));
   const tubes = x.chars.filter((c) => everyone || x.s[`AFKtarget_${c.i}`] === 'Laboratory' || x.num(x.s.Divinity?.[12 + c.i], -1) === 1 || (c.cls === 'Elemental Sorcerer' && x.num(x.s[`SL_${c.i}`]?.[505]) % 10 === 1));
   const pos = (i) => [x.num(L[0][2 * i]), x.num(L[0][2 * i + 1])], bubo = [...x.chars].reverse().find((c) => x.num(x.s[`SL_${c.i}`]?.[535]) > 0), pl = bubo ? x.num(x.s[`SL_${bubo.i}`]?.[535]) : 0;
   const souped = 2 * x.num(x.s.GemItemsPurchased?.[123]), mallay = shinyLv(x, x.s.Breeding?.[23]?.[4]), arenaB = x.num(x.o[89]) >= 150 ? 20 : 0, labAfk = x.chars.filter((c) => x.s[`AFKtarget_${c.i}`] === 'Laboratory').map((c) => c.i);

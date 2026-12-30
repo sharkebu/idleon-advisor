@@ -10,6 +10,7 @@ import { munchers, MUNCH_MAPS } from './ready.mjs';
 import { farOf, nextDoor } from './early.mjs';
 import { loose } from './loose.mjs';
 import { fmt } from './coach.mjs';
+import { mainframe } from './boards/w4.mjs';
 
 const SKILL = { 1: 'Mining', 3: 'Choppin', 4: 'Fishing', 6: 'Catching' };
 let MOBS = null;
@@ -101,10 +102,11 @@ export function teamPlan({ s, C, rep, brief, x }) {
   farm('Death Bringer', 'grimoire', 'farm-bone', 'Bones', 'Only a Death Bringer in Wraith Form collects bones for the Grimoire.');
   farm('Wind Walker', 'compass', 'dust', 'Stardust', 'Only a Wind Walker in Tempest Form collects dust for the Compass.');
 
-  // 2. one Laboratory character: the highest Lab level. A character linked to Arctis counts as in the Lab from anywhere.
-  const arctis = chars.some((c) => num(s.Divinity?.[12 + c.i], -1) === 1);
-  const lab = arctis || chars.some((c) => c.raw === 'Laboratory') ? null : pick((c) => c.lv[12]);
-  if (lab && lab.lv[12] > 0) give(lab, { role: 'Laboratory', why: `Highest Lab level on the account (${lab.lv[12]}). Lab reach grows with it.`, task: 'Set AFK target to the Laboratory and keep it there.', detail: '', place: null, board: 'lab', kind: 'skill', target: 'Laboratory' });
+  // 2. one Laboratory character: the highest Lab level. Nobody is sent when somebody already counts as in the Lab: standing
+  // there, linked to Arctis, or everyone at once (Divine Design, Pocket Divinity, Coral Kid, King Doot).
+  const tubed = Array.isArray(s.Lab?.[0]) && mainframe(x).P.length > 0;
+  const lab = tubed || chars.some((c) => c.raw === 'Laboratory') ? null : pick((c) => c.lv[12]);
+  if (lab && lab.lv[12] > 0) give(lab, { role: 'Laboratory', why: `Nobody counts as in the Lab in this save, so its bonuses are off. Highest Lab level on the account (${lab.lv[12]}).`, task: 'Set AFK target to the Laboratory and keep it there.', detail: '', place: null, board: 'lab', kind: 'skill', target: 'Laboratory' });
 
   // 2b. overnight advice that names a character (finish a portal) keeps that character on it; play-time advice becomes a note
   const play = {};

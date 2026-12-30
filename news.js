@@ -7,6 +7,7 @@ export const NEWS = [
   { day: '2026-12-30', name: 'Welcome back', icon: 'Timecandy6', list: [
     ['Been away for months? Pick when you stopped and see what came since, starting with three things.', '#/back'],
     ['Pasting on a phone: hold your finger on the box and tap Paste.', '#/saves'],
+    ['Nobody is sent to the Lab when all your characters already count as in it.', '#/team'],
   ] },
   { day: '2026-12-29', name: 'Easier to find, easier to paste', icon: 'Quest1', list: [
     ['Search finds pages and upgrades now, not only items. Type "scims" and it takes you to Equinox.', '#/bag'],
